@@ -50,6 +50,7 @@ enum SureTheme {
 
   static let title = font(28, .semibold, relativeTo: .title)
   static let section = font(20, .regular, relativeTo: .title3)
+  static let figure = font(32, .semibold, relativeTo: .largeTitle)
   static let body = font(16, .regular, relativeTo: .body)
   static let bodyStrong = font(16, .semibold, relativeTo: .body)
   static let small = font(14, .regular, relativeTo: .subheadline)

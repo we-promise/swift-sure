@@ -4,9 +4,12 @@ struct TransactionsView: View {
   @State private var store: TransactionHistoryStore
   @State private var searchText = ""
   @State private var filter: TransactionFilter = .all
+  /// The account this history belongs to, shown above the list with its balance.
+  private var account: AccountsListing.Row?
 
-  init(store: TransactionHistoryStore) {
+  init(store: TransactionHistoryStore, account: AccountsListing.Row? = nil) {
     _store = State(initialValue: store)
+    self.account = account
   }
 
   private var filteredTransactions: [FinanceTransaction] {
@@ -23,40 +26,22 @@ struct TransactionsView: View {
 
   var body: some View {
     ScrollView {
-      Group {
-        switch store.state {
-        case .idle, .loading:
-          loadingView
-        case .failed(let message):
-          failureView(message: message)
-        case .loaded where store.transactions.isEmpty:
-          emptyView
-        case .loaded where filteredTransactions.isEmpty:
-          filteredEmptyView
-        case .loaded:
-          transactionList
-        }
+      LazyVStack(alignment: .leading, spacing: SureTheme.gap) {
+        if let account { balanceCard(account) }
+        if store.showingDownloadedData { downloadedNote }
+        heading
+        content
       }
-      .frame(maxWidth: 760)
+      .frame(maxWidth: 640, alignment: .leading)
       .frame(maxWidth: .infinity)
-      .padding()
+      .padding(.horizontal, SureTheme.margin)
+      .padding(.bottom, SureTheme.gap)
     }
-    .safeAreaInset(edge: .top) {
-      if store.showingDownloadedData {
-        VStack(spacing: 2) {
-          Text("Downloaded transactions")
-          if let window = store.downloadedWindow {
-            Text("\(FinanceFormatters.fullDate(window.startDate)) – \(FinanceFormatters.fullDate(window.endDate))")
-          }
-        }
-          .font(.caption)
-          .frame(maxWidth: .infinity)
-          .padding(8)
-          .background(.regularMaterial)
-      }
-    }
-    .background(SureTheme.canvas.opacity(0.65))
+    .screenBackground()
     .navigationTitle(store.scope.navigationTitle)
+    #if os(iOS)
+    .navigationBarTitleDisplayMode(.inline)
+    #endif
     .searchable(text: $searchText, prompt: "Merchant or category")
     .toolbar {
       ToolbarItem(placement: .primaryAction) {
@@ -79,76 +64,97 @@ struct TransactionsView: View {
     }
   }
 
-  private var transactionList: some View {
-    LazyVStack(spacing: 0) {
-      summary
-      ForEach(filteredTransactions) { transaction in
-        TransactionRow(transaction: transaction)
-        if transaction.id != filteredTransactions.last?.id {
-          Divider().padding(.leading, 52)
-        }
+  private func balanceCard(_ account: AccountsListing.Row) -> some View {
+    VStack(alignment: .leading, spacing: 4) {
+      Text(account.institution.isEmpty ? String(localized: "Balance") : account.institution)
+        .font(SureTheme.small)
+        .foregroundStyle(SureTheme.muted)
+      if let balance = account.balance {
+        MoneyText(amount: FinanceFormatters.currency(balance))
+      } else {
+        Text("Balance unavailable")
+          .font(SureTheme.body)
+          .foregroundStyle(SureTheme.muted)
       }
     }
-    .sureCard()
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .cardSurface()
+    .accessibilityElement(children: .combine)
   }
 
-  private var loadingView: some View {
-    VStack(spacing: 12) {
-      ProgressView()
-      Text("Loading transactions…")
-        .foregroundStyle(.secondary)
+  private var downloadedNote: some View {
+    VStack(alignment: .leading, spacing: 2) {
+      Text("Downloaded transactions")
+      if let window = store.downloadedWindow {
+        Text("\(FinanceFormatters.fullDate(window.startDate)) – \(FinanceFormatters.fullDate(window.endDate))")
+      }
     }
-    .frame(maxWidth: .infinity, minHeight: 320)
+    .font(SureTheme.small)
+    .foregroundStyle(SureTheme.muted)
+    .padding(.horizontal, 4)
   }
 
-  private var emptyView: some View {
-    ContentUnavailableView {
-      Label(store.scope.emptyTitle, systemImage: "list.bullet.rectangle")
-    } description: {
-      Text(store.scope.emptyDescription)
+  private var heading: some View {
+    HStack(alignment: .firstTextBaseline) {
+      Text("Transactions")
+        .font(SureTheme.section)
+        .foregroundStyle(SureTheme.text)
+        .accessibilityAddTraits(.isHeader)
+      Spacer()
+      Text(store.state == .loaded ? "\(store.scope.periodLabel) · \(filteredTransactions.count)" : store.scope.periodLabel)
+        .font(SureTheme.small)
+        .monospacedDigit()
+        .foregroundStyle(SureTheme.muted)
+        .accessibilityLabel(store.state == .loaded
+          ? "\(store.scope.periodLabel), \(transactionCountLabel)"
+          : store.scope.periodLabel)
     }
-    .frame(minHeight: 320)
+    .padding(.horizontal, 4)
+    .padding(.top, 8)
   }
 
   @ViewBuilder
-  private var filteredEmptyView: some View {
-    if !searchText.isEmpty {
-      ContentUnavailableView.search(text: searchText)
-        .frame(minHeight: 320)
-    } else {
-      ContentUnavailableView(
-        filter.emptyTitle,
-        systemImage: "line.3.horizontal.decrease.circle",
-        description: Text("Try a different filter for \(store.scope.periodLabel.lowercased()).")
-      )
-      .frame(minHeight: 320)
-    }
-  }
-
-  private func failureView(message: String) -> some View {
-    ContentUnavailableView {
-      Label("Couldn’t load transactions", systemImage: "exclamationmark.triangle")
-    } description: {
-      Text(message)
-    } actions: {
-      Button("Try again", systemImage: "arrow.clockwise") {
-        Task { await store.load() }
+  private var content: some View {
+    switch store.state {
+    case .idle, .loading:
+      LoadingLines(count: 5, label: "Loading transactions…")
+        .cardSurface()
+    case .failed(let message):
+      Notice(message, retry: { await store.load() })
+    case .loaded where store.transactions.isEmpty:
+      note(store.scope.emptyDescription)
+    case .loaded where filteredTransactions.isEmpty:
+      if searchText.isEmpty {
+        note("\(filter.emptyTitle). Try a different filter for \(store.scope.periodLabel.lowercased()).")
+      } else {
+        note("Nothing matches “\(searchText)”.")
       }
-      .buttonStyle(.borderedProminent)
+    case .loaded:
+      ForEach(TransactionDayGroup.groups(from: filteredTransactions)) { day in
+        VStack(alignment: .leading, spacing: 8) {
+          Text(FinanceFormatters.dayHeading(day.date))
+            .font(SureTheme.small)
+            .foregroundStyle(SureTheme.muted)
+            .padding(.horizontal, 4)
+            .accessibilityAddTraits(.isHeader)
+          VStack(spacing: 0) {
+            ForEach(Array(day.transactions.enumerated()), id: \.element.id) { index, transaction in
+              if index > 0 { RowRule(inset: .tile) }
+              TransactionRow(transaction: transaction)
+            }
+          }
+          .rowGroup()
+        }
+      }
     }
-    .frame(minHeight: 320)
   }
 
-  private var summary: some View {
-    VStack(alignment: .leading, spacing: 3) {
-      Text(store.scope.periodLabel)
-        .font(.subheadline)
-        .foregroundStyle(.secondary)
-      Text(transactionCountLabel)
-        .font(.title.bold())
-    }
-    .frame(maxWidth: .infinity, alignment: .leading)
-    .padding(.bottom, 14)
+  private func note(_ text: String) -> some View {
+    Text(text)
+      .font(SureTheme.small)
+      .foregroundStyle(SureTheme.muted)
+      .frame(maxWidth: .infinity, alignment: .leading)
+      .cardSurface()
   }
 
   private var transactionCountLabel: String {

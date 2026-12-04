@@ -113,7 +113,7 @@ struct AccountsView: View {
   private func link(for row: AccountsListing.Row) -> some View {
     let factory = row.source == .wallet ? localTransactionHistoryStoreFactory : transactionHistoryStoreFactory
     return NavigationLink {
-      TransactionsView(store: factory.makeStore(for: .account(id: row.id, name: row.name)))
+      TransactionsView(store: factory.makeStore(for: .account(id: row.id, name: row.name)), account: row)
     } label: {
       AccountRow(row: row)
     }

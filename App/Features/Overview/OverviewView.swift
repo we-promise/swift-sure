@@ -296,7 +296,8 @@ struct OverviewView: View {
           .foregroundStyle(.secondary)
       } else {
         ForEach(recentTransactions.prefix(3)) { transaction in
-          TransactionRow(transaction: transaction)
+          TransactionRow(transaction: transaction, showsDate: true)
+            .padding(.horizontal, -16)
         }
       }
     }

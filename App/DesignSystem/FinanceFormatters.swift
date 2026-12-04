@@ -73,6 +73,12 @@ enum FinanceFormatters {
     return displayDate(localDate, calendar: calendar).formatted(style)
   }
 
+  /// A day's heading in a list of transactions, e.g. "Thursday, Dec 4".
+  static func dayHeading(_ localDate: LocalDate) -> String {
+    displayDate(localDate, calendar: .autoupdatingCurrent)
+      .formatted(.dateTime.weekday(.wide).month(.abbreviated).day())
+  }
+
   static func fullDate(_ localDate: LocalDate) -> String {
     displayDate(localDate, calendar: .autoupdatingCurrent)
       .formatted(date: .abbreviated, time: .omitted)
