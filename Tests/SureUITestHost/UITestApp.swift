@@ -29,6 +29,7 @@ struct UITestApp: App {
     client.insightDismissalFailure = scenario.contains("failure")
     client.holdsInsightDismissal = scenario.contains("pending")
     client.showInsights = scenario.hasPrefix("insight-dismissal")
+    client.showsActivity = scenario == "activity"
     self.connection = connection; self.client = client; self.wallet = wallet
     finance = FinanceDataStore(connection: connection, client: client, calendar: .current,
       now: { FixtureClient.date }, syncInsights: { _ in })
@@ -65,6 +66,17 @@ struct UITestApp: App {
         .task { await finance.refresh() }
       } else if scenario == "assistant-history" {
         FixtureAssistantTabs(connection: sureConnection)
+      } else if scenario == "activity" {
+        TabView {
+          Tab("Activity", systemImage: "arrow.left.arrow.right") {
+            ActivityView(storeFactory: factory, accounts: AccountsView(data: finance,
+              hasSyncAccess: connection.isConfigured, appleCardConnection: wallet,
+              transactionHistoryStoreFactory: factory, localTransactionHistoryStoreFactory: factory))
+          }
+          Tab("Chat", systemImage: "bubble.left.and.bubble.right") {
+            Text("Chat fixture")
+          }
+        }
       } else if scenario.hasPrefix("connection-routing") {
         FixtureConnectionRouting(subscriptionAccess: subscriptionAccess, connection: sureConnection,
           hasSyncAccess: scenario == "connection-routing")
@@ -313,7 +325,10 @@ private final class FixtureClient: FinanceDataClient, TransactionHistoryClient, 
   }
   func fetchBalanceSheet() async throws -> BalanceSheetRecord { throw DataFailure.unavailable }
   func fetchTransactions(in dateWindow: TransactionDateWindow) async throws -> [FinanceTransaction] { [] }
-  func fetchTransactions(_ request: TransactionHistoryRequest) async throws -> [FinanceTransaction] { [] }
+  var showsActivity = false
+  func fetchTransactions(_ request: TransactionHistoryRequest) async throws -> [FinanceTransaction] {
+    showsActivity ? FixtureActivity.transactions : []
+  }
   func fetchBudgetCategories() async throws -> [BudgetCategory] { [] }
   var showInsights = false
   var insightDismissalFailure = false

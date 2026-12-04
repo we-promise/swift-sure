@@ -51,18 +51,23 @@ struct TransactionsView: View {
     #if os(iOS)
     .navigationBarTitleDisplayMode(.inline)
     #endif
-    .searchable(text: $searchText, prompt: "Merchant or category")
     .toolbar {
       ToolbarItem(placement: .primaryAction) {
-        Picker("Filter", selection: $filter) {
-          ForEach(TransactionFilter.allCases) { option in
-            Text(option.rawValue).tag(option)
+        Menu("Filter", systemImage: filter == .all
+          ? "line.3.horizontal.decrease.circle"
+          : "line.3.horizontal.decrease.circle.fill") {
+          Picker("Show", selection: $filter) {
+            ForEach(TransactionFilter.allCases) { option in
+              Text(option.title).tag(option)
+            }
           }
+          .pickerStyle(.inline)
         }
-        .pickerStyle(.menu)
+        .accessibilityValue(Text(filter.title))
         .disabled(store.state != .loaded || store.transactions.isEmpty)
       }
     }
+    .searchButton(text: $searchText, prompt: "Merchant or category")
     .task {
       if store.state == .idle {
         await store.load()
@@ -172,18 +177,26 @@ struct TransactionsView: View {
   }
 }
 
-private enum TransactionFilter: String, CaseIterable, Identifiable {
-  case all = "All"
-  case income = "Income"
-  case expenses = "Expenses"
+private enum TransactionFilter: CaseIterable, Identifiable {
+  case all
+  case income
+  case expenses
 
   var id: Self { self }
 
+  var title: LocalizedStringResource {
+    switch self {
+    case .all: "All"
+    case .income: "Income"
+    case .expenses: "Expenses"
+    }
+  }
+
   var emptyTitle: String {
     switch self {
-    case .all: "No transactions"
-    case .income: "No income transactions"
-    case .expenses: "No expense transactions"
+    case .all: String(localized: "No transactions")
+    case .income: String(localized: "No income transactions")
+    case .expenses: String(localized: "No expense transactions")
     }
   }
 }

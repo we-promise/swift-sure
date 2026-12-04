@@ -1,7 +1,6 @@
 import SwiftUI
 
 struct BudgetView: View {
-  @Environment(\.showConnectionSettings) private var showConnectionSettings
   var data: FinanceDataStore
   var hasSyncAccess: Bool
 
@@ -85,18 +84,7 @@ struct BudgetView: View {
         .padding(.top, -9)
       }
       .background(SureTheme.canvas.opacity(0.65))
-      .navigationTitle("")
-      #if os(iOS)
-      .navigationBarTitleDisplayMode(.inline)
-      #endif
-      .toolbar {
-        ToolbarItem(placement: .primaryAction) {
-          Button("Settings", systemImage: "gearshape") {
-            showConnectionSettings()
-          }
-          .accessibilityHint("Manage your Sure connection")
-        }
-      }
+      .titleInPage()
       .task {
         if data.state == .idle { await data.refresh() }
       }

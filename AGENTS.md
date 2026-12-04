@@ -321,6 +321,16 @@ protocols are for meaningful seams and alternate implementations.
 - A screen at the top of a tab names itself in the page with `SureTheme.title`
   and leaves the navigation title empty. A pushed screen does not own a
   `NavigationStack`.
+- A screen's actions (search, filter, new, refresh) are `.toolbar` items with
+  `.primaryAction` placement, labelled with a title and an SF Symbol and left
+  unstyled. The system then places them: the top bar on an iPhone, the side
+  strip on an iPhone Duo, the window toolbar on a Mac. Never draw them in the
+  page header. Buttons that belong to a piece of content (a retry, a month
+  stepper, Send) stay with that content.
+- Search is `searchButton(text:prompt:)`: a toolbar button that opens a field
+  above the content. Do not use `.searchable` directly; its bar is always on
+  screen and it pulls the other actions out of the Duo's side strip.
+- Settings has one way in, the row in More. No gear on the tab screens.
 
 ## Local ledger
 

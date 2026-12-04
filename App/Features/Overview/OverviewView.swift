@@ -30,20 +30,13 @@ struct OverviewView: View {
         .padding(.top, -9)
       }
       .background(SureTheme.canvas.opacity(0.65))
-      .navigationTitle("")
-      #if os(iOS)
-      .navigationBarTitleDisplayMode(.inline)
-      #endif
+      .titleInPage()
       .toolbar {
-        ToolbarItemGroup(placement: .primaryAction) {
+        ToolbarItem(placement: .primaryAction) {
           Button("Refresh", systemImage: "arrow.clockwise") {
             Task { await refresh() }
           }
           .disabled(data.state == .loading)
-          Button("Settings", systemImage: "gearshape") {
-            showConnectionSettings()
-          }
-          .accessibilityHint("Manage your Sure connection")
         }
       }
       .task {

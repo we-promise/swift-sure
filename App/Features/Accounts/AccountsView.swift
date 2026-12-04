@@ -2,7 +2,6 @@ import SwiftUI
 
 struct AccountsView: View {
   @Environment(\.scenePhase) private var scenePhase
-  @Environment(\.showConnectionSettings) private var showConnectionSettings
   @Environment(\.showSignIn) private var showSignIn
   var data: FinanceDataStore
   var hasSyncAccess: Bool
@@ -34,18 +33,7 @@ struct AccountsView: View {
       .padding(.bottom, SureTheme.gap)
     }
     .screenBackground()
-    .navigationTitle("")
-    #if os(iOS)
-    .navigationBarTitleDisplayMode(.inline)
-    #endif
-    .toolbar {
-      ToolbarItem(placement: .primaryAction) {
-        Button("Settings", systemImage: "gearshape") {
-          showConnectionSettings()
-        }
-        .accessibilityHint("Manage your Sure connection")
-      }
-    }
+    .titleInPage()
     .task(id: scenePhase) {
       guard scenePhase == .active else { return }
       await appleCardConnection.refresh()

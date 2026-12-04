@@ -47,10 +47,13 @@ struct AssistantView: View {
         .padding(.bottom, SureTheme.gap)
       }
       .screenBackground()
-      .navigationTitle("")
-      #if os(iOS)
-      .navigationBarTitleDisplayMode(.inline)
-      #endif
+      .titleInPage()
+      .toolbar {
+        ToolbarItem(placement: .primaryAction) {
+          Button("New chat", systemImage: "plus", action: startNewChat)
+            .disabled(isBusy)
+        }
+      }
       .navigationDestination(for: AssistantRoute.self) { _ in
         AssistantConversationView(store: store, connection: connection, title: openTitle, reload: reload)
       }
@@ -63,21 +66,16 @@ struct AssistantView: View {
   }
 
   private var header: some View {
-    HStack(alignment: .center) {
-      Text("Chat")
-        .font(SureTheme.title)
-        .foregroundStyle(SureTheme.text)
-        .accessibilityAddTraits(.isHeader)
-      Spacer()
-      Button("New chat", systemImage: "plus") {
-        store.startNewConversation()
-        openedSureChat = nil
-        path.append(.conversation)
-      }
-      .buttonStyle(IconButtonStyle())
-      .disabled(isBusy)
-    }
-    .frame(minHeight: 44)
+    Text("Chat")
+      .font(SureTheme.title)
+      .foregroundStyle(SureTheme.text)
+      .accessibilityAddTraits(.isHeader)
+  }
+
+  private func startNewChat() {
+    store.startNewConversation()
+    openedSureChat = nil
+    path.append(.conversation)
   }
 
   @ViewBuilder

@@ -60,10 +60,7 @@ struct MoreView: View {
         .padding(.bottom, SureTheme.gap)
       }
       .screenBackground()
-      .navigationTitle("")
-      #if os(iOS)
-      .navigationBarTitleDisplayMode(.inline)
-      #endif
+      .titleInPage()
     }
   }
 }
