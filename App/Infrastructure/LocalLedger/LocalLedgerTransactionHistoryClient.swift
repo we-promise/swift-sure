@@ -1,7 +1,7 @@
 import Foundation
 
-/// Serves an on-device account's transactions from the ledger, bringing the
-/// ledger up to date with Wallet first.
+/// Serves on-device transactions from the ledger, for one account or for all
+/// of them, bringing the ledger up to date with Wallet first.
 actor LocalLedgerTransactionHistoryClient: TransactionHistoryClient {
   private let ledger: any LocalLedger
   private let importer: any WalletLedgerImporting
@@ -15,7 +15,6 @@ actor LocalLedgerTransactionHistoryClient: TransactionHistoryClient {
   }
 
   func fetchTransactions(_ request: TransactionHistoryRequest) async throws -> [FinanceTransaction] {
-    guard let accountID = request.accountID else { return [] }
     savedRead = nil
 
     do {
@@ -30,7 +29,9 @@ actor LocalLedgerTransactionHistoryClient: TransactionHistoryClient {
       savedRead = (request, ReadMetadata(fetchedAt: checkpoint.importedAt, source: .cache, failure: nil))
     }
 
-    let stored = try await ledger.transactions(accountIDs: [accountID], in: try interval(for: request.dateWindow))
+    let stored = try await ledger.transactions(
+      accountIDs: request.accountID.map { [$0] }, in: try interval(for: request.dateWindow)
+    )
     let mapper = LocalLedgerTransactionPresentationMapper()
     return try stored
       .filter(\.status.countsAsActivity)

@@ -307,6 +307,17 @@ protocols are for meaningful seams and alternate implementations.
 - `SureTheme.canvas`, `ink`, `highlight` and `sureCard()` belong to the earlier
   look. Do not use them in new code; remove them when the last screen has moved.
 
+## Navigation
+
+- Five tabs, in `AppSection` order: Home, Activity, Plan, Chat, More. Home
+  holds the money you have, Activity every transaction, Plan what is coming
+  (the budget for now), Chat the assistant.
+- A screen without a tab goes in `MoreView` as a `DestinationRow`, grouped
+  under a `MoreSection`. Accounts is reached from Home and from More.
+- A screen at the top of a tab names itself in the page with `SureTheme.title`
+  and leaves the navigation title empty. A pushed screen does not own a
+  `NavigationStack`.
+
 ## Local ledger
 
 - The local ledger is the on-device store of financial records. It belongs to

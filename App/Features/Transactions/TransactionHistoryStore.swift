@@ -103,6 +103,7 @@ final class TransactionHistoryStore {
         let diagnosticScope: DiagnosticTransactionScope = switch scope {
         case .account: .account
         case .recentActivity: .recentActivity
+        case .allActivity: .allActivity
         }
         diagnostics?.log(.transactionHistoryLoadFailed(
           source: diagnosticSource,

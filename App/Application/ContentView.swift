@@ -19,14 +19,11 @@ struct ContentView: View {
   var makeAssistantMessageID: () -> UUID
   var now: () -> Date
 
-  @State private var selection: AppSection = .overview
+  @State private var selection: AppSection = .home
   @State private var connectionPresentation: ConnectionPresentation?
 
   var body: some View {
     appTabs
-    .onChange(of: connection.isConfigured, initial: true) { _, configured in
-      if connection.allowsWalletPreview && !configured && appleCardConnection.isAvailable { selection = .accounts }
-    }
     .onChange(of: connection.status) { _, status in
       if status == .notConnected && connection.isSignedOut {
         connectionPresentation = nil
@@ -54,8 +51,8 @@ struct ContentView: View {
   private func routeAfterFirstRun() {
     switch firstRun?.outcome {
     case .walletConnected:
-      // Overview shows the local Wallet spending comparison: the "wow" moment.
-      selection = .overview
+      // Home shows the local Wallet spending comparison: the "wow" moment.
+      selection = .home
     case .connectServer:
       // Sign-in shows the subscription first when there is no entitlement.
       connection.prepareServerSignIn()
@@ -75,28 +72,46 @@ struct ContentView: View {
     case nil: break
     }
     switch selection {
-    case .overview: return .overview
-    case .assistant: return .assistant
-    case .accounts: return .accounts
-    case .budget: return .budget
+    case .home: return .overview
+    case .activity: return .activity
+    case .plan: return .budget
+    case .chat: return .assistant
+    case .more: return .more
     }
   }
 
+  // Follows Sure on the web: Home holds the money you have, Plan holds what is
+  // coming. Accounts has no tab; Home and More both lead to it.
   private var appTabs: some View {
     TabView(selection: $selection) {
-      Tab("Overview", systemImage: "rectangle.grid.2x2.fill", value: .overview) {
+      Tab("Home", systemImage: "house", value: .home) {
         OverviewView(
           data: financeData,
           hasSyncAccess: hasBackendAccess,
           spendingComparison: spendingComparison,
           refreshWalletAccess: { await appleCardConnection.refresh() },
           notificationManager: notificationManager,
-          transactionHistoryStoreFactory: transactionHistoryStoreFactory
+          transactionHistoryStoreFactory: transactionHistoryStoreFactory,
+          accounts: accountsView
         )
         .id(connection.sessionGeneration)
       }
 
-      Tab("Assistant", systemImage: "sparkles", value: .assistant) {
+      Tab("Activity", systemImage: "arrow.left.arrow.right", value: .activity) {
+        ActivityView(storeFactory: activityStoreFactory, accounts: accountsView)
+          .id(ActivityIdentity(
+            session: connection.sessionGeneration,
+            usesSure: connection.connectedServerURL != nil,
+            walletAccounts: appleCardConnection.accounts.count
+          ))
+      }
+
+      Tab("Plan", systemImage: "calendar", value: .plan) {
+        BudgetView(data: financeData, hasSyncAccess: hasBackendAccess)
+          .id(connection.sessionGeneration)
+      }
+
+      Tab("Chat", systemImage: "bubble.left.and.bubble.right", value: .chat) {
         AssistantView(
           connection: connection,
           remoteAssistant: remoteAssistant,
@@ -108,24 +123,39 @@ struct ContentView: View {
         .id(connection.sessionGeneration)
       }
 
-      Tab("Accounts", systemImage: "building.columns.fill", value: .accounts) {
-        AccountsView(
-          data: financeData,
-          hasSyncAccess: hasBackendAccess,
-          appleCardConnection: appleCardConnection,
-          transactionHistoryStoreFactory: transactionHistoryStoreFactory,
-          localTransactionHistoryStoreFactory: localTransactionHistoryStoreFactory
-        )
-        .id(connection.sessionGeneration)
-      }
-
-      Tab("Budget", systemImage: "chart.pie.fill", value: .budget) {
-        BudgetView(data: financeData, hasSyncAccess: hasBackendAccess)
+      Tab("More", systemImage: "ellipsis.circle", value: .more) {
+        MoreView(connection: connection, hasSyncAccess: hasBackendAccess, accounts: accountsView)
           .id(connection.sessionGeneration)
       }
     }
     .tabViewStyle(.sidebarAdaptable)
+    .modifier(TabBarMinimizeModifier())
     .modifier(TabSwipeNavigationModifier { selection = selection.moving(by: $0) })
+  }
+
+  private var accountsView: AccountsView {
+    AccountsView(
+      data: financeData,
+      hasSyncAccess: hasBackendAccess,
+      appleCardConnection: appleCardConnection,
+      transactionHistoryStoreFactory: transactionHistoryStoreFactory,
+      localTransactionHistoryStoreFactory: localTransactionHistoryStoreFactory
+    )
+  }
+
+  /// A connected Sure server lists every account it knows. Without one the
+  /// list comes from Apple Wallet on this device, once Wallet shares accounts.
+  private var activityStoreFactory: TransactionHistoryStoreFactory? {
+    if connection.connectedServerURL != nil { return transactionHistoryStoreFactory }
+    if !appleCardConnection.accounts.isEmpty { return localTransactionHistoryStoreFactory }
+    return nil
+  }
+
+  /// What the Activity list is built from; a change starts it over.
+  private struct ActivityIdentity: Hashable {
+    var session: Int
+    var usesSure: Bool
+    var walletAccounts: Int
   }
 
   private var hasBackendAccess: Bool {

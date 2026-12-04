@@ -76,14 +76,20 @@ actor SwiftDataLocalLedger: LocalLedger {
     }
   }
 
-  func transactions(accountIDs: Set<UUID>, in interval: DateInterval) throws -> [LocalLedgerTransaction] {
-    let ids = Array(accountIDs)
+  func transactions(accountIDs: Set<UUID>?, in interval: DateInterval) throws -> [LocalLedgerTransaction] {
     let start = interval.start
     let end = interval.end
-    let descriptor = FetchDescriptor<TransactionEntity>(
-      predicate: #Predicate {
+    let predicate: Predicate<TransactionEntity>
+    if let accountIDs {
+      let ids = Array(accountIDs)
+      predicate = #Predicate {
         ids.contains($0.accountID) && $0.effectiveDate >= start && $0.effectiveDate < end
-      },
+      }
+    } else {
+      predicate = #Predicate { $0.effectiveDate >= start && $0.effectiveDate < end }
+    }
+    let descriptor = FetchDescriptor<TransactionEntity>(
+      predicate: predicate,
       sortBy: [SortDescriptor(\.effectiveDate, order: .reverse)]
     )
     return try modelContext.fetch(descriptor).map { try $0.record() }

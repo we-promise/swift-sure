@@ -89,6 +89,25 @@ struct TransactionHistoryStoreTests {
     #expect(store.scope.periodLabel == "Last 7 days")
   }
 
+  @Test("All activity requests 31 inclusive days across accounts")
+  func allActivityRequest() async throws {
+    let client = TransactionHistoryClientStub()
+    let store = makeStore(scope: .allActivity, client: client)
+
+    await store.load()
+
+    let requests = await client.recordedRequests()
+    #expect(requests == [TransactionHistoryRequest(
+      accountID: nil,
+      dateWindow: try TransactionDateWindow(
+        startDate: LocalDate(year: 2026, month: 7, day: 29),
+        endDate: LocalDate(year: 2026, month: 8, day: 28)
+      )
+    )])
+    #expect(store.scope.navigationTitle == "Activity")
+    #expect(store.scope.periodLabel == "Last 31 days")
+  }
+
   @Test("Loading is observable and duplicate concurrent loads are ignored")
   func loadingAndDuplicateLoad() async {
     let client = SuspendedTransactionHistoryClient()

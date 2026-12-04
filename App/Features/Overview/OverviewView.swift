@@ -13,6 +13,8 @@ struct OverviewView: View {
   var refreshWalletAccess: () async -> Void
   var notificationManager: any InsightNotificationControlling
   var transactionHistoryStoreFactory: TransactionHistoryStoreFactory
+  /// Accounts has no tab of its own; Home is one of the two ways in.
+  var accounts: AccountsView
 
   var body: some View {
     NavigationStack {
@@ -74,12 +76,15 @@ struct OverviewView: View {
       loadingView
     case .failed where !hasSyncAccess:
       if spendingComparison.source == .wallet { SpendingComparisonCard(store: spendingComparison) }
+      accountsLink
       SureConnectionPrompt(hasSyncAccess: false)
     case .needsConnection:
       if spendingComparison.source == .wallet { SpendingComparisonCard(store: spendingComparison) }
+      accountsLink
       SureConnectionPrompt(hasSyncAccess: hasSyncAccess)
     case .failed(let message):
       if spendingComparison.source == .wallet { SpendingComparisonCard(store: spendingComparison) }
+      accountsLink
       ContentUnavailableView {
         Label("Couldn’t load Sure", systemImage: "exclamationmark.triangle")
       } description: {
@@ -122,7 +127,18 @@ struct OverviewView: View {
         }
       }
       netWorthCard
+      accountsLink
     }
+  }
+
+  private var accountsLink: some View {
+    NavigationLink {
+      accounts
+    } label: {
+      DestinationRow(title: "Accounts", detail: "Balances and Apple Wallet", systemImage: "building.columns")
+    }
+    .buttonStyle(RowButtonStyle())
+    .rowGroup()
   }
 
   private var loadingView: some View {
@@ -136,7 +152,7 @@ struct OverviewView: View {
 
   private var overviewHeader: some View {
     HStack(alignment: .lastTextBaseline, spacing: 12) {
-      Text("Overview")
+      Text("Home")
         .font(.largeTitle.bold())
         .accessibilityAddTraits(.isHeader)
       Spacer()

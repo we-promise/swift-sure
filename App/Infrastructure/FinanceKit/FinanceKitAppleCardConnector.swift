@@ -83,7 +83,8 @@ struct FinanceKitAppleCardConnector: AppleCardConnecting, TransactionHistoryClie
   private func loadTransactions(
     _ request: TransactionHistoryRequest
   ) async throws -> [FinanceTransaction] {
-    guard let accountID = request.accountID else { return [] }
+    // No account means every account Wallet shares.
+    let accountID = request.accountID
     let query = FinanceKit.TransactionQuery()
     return try await store.transactions(query: query)
       .filter {
@@ -92,7 +93,7 @@ struct FinanceKitAppleCardConnector: AppleCardConnecting, TransactionHistoryClie
           in: calendar
         )
         return isDisplayable($0.status)
-          && $0.accountID == accountID
+          && (accountID == nil || $0.accountID == accountID)
           && request.dateWindow.contains(date)
       }
       .map(mapTransaction)

@@ -37,6 +37,23 @@ struct LocalLedgerTransactionHistoryClientTests {
     #expect(await client.transactionMetadata(for: request) == nil)
   }
 
+  @Test("With no account named, lists activity from every account")
+  func everyAccount() async throws {
+    let ledger = try SwiftDataLocalLedger.inMemory()
+    let first = LedgerFixture.transaction(1)
+    let second = LedgerFixture.transaction(2, accountID: LedgerFixture.otherAccountID)
+    try await ledger.apply(
+      LedgerFixture.changes(upserted: [first, second]), importedAt: LedgerFixture.referenceDate
+    )
+    let client = LocalLedgerTransactionHistoryClient(
+      ledger: ledger, importer: WalletLedgerImporterFake(), calendar: LedgerFixture.utcCalendar
+    )
+
+    let transactions = try await client.fetchTransactions(request(accountID: nil))
+
+    #expect(Set(transactions.map(\.id)) == [first.id, second.id])
+  }
+
   @Test("Entries that never moved money are left out", arguments: [
     LocalLedgerTransactionStatus.memo, .rejected, .unknown
   ])
@@ -84,17 +101,6 @@ struct LocalLedgerTransactionHistoryClientTests {
 
     #expect(transactions.map(\.id) == [inside.id])
     #expect(transactions.map(\.date) == [day])
-  }
-
-  @Test("A request without an account lists nothing and reads nothing")
-  func noAccount() async throws {
-    let importer = WalletLedgerImporterFake()
-    let client = LocalLedgerTransactionHistoryClient(
-      ledger: try SwiftDataLocalLedger.inMemory(), importer: importer, calendar: LedgerFixture.utcCalendar
-    )
-
-    #expect(try await client.fetchTransactions(request(accountID: nil)).isEmpty)
-    #expect(await importer.importCount == 0)
   }
 
   @Test("When Wallet cannot be read, history imported earlier is shown and marked as saved")

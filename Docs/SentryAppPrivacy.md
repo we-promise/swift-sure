@@ -24,7 +24,7 @@ when transaction history cannot load and no downloaded-data fallback is shown,
 a `budgets.load_failed` issue on a failed budget read, and a `wallet.sync_failed`
 issue on a Wallet sync failure. The cleanup log has one fixed `operation`
 attribute. The transaction issue has only fixed `source` (`sure` or `wallet`),
-`scope` (`account` or `recent_activity`), and failure-category tags.
+`scope` (`account`, `recent_activity` or `all_activity`), and failure-category tags.
 The budget issue has a fixed failure category and downloaded-data availability.
 The Wallet issue has fixed operation and failure categories, with a known
 protocol rejection, validation field, and validation rule when available.

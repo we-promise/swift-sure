@@ -304,8 +304,8 @@ ended (`offline_responses`, `wallet_publisher_disconnect`,
 `wallet_background_delivery`, or `app_data_reset`). When a transaction history
 load reaches the “Couldn’t load transactions” state, the app also captures a
 `transactions.load_failed` Sentry issue. Its tags and grouping fingerprint
-contain only fixed source (`sure` or `wallet`), scope (`account` or
-`recent_activity`), and failure category values. A cancelled request or one
+contain only fixed source (`sure` or `wallet`), scope (`account`,
+`recent_activity` or `all_activity`), and failure category values. A cancelled request or one
 recovered with downloaded transactions does not create an issue. Failed budget
 reads create a `budgets.load_failed` issue with a fixed failure category and
 whether downloaded data remains available. Wallet sync failures create a

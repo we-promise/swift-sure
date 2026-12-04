@@ -96,9 +96,11 @@ struct UITestApp: App {
       } else {
         TabView {
           Tab("Accounts", systemImage: "building.columns") {
-            AccountsView(data: finance,
-              hasSyncAccess: connection.isConfigured, appleCardConnection: wallet,
-              transactionHistoryStoreFactory: factory, localTransactionHistoryStoreFactory: factory)
+            NavigationStack {
+              AccountsView(data: finance,
+                hasSyncAccess: connection.isConfigured, appleCardConnection: wallet,
+                transactionHistoryStoreFactory: factory, localTransactionHistoryStoreFactory: factory)
+            }
           }
           Tab("Spending", systemImage: "chart.xyaxis.line") {
             ScrollView { SpendingComparisonCard(store: comparison).padding() }
@@ -112,31 +114,31 @@ struct UITestApp: App {
 
 private struct FixtureAssistantTabs: View {
   var connection: SureConnection
-  @State private var selection: AppSection = .assistant
+  @State private var selection: AppSection = .chat
 
   var body: some View {
     TabView(selection: $selection) {
-      Tab("Overview", systemImage: "rectangle.grid.2x2.fill", value: .overview) {
+      Tab("Overview", systemImage: "rectangle.grid.2x2.fill", value: .home) {
         Text("Overview fixture")
       }
-      Tab("Assistant", systemImage: "sparkles", value: .assistant) {
+      Tab("Assistant", systemImage: "sparkles", value: .chat) {
         AssistantView(connection: connection, remoteAssistant: FixtureRemoteAssistant(), localAssistant: FixtureLocalAssistant(),
           localHistory: FixtureAssistantHistory(), makeMessageID: { UUID() }, now: { FixtureClient.date })
       }
     }
     .tabViewStyle(.sidebarAdaptable)
-    .modifier(TabSwipeNavigationModifier { selection = selection.moving(by: $0) })
+    .modifier(TabSwipeNavigationModifier { selection = $0 > 0 ? .chat : .home })
   }
 }
 
 private struct FixtureInsightTabs: View {
   var finance: FinanceDataStore
   var client: FixtureClient
-  @State private var selection: AppSection = .overview
+  @State private var selection: AppSection = .home
 
   var body: some View {
     TabView(selection: $selection) {
-      Tab("Overview", systemImage: "rectangle.grid.2x2.fill", value: .overview) {
+      Tab("Overview", systemImage: "rectangle.grid.2x2.fill", value: .home) {
         ScrollView {
           VStack {
             Text("Overview swipe area")
@@ -157,12 +159,12 @@ private struct FixtureInsightTabs: View {
           .padding()
         }
       }
-      Tab("Assistant", systemImage: "sparkles", value: .assistant) {
+      Tab("Assistant", systemImage: "sparkles", value: .chat) {
         Text("Assistant fixture").frame(maxWidth: .infinity, maxHeight: .infinity).contentShape(Rectangle())
       }
     }
     .tabViewStyle(.sidebarAdaptable)
-    .modifier(TabSwipeNavigationModifier { selection = selection.moving(by: $0) })
+    .modifier(TabSwipeNavigationModifier { selection = $0 > 0 ? .chat : .home })
   }
 }
 

@@ -81,7 +81,7 @@ heavier shade behind the choices.
 
 ## Not yet implemented
 
-- A Wallet "importing" screen between granting access and Overview.
+- A Wallet "importing" screen between granting access and Home.
 - A paywall inside first run. The server row hands off to the existing
   sign-in sheet, which shows the subscription screen.
 - Analytics for which row is chosen.

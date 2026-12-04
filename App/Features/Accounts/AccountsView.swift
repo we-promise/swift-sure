@@ -20,38 +20,36 @@ struct AccountsView: View {
   }
 
   var body: some View {
-    NavigationStack {
-      ScrollView {
-        VStack(alignment: .leading, spacing: SureTheme.gap) {
-          Text("Accounts")
-            .font(SureTheme.title)
-            .foregroundStyle(SureTheme.text)
-            .accessibilityAddTraits(.isHeader)
-          content
+    ScrollView {
+      VStack(alignment: .leading, spacing: SureTheme.gap) {
+        Text("Accounts")
+          .font(SureTheme.title)
+          .foregroundStyle(SureTheme.text)
+          .accessibilityAddTraits(.isHeader)
+        content
+      }
+      .frame(maxWidth: 640, alignment: .leading)
+      .frame(maxWidth: .infinity)
+      .padding(.horizontal, SureTheme.margin)
+      .padding(.bottom, SureTheme.gap)
+    }
+    .screenBackground()
+    .navigationTitle("")
+    #if os(iOS)
+    .navigationBarTitleDisplayMode(.inline)
+    #endif
+    .toolbar {
+      ToolbarItem(placement: .primaryAction) {
+        Button("Settings", systemImage: "gearshape") {
+          showConnectionSettings()
         }
-        .frame(maxWidth: 640, alignment: .leading)
-        .frame(maxWidth: .infinity)
-        .padding(.horizontal, SureTheme.margin)
-        .padding(.bottom, SureTheme.gap)
+        .accessibilityHint("Manage your Sure connection")
       }
-      .screenBackground()
-      .navigationTitle("")
-      #if os(iOS)
-      .navigationBarTitleDisplayMode(.inline)
-      #endif
-      .toolbar {
-        ToolbarItem(placement: .primaryAction) {
-          Button("Settings", systemImage: "gearshape") {
-            showConnectionSettings()
-          }
-          .accessibilityHint("Manage your Sure connection")
-        }
-      }
-      .task(id: scenePhase) {
-        guard scenePhase == .active else { return }
-        await appleCardConnection.refresh()
-        if data.state == .idle { await data.refresh() }
-      }
+    }
+    .task(id: scenePhase) {
+      guard scenePhase == .active else { return }
+      await appleCardConnection.refresh()
+      if data.state == .idle { await data.refresh() }
     }
   }
 
@@ -73,7 +71,6 @@ struct AccountsView: View {
         Text(title(for: section.kind))
           .font(SureTheme.section)
           .foregroundStyle(SureTheme.text)
-          .accessibilityAddTraits(.isHeader)
         Spacer()
         if let total = section.total {
           Text(FinanceFormatters.currency(total))
@@ -84,6 +81,9 @@ struct AccountsView: View {
       }
       .padding(.horizontal, 4)
       .padding(.top, 8)
+      // Read as one heading, so the total is never an amount on its own.
+      .accessibilityElement(children: .combine)
+      .accessibilityAddTraits(.isHeader)
       VStack(spacing: 0) {
         ForEach(Array(section.rows.enumerated()), id: \.element.id) { index, row in
           if index > 0 { RowRule(inset: .tile) }

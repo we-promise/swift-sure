@@ -1,8 +1,10 @@
+/// The five tabs, in the order they sit in the tab bar.
 enum AppSection: Int, CaseIterable, Hashable {
-  case overview
-  case assistant
-  case accounts
-  case budget
+  case home
+  case activity
+  case plan
+  case chat
+  case more
 
   func moving(by offset: Int) -> AppSection {
     let destination = min(max(rawValue + offset, 0), Self.allCases.count - 1)

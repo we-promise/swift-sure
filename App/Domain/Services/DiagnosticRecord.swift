@@ -167,6 +167,7 @@ enum DiagnosticTransactionSource: String, CaseIterable {
 enum DiagnosticTransactionScope: String, CaseIterable {
   case account
   case recentActivity = "recent_activity"
+  case allActivity = "all_activity"
 }
 
 private extension DataFailure {

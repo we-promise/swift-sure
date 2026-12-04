@@ -12,7 +12,7 @@ enum UsageEvent: Equatable {
 }
 
 enum UsageScreen: String, CaseIterable {
-  case overview, assistant, accounts, budget
+  case overview, activity, budget, assistant, more
   case connectionSettings = "connection_settings"
   case signIn = "sign_in"
   case onboarding

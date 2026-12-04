@@ -12,8 +12,9 @@ protocol LocalLedger: Sendable {
   func apply(_ changes: WalletLedgerChanges, importedAt: Date) async throws
 
   /// Transactions in the given accounts whose effective date is inside
-  /// `interval`, start included and end excluded, newest first.
-  func transactions(accountIDs: Set<UUID>, in interval: DateInterval) async throws -> [LocalLedgerTransaction]
+  /// `interval`, start included and end excluded, newest first. Nil
+  /// `accountIDs` means every account.
+  func transactions(accountIDs: Set<UUID>?, in interval: DateInterval) async throws -> [LocalLedgerTransaction]
 }
 
 enum LocalLedgerError: Error, Equatable {

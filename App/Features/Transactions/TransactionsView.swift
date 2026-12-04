@@ -6,10 +6,13 @@ struct TransactionsView: View {
   @State private var filter: TransactionFilter = .all
   /// The account this history belongs to, shown above the list with its balance.
   private var account: AccountsListing.Row?
+  /// True at the top of a tab, where the screen names itself in the page.
+  private var isRoot: Bool
 
-  init(store: TransactionHistoryStore, account: AccountsListing.Row? = nil) {
+  init(store: TransactionHistoryStore, account: AccountsListing.Row? = nil, isRoot: Bool = false) {
     _store = State(initialValue: store)
     self.account = account
+    self.isRoot = isRoot
   }
 
   private var filteredTransactions: [FinanceTransaction] {
@@ -27,6 +30,12 @@ struct TransactionsView: View {
   var body: some View {
     ScrollView {
       LazyVStack(alignment: .leading, spacing: SureTheme.gap) {
+        if isRoot {
+          Text(store.scope.navigationTitle)
+            .font(SureTheme.title)
+            .foregroundStyle(SureTheme.text)
+            .accessibilityAddTraits(.isHeader)
+        }
         if let account { balanceCard(account) }
         if store.showingDownloadedData { downloadedNote }
         heading
@@ -38,7 +47,7 @@ struct TransactionsView: View {
       .padding(.bottom, SureTheme.gap)
     }
     .screenBackground()
-    .navigationTitle(store.scope.navigationTitle)
+    .navigationTitle(isRoot ? "" : store.scope.navigationTitle)
     #if os(iOS)
     .navigationBarTitleDisplayMode(.inline)
     #endif

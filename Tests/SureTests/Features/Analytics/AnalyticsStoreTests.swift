@@ -20,7 +20,7 @@ struct AnalyticsStoreTests {
     let store = AnalyticsStore(preferences: preferences, client: client)
     store.setEnabled(true)
     store.setEnabled(true)
-    store.capture(.screenViewed(.accounts))
+    store.capture(.screenViewed(.activity))
     store.resetIdentity()
     #expect(preferences.analyticsEnabled)
     store.setEnabled(false)
@@ -28,7 +28,7 @@ struct AnalyticsStoreTests {
     store.resetIdentity()
     store.setEnabled(false)
     #expect(!preferences.analyticsEnabled)
-    #expect(client.calls == [.start, .capture(.screenViewed(.accounts)), .reset, .stop])
+    #expect(client.calls == [.start, .capture(.screenViewed(.activity)), .reset, .stop])
     store.setEnabled(true)
     #expect(client.calls.last == .start)
   }
