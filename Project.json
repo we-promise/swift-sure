@@ -73,6 +73,10 @@
           ],
           "CFBundleVersion" : "1",
           "ITSAppUsesNonExemptEncryption" : false,
+          "UIAppFonts" : [
+            "Manrope.ttf"
+          ],
+          "ATSApplicationFontsPath" : ".",
           "NSFinancialDataUsageDescription" : "Sure uses financial data from Wallet for the on-device account preview and, only when you separately enable it, to sync selected accounts and transactions to your Sure family.",
           "LSApplicationCategoryType" : "public.app-category.finance",
           "UILaunchScreen" : {
@@ -338,7 +342,8 @@
           "GENERATE_INFOPLIST_FILE": "YES",
           "SWIFT_VERSION": "5.0",
           "TARGETED_DEVICE_FAMILY": "1,2",
-          "INFOPLIST_KEY_UILaunchScreen_Generation": "YES"
+          "INFOPLIST_KEY_UILaunchScreen_Generation": "YES",
+          "INFOPLIST_KEY_UIAppFonts": "Manrope.ttf"
         }
       },
       "scheme": {

@@ -1,10 +1,62 @@
 import SwiftUI
 
+/// The app's look in one place: colours, type and measurements.
+///
+/// The rules behind it: colour belongs on data, not on buttons and bars.
+/// Categories and institutions get a pale tint of their own colour. Surfaces
+/// are flat, with one large corner radius. Money coming in is green with a
+/// plus sign, and red is kept for what is actually over or wrong.
+///
+/// Screens are moving to this look one at a time. `canvas`, `ink` and
+/// `highlight` belong to the earlier look and go when the last screen has moved.
 enum SureTheme {
+  // MARK: Earlier look
+
   static let canvas = Color(red: 0.965, green: 0.96, blue: 0.94)
   static let ink = Color(red: 0.09, green: 0.11, blue: 0.15)
-  static let accent = Color(red: 0.376, green: 0.663, blue: 0.267)
   static let highlight = Color(red: 0.820, green: 0.980, blue: 0.875)
+
+  /// Sure's green: the app tint.
+  static let accent = Color(red: 0.376, green: 0.663, blue: 0.267)
+
+  // MARK: Colour
+
+  static let ground = Color(light: 0xF3F5F7, dark: 0x000000)
+  static let surface = Color(light: 0xFFFFFF, dark: 0x111111)
+  static let raised = Color(light: 0xEEF1F4, dark: 0x222222)
+  static let rule = Color(light: 0xEEF0F2, dark: 0x1E1E1E)
+  static let text = Color(light: 0x1B1D1F, dark: 0xFFFFFF)
+  static let muted = Color(light: 0x5C6064, dark: 0xB4B4B4)
+  static let positive = Color(light: 0x2F7A45, dark: 0x3FC07A)
+  static let negative = Color(light: 0xC41C29, dark: 0xE5566F)
+  static let warning = Color(light: 0x92400E, dark: 0xD9A441)
+
+  // MARK: Measurements
+
+  static let cardRadius: CGFloat = 20
+  static let tileRadius: CGFloat = 10
+  static let gap: CGFloat = 16
+  static let cardPadding: CGFloat = 20
+  static let margin: CGFloat = 16
+
+  // MARK: Type
+
+  static let fontName = "Manrope"
+
+  /// Manrope at a size that follows the person's text-size setting.
+  static func font(_ size: CGFloat, _ weight: Font.Weight = .regular, relativeTo style: Font.TextStyle = .body) -> Font {
+    .custom(fontName, size: size, relativeTo: style).weight(weight)
+  }
+
+  static let title = font(28, .semibold, relativeTo: .title)
+  static let section = font(20, .regular, relativeTo: .title3)
+  static let body = font(16, .regular, relativeTo: .body)
+  static let bodyStrong = font(16, .semibold, relativeTo: .body)
+  static let small = font(14, .regular, relativeTo: .subheadline)
+  static let smallStrong = font(14, .semibold, relativeTo: .subheadline)
+
+  /// Chevrons and other small marks beside text.
+  static let glyphSmall = Font.system(size: 12, weight: .semibold)
 
   static func accountColor(_ name: String) -> Color {
     switch name {
@@ -13,23 +65,5 @@ enum SureTheme {
     case "orange": .orange
     default: .blue
     }
-  }
-}
-
-struct SureCardModifier: ViewModifier {
-  func body(content: Content) -> some View {
-    content
-      .padding(20)
-      .background(.background, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-      .overlay {
-        RoundedRectangle(cornerRadius: 22, style: .continuous)
-          .stroke(.primary.opacity(0.06))
-      }
-  }
-}
-
-extension View {
-  func sureCard() -> some View {
-    modifier(SureCardModifier())
   }
 }

@@ -295,6 +295,18 @@ protocols are for meaningful seams and alternate implementations.
 - Platform delegate callbacks should hand events to an injected application
   service rather than contain feature workflows.
 
+## Look
+
+- `SureTheme` holds the app's colours, Manrope type and measurements. Screens
+  are moving to it one at a time; Accounts is the first. New and reworked
+  screens use `SureTheme` fonts and colours, `screenBackground()`, and rows in
+  a `rowGroup()` with `RowRule`, `LetterTile`, `NameAmount` and
+  `DisclosureChevron`, not `sureCard()` or system text styles.
+- Colour belongs on data, not on buttons and bars. Surfaces are flat with one
+  large corner radius. Red is kept for what is over or wrong.
+- `SureTheme.canvas`, `ink`, `highlight` and `sureCard()` belong to the earlier
+  look. Do not use them in new code; remove them when the last screen has moved.
+
 ## Local ledger
 
 - The local ledger is the on-device store of financial records. It belongs to

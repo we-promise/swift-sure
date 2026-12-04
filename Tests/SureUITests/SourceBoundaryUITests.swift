@@ -437,7 +437,7 @@ final class SourceBoundaryUITests: XCTestCase {
     let app = launch("connected")
     XCTAssertTrue(app.staticTexts["Sure Checking"].waitForExistence(timeout: 10))
     XCTAssertTrue(app.staticTexts["Apple Card Preview"].waitForExistence(timeout: 10))
-    XCTAssertTrue(app.staticTexts["Apple Wallet, on-device account"].exists)
+    XCTAssertTrue(app.staticTexts["On this iPhone"].exists)
     app.buttons["Spending"].firstMatch.tap()
     XCTAssertTrue(app.buttons["About spending comparison"].waitForExistence(timeout: 10))
     XCTAssertFalse(app.staticTexts["Wallet spending · On this device"].exists)
