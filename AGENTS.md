@@ -78,7 +78,7 @@ App/
   Application/       App entry points, composition root, platform delegates
   Domain/            UI-independent financial types and rules
   Features/          Overview, Accounts, Budget, Assistant, Transactions, FirstRun
-  Infrastructure/    API, authentication, persistence, notifications, devices
+  Infrastructure/    API, authentication, persistence, local ledger, notifications, devices
   DesignSystem/      Reusable SwiftUI styling and controls
 Shared/              Cross-target value types only
 Watch/               Watch app UI and watch-specific infrastructure
@@ -294,6 +294,24 @@ protocols are for meaningful seams and alternate implementations.
   preferences through the injected abstraction or `UserDefaults` adapter.
 - Platform delegate callbacks should hand events to an injected application
   service rather than contain feature workflows.
+
+## Local ledger
+
+- The local ledger is the on-device store of financial records. It belongs to
+  the device, not to a Sure session: logout, entitlement loss, and a server
+  change must not erase or alter it. Keep its file outside the
+  `am.sure.insights` directory that logout removes.
+- Features read and write it through the `LocalLedger` protocol. Only
+  `WalletLedgerImporter` writes Wallet records, and it saves each set of changes
+  together with its checkpoint.
+- Match Wallet records by Wallet's identifier and never delete by absence. A
+  missing account, a narrower authorization, or an incomplete read removes
+  nothing.
+- Never mirror the ledger to CloudKit or send its contents anywhere without the
+  explicit upload consent that Wallet sync already requires.
+- A change to a stored property needs a new versioned schema and a migration
+  stage, with a test that opens a store written by the previous version.
+- See `Docs/LocalLedger.md` for the current scope and known limits.
 
 ## SwiftUI and platform support
 

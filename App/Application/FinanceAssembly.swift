@@ -76,7 +76,7 @@ struct FinanceAssembly {
       now: { .now }
     )
     let localTransactionHistoryStoreFactory = TransactionHistoryStoreFactory(
-      client: financeKitConnector,
+      client: Self.makeLocalTransactionHistoryClient(fallback: financeKitConnector),
       diagnostics: diagnostics,
       diagnosticSource: .wallet,
       calendar: .autoupdatingCurrent,
@@ -93,5 +93,21 @@ struct FinanceAssembly {
     self.spendingComparison = spendingComparison
     self.transactionHistoryStoreFactory = transactionHistoryStoreFactory
     self.localTransactionHistoryStoreFactory = localTransactionHistoryStoreFactory
+  }
+
+  /// On-device accounts read from the ledger. If its file cannot be opened,
+  /// they read Wallet directly, as they did before the ledger existed.
+  private static func makeLocalTransactionHistoryClient(
+    fallback: any TransactionHistoryClient
+  ) -> any TransactionHistoryClient {
+    // Logout erases the `am.sure.insights` directory. The ledger belongs to
+    // the device, not the Sure session, so it is kept outside it.
+    let storeURL = URL.applicationSupportDirectory.appending(path: "am.sure.local-ledger/Ledger.store")
+    guard let ledger = try? SwiftDataLocalLedger.open(at: storeURL) else { return fallback }
+    return LocalLedgerTransactionHistoryClient(
+      ledger: ledger,
+      importer: WalletLedgerImporter(source: FinanceKitWalletLedgerSource(), ledger: ledger, now: { .now }),
+      calendar: .autoupdatingCurrent
+    )
   }
 }

@@ -77,6 +77,12 @@ accounts remain listed alongside Sure accounts, identified by the Apple Wallet
 icon and an On Device label, across login, logout, and subscription changes. All accounts shared by FinanceKit are included, including
 supported banks outside Apple’s own products, even when no balance is available.
 Accounts refreshes when opened and when the app returns to the foreground.
+
+Opening an on-device account copies its Wallet transactions into a local ledger
+on the device, and the list reads from that ledger. If Wallet cannot be read,
+the transactions copied earlier are shown as downloaded. The ledger is not
+synced to iCloud and is not removed by logging out of Sure. See
+[the local ledger](Docs/LocalLedger.md).
 Eligibility is controlled by Apple and the institution; card activity visible in
 Wallet alone does not guarantee that FinanceKit exposes it to apps.
 
