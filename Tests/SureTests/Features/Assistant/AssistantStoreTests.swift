@@ -26,6 +26,32 @@ struct AssistantStoreTests {
     #expect(remoteSnapshot.createChatCount == 0)
   }
 
+  @Test("The transcript leaves out the greeting, and names the reply that just arrived")
+  func transcriptAndLatestReply() async {
+    let store = makeStore(
+      connection: AssistantConnectionStub(isConfigured: false),
+      remoteAssistant: RemoteAssistantSpy(),
+      localResponse: "A private on-device answer."
+    )
+    #expect(store.messages.count == 1)
+    #expect(store.transcript.isEmpty)
+    #expect(store.activeDestination == nil)
+    #expect(store.latestReplyID == nil)
+
+    store.draft = "How am I doing?"
+    await store.send(to: .localModel)
+
+    #expect(store.transcript.map(\.content) == ["How am I doing?", "A private on-device answer."])
+    #expect(store.activeDestination == .localModel)
+    #expect(store.latestReplyID == store.messages.last?.id)
+
+    store.startNewConversation()
+
+    #expect(store.transcript.isEmpty)
+    #expect(store.activeDestination == nil)
+    #expect(store.latestReplyID == nil)
+  }
+
   @Test("Remote messages reuse the injected chat")
   func remoteChatReuse() async {
     let remoteAssistant = RemoteAssistantSpy()

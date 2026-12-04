@@ -1,14 +1,12 @@
 import SwiftUI
 
+/// The Chat tab: every chat, newest first, and the way in to a new one.
 struct AssistantView: View {
-  @Environment(\.accessibilityReduceMotion) private var reduceMotion
-  @Environment(\.showSignIn) private var showSignIn
-  @Environment(\.showConnectionSettings) private var showConnectionSettings
   var connection: SureConnection
   @State private var store: AssistantStore
-  @State private var isShowingConversations = false
-  @State private var sureSendHaptic = 0
-  @State private var didLongPressSend = false
+  @State private var path: [AssistantRoute] = []
+  /// The Sure chat that was opened last, so a failed load can be tried again.
+  @State private var openedSureChat: AssistantConversation?
 
   init(
     connection: SureConnection,
@@ -37,228 +35,143 @@ struct AssistantView: View {
   }
 
   var body: some View {
-    NavigationStack {
-      VStack(spacing: 0) {
-        GeometryReader { geometry in
-          ScrollViewReader { proxy in
-            ScrollView {
-              VStack(spacing: 14) {
-                assistantHeader
-                suggestionCard
-                Spacer(minLength: 32)
-                if store.isLoadingConversation {
-                  ProgressView("Loading conversation…")
-                    .frame(maxWidth: .infinity, minHeight: 180)
-                } else {
-                  conversation
-                }
-              }
-              .frame(maxWidth: 760)
-              .frame(maxWidth: .infinity)
-              .frame(minHeight: max(0, geometry.size.height - 7))
-              .padding(.horizontal)
-              .padding(.bottom)
-              .padding(.top, -9)
-            }
-            #if os(iOS)
-            .scrollDismissesKeyboard(.immediately)
-            #endif
-            .accessibilityIdentifier("assistant-transcript")
-            .onChange(of: store.messages.last?.id) { _, current in
-              if let current { scroll(proxy, to: current) }
-            }
-            .onChange(of: store.isResponding) { _, isResponding in
-              guard isResponding else { return }
-              scroll(proxy, to: AssistantScrollTarget.thinking)
-            }
-          }
+    NavigationStack(path: $path) {
+      ScrollView {
+        VStack(alignment: .leading, spacing: SureTheme.gap) {
+          header
+          chats
         }
-        composer
+        .frame(maxWidth: 640, alignment: .leading)
+        .frame(maxWidth: .infinity)
+        .padding(.horizontal, SureTheme.margin)
+        .padding(.bottom, SureTheme.gap)
       }
-      .background(SureTheme.canvas.opacity(0.65))
+      .screenBackground()
       .navigationTitle("")
       #if os(iOS)
       .navigationBarTitleDisplayMode(.inline)
       #endif
-      .toolbar {
-        ToolbarItemGroup(placement: .primaryAction) {
-          Button("Conversations", systemImage: "bubble.left.and.bubble.right") {
-            isShowingConversations = true
-          }
-          .labelStyle(.iconOnly)
-          .accessibilityHint("Choose a previous Assistant conversation or start a new one")
-          Button("Settings", systemImage: "gearshape") {
-            showConnectionSettings()
-          }
-        }
+      .navigationDestination(for: AssistantRoute.self) { _ in
+        AssistantConversationView(store: store, connection: connection, title: openTitle, reload: reload)
       }
-      .sheet(isPresented: $isShowingConversations) {
-        AssistantHistoryView(store: store, isConnected: connection.isConfigured)
+      .refreshable { await store.refreshHistory() }
+      // Runs on every return from a chat, so new chats and titles show up.
+      .onAppear {
+        Task { await store.refreshHistory() }
       }
     }
   }
 
-  private var assistantHeader: some View {
-    HStack {
-      Text("Assistant")
-        .font(.largeTitle.bold())
+  private var header: some View {
+    HStack(alignment: .center) {
+      Text("Chat")
+        .font(SureTheme.title)
+        .foregroundStyle(SureTheme.text)
         .accessibilityAddTraits(.isHeader)
       Spacer()
-    }
-  }
-
-  private var suggestionCard: some View {
-    VStack(alignment: .leading, spacing: 12) {
-      Label("Try asking … (tap samples below!)", systemImage: "sparkles")
-        .font(.headline)
-      suggestion("💸 Where did my money go?")
-      suggestion("✈️ Can I afford a trip?")
-      suggestion("🔁 Find recurring costs")
-    }
-    .frame(maxWidth: .infinity, alignment: .leading)
-    .sureCard()
-  }
-
-  private var conversation: some View {
-    LazyVStack(spacing: 14) {
-      ForEach(store.messages) { message in
-        messageBubble(message)
-          .id(message.id)
+      Button("New chat", systemImage: "plus") {
+        store.startNewConversation()
+        openedSureChat = nil
+        path.append(.conversation)
       }
-      if store.isResponding {
-        HStack(spacing: 10) {
-          ProgressView()
-            .controlSize(.small)
-            .foregroundStyle(.secondary)
-            .accessibilityHidden(true)
-          Text("Thinking…")
-            .foregroundStyle(.secondary)
-        }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 12)
-        .background(Color.primary.opacity(0.07), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .accessibilityElement(children: .combine)
-        .id(AssistantScrollTarget.thinking)
-        .accessibilityIdentifier("assistant-thinking-indicator")
-        .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .leading)))
-      }
-      if let errorMessage = store.errorMessage {
-        Label(errorMessage, systemImage: "exclamationmark.triangle.fill")
-          .font(.footnote)
-          .foregroundStyle(.red)
-          .frame(maxWidth: .infinity, alignment: .leading)
-      }
-      if let conversationErrorMessage = store.conversationErrorMessage {
-        Label(conversationErrorMessage, systemImage: "exclamationmark.triangle.fill")
-          .font(.footnote)
-          .foregroundStyle(.red)
-          .frame(maxWidth: .infinity, alignment: .leading)
-      }
+      .buttonStyle(IconButtonStyle())
+      .disabled(isBusy)
     }
-    .frame(maxWidth: .infinity)
-  }
-
-  private func suggestion(_ text: String) -> some View {
-    Button(text) {
-      store.draft = text
-      submit(to: .localModel)
-    }
-    .buttonStyle(.bordered)
-    .fixedSize(horizontal: true, vertical: false)
-  }
-
-  private func messageBubble(_ message: AssistantMessage) -> some View {
-    HStack {
-      if message.role == .user { Spacer(minLength: 40) }
-      messageContent(message)
-        .textSelection(.enabled)
-        .padding(.horizontal, 16)
-        .padding(.vertical, 12)
-        .background(
-          message.role == .user ? SureTheme.ink : Color.primary.opacity(0.07),
-          in: RoundedRectangle(cornerRadius: 18, style: .continuous)
-        )
-        .foregroundStyle(message.role == .user ? .white : .primary)
-      if message.role == .assistant { Spacer(minLength: 40) }
-    }
-    .accessibilityElement(children: .combine)
-    .accessibilityLabel("\(message.role == .user ? "You" : "Sure Assistant"): \(accessibleContent(message.content))")
+    .frame(minHeight: 44)
   }
 
   @ViewBuilder
-  private func messageContent(_ message: AssistantMessage) -> some View {
-    if message.role == .assistant {
-      MarkdownText(source: message.content)
-    } else {
-      Text(message.content)
-    }
-  }
-
-  private func accessibleContent(_ markdown: String) -> String {
-    guard let attributedContent = try? AttributedString(markdown: markdown) else { return markdown }
-    return String(attributedContent.characters)
-  }
-
-  private var composer: some View {
-    HStack(alignment: .bottom, spacing: 10) {
-      TextField("Ask about your finances", text: $store.draft, axis: .vertical)
-        .lineLimit(1...5)
-        .textFieldStyle(.plain)
-        .accessibilityIdentifier("assistant-composer")
-        .padding(12)
-        .background(.background, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .onSubmit { submit(to: .localModel) }
-      Button {
-        guard !didLongPressSend else {
-          didLongPressSend = false
+  private var chats: some View {
+    let local = store.localConversations.map(\.conversation)
+    if !local.isEmpty {
+      section("On this device", chats: local) { conversation in
+        guard let detail = store.localConversations.first(where: { $0.conversation.id == conversation.id }) else {
           return
         }
-        submit(to: .localModel)
-      } label: {
-        Label("Send", systemImage: "arrow.up")
-          .labelStyle(.iconOnly)
-          .font(.headline)
-          .frame(width: 44, height: 44)
-          .background(SureTheme.accent, in: Circle())
-          .foregroundStyle(SureTheme.ink)
+        store.selectLocalConversation(detail)
+        openedSureChat = nil
+        path.append(.conversation)
       }
-      .buttonStyle(.plain)
-      .simultaneousGesture(
-        LongPressGesture(minimumDuration: 0.6)
-          .onEnded { _ in
-            didLongPressSend = true
-            sureSendHaptic += 1
-            submit(to: .sureServer)
+    }
+    if store.localHistoryLoadFailed {
+      Notice(String(localized: "Couldn’t load chats saved on this device."), retry: {
+        await store.refreshLocalConversations()
+      })
+    }
+    if !store.conversations.isEmpty {
+      section("Sure", chats: store.conversations) { conversation in
+        // Clears the last chat first, so it never shows under this one's title.
+        store.startNewConversation()
+        openedSureChat = conversation
+        path.append(.conversation)
+        Task { await store.selectConversation(conversation) }
+      }
+    }
+    if let message = store.historyErrorMessage {
+      Notice(message, retry: { await store.refreshConversations() })
+    }
+    if local.isEmpty, store.conversations.isEmpty {
+      if store.isLoadingConversations || store.isLoadingLocalConversations {
+        LoadingLines(count: 4, label: "Loading chats…")
+          .cardSurface()
+      } else if !store.localHistoryLoadFailed, store.historyErrorMessage == nil {
+        Text("No chats yet. Start one to ask about your spending, accounts or budget.")
+          .font(SureTheme.small)
+          .foregroundStyle(SureTheme.muted)
+          .frame(maxWidth: .infinity, alignment: .leading)
+          .cardSurface()
+      }
+    }
+  }
+
+  private func section(
+    _ title: LocalizedStringKey,
+    chats: [AssistantConversation],
+    open: @escaping (AssistantConversation) -> Void
+  ) -> some View {
+    VStack(alignment: .leading, spacing: 8) {
+      Text(title)
+        .font(SureTheme.section)
+        .foregroundStyle(SureTheme.text)
+        .padding(.horizontal, 4)
+        .padding(.top, 8)
+        .accessibilityAddTraits(.isHeader)
+      VStack(spacing: 0) {
+        ForEach(Array(chats.enumerated()), id: \.element.id) { index, conversation in
+          if index > 0 { RowRule(inset: .text) }
+          Button {
+            open(conversation)
+          } label: {
+            AssistantChatRow(conversation: conversation)
           }
-      )
-      .disabled(
-        store.draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-          || store.isResponding
-          || store.isLoadingConversation
-      )
-      .sensoryFeedback(.impact(weight: .heavy), trigger: sureSendHaptic)
-      .accessibilityHint("Tap for an on-device answer. Touch and hold to send to Sure.")
-    }
-    .padding()
-    .background(.bar)
-  }
-
-  private func submit(to destination: AssistantDestination) {
-    if destination == .sureServer && !connection.isConfigured {
-      showSignIn()
-      return
-    }
-    Task { await store.send(to: destination) }
-  }
-
-  private func scroll<ID: Hashable>(_ proxy: ScrollViewProxy, to id: ID) {
-    withAnimation(reduceMotion ? nil : .smooth) {
-      proxy.scrollTo(id, anchor: .bottom)
+          .buttonStyle(RowButtonStyle())
+          .disabled(isBusy)
+          .accessibilityIdentifier("assistant-history-\(conversation.id)")
+        }
+      }
+      .rowGroup()
     }
   }
-}
 
-private enum AssistantScrollTarget: Hashable {
-  case thinking
+  /// A reply on its way belongs to the open chat, so no other can be opened.
+  private var isBusy: Bool {
+    store.isResponding || store.isLoadingConversation
+  }
+
+  private var openTitle: String {
+    if let id = store.selectedConversationID,
+       let conversation = store.conversations.first(where: { $0.id == id }) {
+      return conversation.title
+    }
+    if let id = store.selectedLocalConversationID,
+       let detail = store.localConversations.first(where: { $0.conversation.id == id }) {
+      return detail.conversation.title
+    }
+    return openedSureChat?.title ?? String(localized: "New chat")
+  }
+
+  private var reload: (() async -> Void)? {
+    guard let openedSureChat else { return nil }
+    return { await store.selectConversation(openedSureChat) }
+  }
 }

@@ -19,7 +19,11 @@ final class AssistantStore {
   private var chatID: UUID?
   private(set) var selectedConversationID: UUID?
   private(set) var selectedLocalConversationID: UUID?
-  private var activeDestination: AssistantDestination?
+  /// The reply that has just arrived, for the screen to type out. Nil for
+  /// messages that were already there when the chat was opened.
+  private(set) var latestReplyID: UUID?
+  /// Who answers the open chat. Nil until its first message is sent.
+  private(set) var activeDestination: AssistantDestination?
   private var conversationLoadGeneration = 0
   private var selectionGeneration = 0
   private let connection: any ConnectionStateProviding
@@ -56,6 +60,14 @@ final class AssistantStore {
         date: now()
       )
     ]
+  }
+
+  /// The open chat without the greeting every transcript starts with.
+  var transcript: [AssistantMessage] {
+    guard let first = messages.first, first.role == .assistant, first.content == Self.introduction else {
+      return messages
+    }
+    return Array(messages.dropFirst())
   }
 
   // The view gets a new store when the shared connection changes. The old
@@ -129,6 +141,7 @@ final class AssistantStore {
       let detail = try await remoteAssistant.fetchConversation(id: conversation.id)
       guard requestGeneration == selectionGeneration, isCurrentSession else { return }
       activeDestination = .sureServer
+      latestReplyID = nil
       chatID = detail.conversation.id
       selectedConversationID = detail.conversation.id
       selectedLocalConversationID = nil
@@ -160,6 +173,7 @@ final class AssistantStore {
     guard isCurrentSession, !isResponding else { return }
     selectionGeneration += 1
     activeDestination = nil
+    latestReplyID = nil
     chatID = nil
     selectedConversationID = nil
     selectedLocalConversationID = nil
@@ -200,7 +214,9 @@ final class AssistantStore {
         response = try await sendToSure(prompt)
       }
       guard isCurrentSession else { throw CancellationError() }
-      messages.append(makeMessage(role: .assistant, content: response))
+      let reply = makeMessage(role: .assistant, content: response)
+      messages.append(reply)
+      latestReplyID = reply.id
     } catch {
       if !Self.isCancellation(error), isCurrentSession {
         errorMessage = error.localizedDescription

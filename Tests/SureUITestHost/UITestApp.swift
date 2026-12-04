@@ -18,7 +18,10 @@ struct UITestApp: App {
   private let telemetryBuildDetails: TelemetryBuildDetails
 
   init() {
-    let scenario = ProcessInfo.processInfo.environment["SURE_SCENARIO"] ?? "onboarding"
+    // UI tests set the environment. A launch argument (`-SURE_SCENARIO name`)
+    // does the same for opening a scenario by hand.
+    let scenario = ProcessInfo.processInfo.environment["SURE_SCENARIO"]
+      ?? UserDefaults.standard.string(forKey: "SURE_SCENARIO") ?? "onboarding"
     self.scenario = scenario
     let connection = FixtureConnection(preview: scenario == "onboarding")
     let client = FixtureClient(failFirst: scenario == "failure", syncedWallet: scenario == "wallet-synced")

@@ -27,6 +27,9 @@ enum SureTheme {
   static let rule = Color(light: 0xEEF0F2, dark: 0x1E1E1E)
   static let text = Color(light: 0x1B1D1F, dark: 0xFFFFFF)
   static let muted = Color(light: 0x5C6064, dark: 0xB4B4B4)
+  /// The fill of the one prominent control on a screen, and what sits on it.
+  static let primary = Color(light: 0x1B1D1F, dark: 0xFFFFFF)
+  static let onPrimary = Color(light: 0xFFFFFF, dark: 0x000000)
   static let positive = Color(light: 0x2F7A45, dark: 0x3FC07A)
   static let negative = Color(light: 0xC41C29, dark: 0xE5566F)
   static let warning = Color(light: 0x92400E, dark: 0xD9A441)
@@ -56,6 +59,8 @@ enum SureTheme {
   static let small = font(14, .regular, relativeTo: .subheadline)
   static let smallStrong = font(14, .semibold, relativeTo: .subheadline)
 
+  /// Icons in buttons and rows.
+  static let glyph = Font.system(size: 17, weight: .medium)
   /// Chevrons and other small marks beside text.
   static let glyphSmall = Font.system(size: 12, weight: .semibold)
 

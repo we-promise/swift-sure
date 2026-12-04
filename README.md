@@ -212,8 +212,8 @@ cost of silencing installed builds that still carry the old one.
 
 Sure sends `app_opened` once per process launch and PostHog’s standard `$screen`
 event for screen views. The only app-defined screen property is `$screen_name`,
-with a fixed value of `overview`, `assistant`, `accounts`, `budget`,
-`connection_settings`, `sign_in`, or `onboarding`.
+with a fixed value of `overview` (Home), `activity`, `budget` (Plan),
+`assistant` (Chat), `more`, `connection_settings`, `sign_in`, or `onboarding`.
 The app sends `financekit_sync_started`, `financekit_sync_succeeded`, and
 `financekit_sync_failed` for app-initiated Wallet syncs. Each carries only its
 event name in the app-defined payload. A pass that finds no changes counts as

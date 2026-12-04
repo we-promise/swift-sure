@@ -314,6 +314,10 @@ protocols are for meaningful seams and alternate implementations.
   (the budget for now), Chat the assistant.
 - A screen without a tab goes in `MoreView` as a `DestinationRow`, grouped
   under a `MoreSection`. Accounts is reached from Home and from More.
+- Chat opens on the list of chats. A chat is pushed with the tab bar hidden.
+  A chat stays with whoever answered first: Sure when a server is connected
+  (the person can pick the device instead before the first message), the
+  device otherwise.
 - A screen at the top of a tab names itself in the page with `SureTheme.title`
   and leaves the navigation title empty. A pushed screen does not own a
   `NavigationStack`.

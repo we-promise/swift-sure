@@ -2,15 +2,21 @@ import XCTest
 
 final class AssistantKeyboardUITests: XCTestCase {
   @MainActor
-  func testSwipingDownInMultiTurnConversationDismissesKeyboardAndRestoresNavigation() {
+  func testSwipingDownInMultiTurnConversationDismissesKeyboardAndKeepsTheDraft() {
     continueAfterFailure = false
     let app = XCUIApplication()
     app.launchEnvironment["SURE_SCENARIO"] = "assistant-history"
     app.launch()
 
-    let suggestion = app.buttons["💸 Where did my money go?"]
-    XCTAssertTrue(suggestion.waitForExistence(timeout: 10))
-    suggestion.tap()
+    // The fixture is connected, so Sure's saved chat is listed and a new chat
+    // can choose who answers.
+    XCTAssertTrue(app.staticTexts["Budget planning"].waitForExistence(timeout: 10))
+    app.buttons["New chat"].tap()
+    let starter = app.buttons["Which subscriptions am I paying for?"]
+    XCTAssertTrue(starter.waitForExistence(timeout: 5))
+    app.buttons["Answer with"].tap()
+    app.buttons["On this device"].tap()
+    starter.tap()
     let answer = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "On-device fixture response"))
     XCTAssertTrue(answer.firstMatch.waitForExistence(timeout: 5))
 
@@ -31,8 +37,11 @@ final class AssistantKeyboardUITests: XCTestCase {
     transcript.swipeDown()
 
     XCTAssertTrue(keyboard.waitForNonExistence(timeout: 5))
-    XCTAssertTrue(app.tabBars.buttons["Assistant"].isHittable)
-    XCTAssertTrue(app.buttons["Conversations"].isHittable)
     XCTAssertEqual(composer.value as? String, "An unsent follow-up")
+
+    // Back at the list, the chat that was just had is there to reopen.
+    app.navigationBars.buttons.element(boundBy: 0).tap()
+    XCTAssertTrue(app.staticTexts["On this device"].waitForExistence(timeout: 5))
+    XCTAssertTrue(app.tabBars.buttons["Assistant"].isHittable)
   }
 }
