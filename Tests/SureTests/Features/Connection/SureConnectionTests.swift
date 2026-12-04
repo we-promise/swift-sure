@@ -630,6 +630,23 @@ struct SureConnectionTests {
     #expect(harness.connection.canSignInWithPassword)
   }
 
+  @Test("Choosing your own server clears a demo draft, and leaves any other server alone")
+  func serverEntryClearsDemoDraft() {
+    let harness = makeHarness(context: nil, accessGate: BackendAccessGate())
+    harness.connection.prepareDemoSignIn()
+    harness.connection.prepareServerSignIn()
+    #expect(harness.connection.serverURL.isEmpty)
+    #expect(harness.connection.email.isEmpty)
+    #expect(harness.connection.password.isEmpty)
+    #expect(!harness.connection.isDemoServer)
+
+    harness.connection.serverURL = "https://private.example"
+    harness.connection.email = "person@example.com"
+    harness.connection.prepareServerSignIn()
+    #expect(harness.connection.serverURL == "https://private.example")
+    #expect(harness.connection.email == "person@example.com")
+  }
+
   @Test("Wallet preview returns after logout and relaunch, but not subscription suspension")
   func onboardingPreviewBoundary() async {
     let gate = entitledTestGate()

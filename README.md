@@ -57,10 +57,11 @@ and [the read-only architecture](Docs/ReadOnlyArchitecture.md).
 
 ## First run
 
-A fresh iPhone install with no Sure connection opens a full-screen launch hero
-that pitches the on-device Wallet preview and Sure's live demo. Its copy is
-parameterized by design variant and region; see [first run](Docs/FirstRun.md)
-for the launch arguments that switch them.
+A fresh iPhone install with no Sure connection opens full screen on an intro
+with one button, then asks where your money is: Apple Wallet on this iPhone
+(free), your own Sure server (subscription), or Sure's live demo. See
+[first run](Docs/FirstRun.md) for what each choice opens and the launch
+arguments that replay it.
 
 ## On-device Wallet accounts
 

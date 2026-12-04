@@ -1,112 +1,94 @@
 import Foundation
 
-/// Resolves launch-hero copy from the FirstRun string catalog.
+/// Resolves first-run copy from the FirstRun string catalog.
 struct FirstRunCopy: Equatable, Sendable {
-  struct Headline: Equatable, Sendable {
-    var title: String
-    var body: String
-    var callToAction: String
+  var introTitle = Self.text("first_run.intro.title")
+  var introBody = Self.text("first_run.intro.body")
+  var introAction = Self.text("first_run.action.see_spending")
+  var introFootnote = Self.text("first_run.intro.footnote")
+  var chooserTitle = Self.text("first_run.chooser.title")
+  var chooserBody = Self.text("first_run.chooser.body")
+  var back = Self.text("first_run.action.back")
+  /// Wallet sources named on the Wallet row, e.g. "Apple Card, Apple Cash and Savings".
+  var walletSources: String
+  /// Wallet products to add when this iPhone has none to share yet.
+  var walletProducts: String
+
+  static func make(market: FirstRunMarket) -> FirstRunCopy {
+    FirstRunCopy(walletSources: market.walletSources, walletProducts: market.walletProducts)
   }
 
-  var wallet: Headline
-  var demo: Headline
-  /// Replaces the Wallet pitch when FinanceKit is unavailable on this device.
-  var walletUnavailable: Headline
-  var walletPageLabel = String(localized: "first_run.page.wallet", table: "FirstRun")
-  var demoPageLabel = String(localized: "first_run.page.demo", table: "FirstRun")
-  var walletFootnote = String(localized: "first_run.footnote.wallet", table: "FirstRun")
-  var walletUnavailableFootnote = String(localized: "first_run.footnote.wallet_unavailable", table: "FirstRun")
-  var demoFootnote = String(localized: "first_run.footnote.demo", table: "FirstRun")
-
-  static func make(variant: FirstRunCopyVariant, market: FirstRunMarket, currentMonth: String) -> FirstRunCopy {
-    let walletUnavailable = Headline(
-      title: walletTitle(variant: variant, currentMonth: currentMonth),
-      body: String(format: String(localized: "first_run.wallet.unavailable.body", table: "FirstRun"),
-        locale: .current, market.walletProducts),
-      callToAction: String(localized: "first_run.action.explore_demo", table: "FirstRun")
-    )
-    switch variant {
-    case .instantReveal:
-      return FirstRunCopy(
-        wallet: Headline(
-          title: walletTitle(variant: variant, currentMonth: currentMonth),
-          body: String(format: String(localized: "first_run.wallet.instant.body", table: "FirstRun"),
-            locale: .current, market.walletSources),
-          callToAction: String(localized: "first_run.action.see_spending", table: "FirstRun")
-        ),
-        demo: Headline(
-          title: String(localized: "first_run.demo.instant.title", table: "FirstRun"),
-          body: String(localized: "first_run.demo.instant.body", table: "FirstRun"),
-          callToAction: String(localized: "first_run.action.explore_demo", table: "FirstRun")
-        ),
-        walletUnavailable: walletUnavailable
-      )
-    case .storyCards:
-      return FirstRunCopy(
-        wallet: Headline(
-          title: walletTitle(variant: variant, currentMonth: currentMonth),
-          body: String(format: String(localized: "first_run.wallet.story.body", table: "FirstRun"),
-            locale: .current, currentMonth),
-          callToAction: String(localized: "first_run.action.see_spending", table: "FirstRun")
-        ),
-        demo: Headline(
-          title: String(localized: "first_run.demo.story.title", table: "FirstRun"),
-          body: String(localized: "first_run.demo.story.body", table: "FirstRun"),
-          callToAction: String(localized: "first_run.action.start_tour", table: "FirstRun")
-        ),
-        walletUnavailable: walletUnavailable
-      )
-    case .heroOverview:
-      return FirstRunCopy(
-        wallet: Headline(
-          title: walletTitle(variant: variant, currentMonth: currentMonth),
-          body: String(localized: "first_run.wallet.overview.body", table: "FirstRun"),
-          callToAction: String(localized: "first_run.action.see_spending", table: "FirstRun")
-        ),
-        demo: Headline(
-          title: String(localized: "first_run.demo.overview.title", table: "FirstRun"),
-          body: String(localized: "first_run.demo.overview.body", table: "FirstRun"),
-          callToAction: String(localized: "first_run.action.open_demo", table: "FirstRun")
-        ),
-        walletUnavailable: walletUnavailable
-      )
-    }
+  /// The three ways to start, in the order they are listed.
+  func choices(walletAvailable: Bool, walletDeclined: Bool, serverOffer: FirstRunServerOffer) -> [FirstRunChoice] {
+    [wallet(available: walletAvailable, declined: walletDeclined), server(serverOffer), demo]
   }
 
-  private static func walletTitle(variant: FirstRunCopyVariant, currentMonth: String) -> String {
-    switch variant {
-    case .instantReveal: String(localized: "first_run.wallet.instant.title", table: "FirstRun")
-    case .storyCards: String(localized: "first_run.wallet.story.title", table: "FirstRun")
-    case .heroOverview: String(format: String(localized: "first_run.wallet.overview.title", table: "FirstRun"),
-      locale: .current, currentMonth)
-    }
-  }
-
-  func pitch(_ kind: FirstRunPitch.Kind, walletAvailable: Bool) -> FirstRunPitch {
-    switch kind {
-    case .wallet:
-      let headline = walletAvailable ? wallet : walletUnavailable
-      return FirstRunPitch(
+  private func wallet(available: Bool, declined: Bool) -> FirstRunChoice {
+    guard available else {
+      return FirstRunChoice(
         kind: .wallet,
-        action: walletAvailable ? .connectWallet : .exploreDemo,
-        pageLabel: walletPageLabel,
-        title: headline.title,
-        body: headline.body,
-        callToAction: headline.callToAction,
-        footnote: walletAvailable ? walletFootnote : walletUnavailableFootnote,
-        footnoteSymbol: walletAvailable ? "lock.fill" : "info.circle"
-      )
-    case .demo:
-      return FirstRunPitch(
-        kind: .demo,
-        action: .exploreDemo,
-        pageLabel: demoPageLabel,
-        title: demo.title,
-        body: demo.body,
-        callToAction: demo.callToAction,
-        footnote: demoFootnote,
-        footnoteSymbol: "globe"
+        title: Self.text("first_run.choice.wallet.title"),
+        badge: Self.text("first_run.choice.wallet.unavailable.badge"),
+        detail: Self.text("first_run.choice.wallet.unavailable.detail"),
+        note: Self.format("first_run.choice.wallet.unavailable.note", walletProducts),
+        accessibilityHint: "",
+        isEnabled: false
       )
     }
+    return FirstRunChoice(
+      kind: .wallet,
+      title: Self.text("first_run.choice.wallet.title"),
+      badge: Self.text("first_run.choice.wallet.badge"),
+      detail: Self.format("first_run.choice.wallet.detail", walletSources),
+      note: Self.text(declined ? "first_run.choice.wallet.declined.note" : "first_run.choice.wallet.note"),
+      accessibilityHint: Self.text("first_run.accessibility.share_wallet")
+    )
+  }
+
+  private func server(_ offer: FirstRunServerOffer) -> FirstRunChoice {
+    let badge: String
+    let note: String
+    var hint = Self.text("first_run.accessibility.subscribe")
+    switch offer {
+    case .included:
+      badge = Self.text("first_run.choice.server.included.badge")
+      note = Self.text("first_run.choice.server.included.note")
+      hint = Self.text("first_run.accessibility.sign_in")
+    case .subscription(let price, let trial?):
+      badge = Self.format("first_run.choice.server.trial.badge", trial)
+      note = Self.format("first_run.choice.server.trial.note", price)
+    case .subscription(let price, nil):
+      badge = Self.text("first_run.choice.server.badge")
+      note = Self.format("first_run.choice.server.price.note", price)
+    case .unknown:
+      badge = Self.text("first_run.choice.server.badge")
+      note = Self.text("first_run.choice.server.note")
+    }
+    return FirstRunChoice(
+      kind: .server,
+      title: Self.text("first_run.choice.server.title"),
+      badge: badge,
+      detail: Self.text("first_run.choice.server.detail"),
+      note: note,
+      accessibilityHint: hint
+    )
+  }
+
+  private var demo: FirstRunChoice {
+    FirstRunChoice(
+      kind: .demo,
+      title: Self.text("first_run.choice.demo.title"),
+      badge: Self.text("first_run.choice.demo.badge"),
+      detail: Self.text("first_run.choice.demo.detail"),
+      accessibilityHint: Self.text("first_run.accessibility.open_demo")
+    )
+  }
+
+  private static func text(_ key: String.LocalizationValue) -> String {
+    String(localized: key, table: "FirstRun")
+  }
+
+  private static func format(_ key: String.LocalizationValue, _ argument: String) -> String {
+    String(format: text(key), locale: .current, argument)
   }
 }

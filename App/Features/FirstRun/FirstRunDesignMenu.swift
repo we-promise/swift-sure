@@ -1,22 +1,13 @@
 #if DEBUG
 import SwiftUI
 
-/// Debug-only switcher for comparing copy variants and regions in place.
-/// Release builds can still choose them with launch arguments; see
-/// `FirstRunPreferences`.
+/// Debug-only switcher for comparing regions in place. Release builds can
+/// still choose one with a launch argument; see `FirstRunPreferences`.
 struct FirstRunDesignMenu: View {
   var store: FirstRunStore
 
   var body: some View {
     Menu {
-      Picker(String(localized: "first_run.design.copy", table: "FirstRun"), selection: Binding(
-        get: { store.configuration.variant },
-        set: { store.apply(variant: $0) }
-      )) {
-        ForEach(FirstRunCopyVariant.allCases, id: \.self) { variant in
-          Text(variant.displayName).tag(variant)
-        }
-      }
       Picker(String(localized: "first_run.design.region", table: "FirstRun"), selection: Binding(
         get: { store.configuration.region },
         set: { store.apply(region: $0) }

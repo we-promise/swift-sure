@@ -1,0 +1,109 @@
+import SwiftUI
+
+/// A glass row for one way to start: icon, title with a price tag, and where
+/// the data lives or what it costs.
+struct FirstRunChoiceRow: View {
+  var choice: FirstRunChoice
+  /// This row's own request is running.
+  var isBusy: Bool
+  /// Another request is running; taps are ignored without greying the row.
+  var isLocked: Bool
+  var action: () -> Void
+
+  var body: some View {
+    Button(action: action) {
+      HStack(spacing: 14) {
+        icon
+        VStack(alignment: .leading, spacing: 3) {
+          ViewThatFits(in: .horizontal) {
+            HStack(spacing: 8) { title; badge }
+            VStack(alignment: .leading, spacing: 4) { title; badge }
+          }
+          Text(choice.detail)
+          if let note = choice.note { Text(note) }
+        }
+        .font(.subheadline)
+        .foregroundStyle(.white.opacity(0.72))
+        .multilineTextAlignment(.leading)
+        Spacer(minLength: 8)
+        if isBusy {
+          ProgressView().tint(.white)
+        } else if choice.isEnabled {
+          Image(systemName: "chevron.right")
+            .font(.footnote.weight(.semibold))
+            .foregroundStyle(.white.opacity(0.5))
+            .accessibilityHidden(true)
+        }
+      }
+      .padding(14)
+      .frame(maxWidth: .infinity, minHeight: 76, alignment: .leading)
+      .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+      .overlay {
+        RoundedRectangle(cornerRadius: 18, style: .continuous)
+          .stroke(.white.opacity(0.14))
+      }
+      .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+    }
+    .buttonStyle(FirstRunRowButtonStyle())
+    .disabled(!choice.isEnabled)
+    .allowsHitTesting(!isLocked)
+    .opacity(choice.isEnabled ? 1 : 0.6)
+    .accessibilityElement(children: .combine)
+    .accessibilityHint(choice.accessibilityHint)
+  }
+
+  private var title: some View {
+    Text(choice.title)
+      .font(.headline)
+      .foregroundStyle(.white)
+  }
+
+  private var badge: some View {
+    let isFree = choice.kind == .wallet && choice.isEnabled
+    return Text(choice.badge)
+      .font(.caption2.weight(.bold))
+      .textCase(.uppercase)
+      .tracking(0.4)
+      .foregroundStyle(.white)
+      .padding(.horizontal, 7)
+      .padding(.vertical, 3)
+      .background(isFree ? AnyShapeStyle(FirstRunPalette.green) : AnyShapeStyle(.white.opacity(0.16)), in: Capsule())
+      .fixedSize()
+  }
+
+  @ViewBuilder
+  private var icon: some View {
+    switch choice.kind {
+    case .wallet:
+      Image("AppleWallet")
+        .resizable()
+        .scaledToFit()
+        .frame(width: 44, height: 44)
+        .saturation(choice.isEnabled ? 1 : 0)
+        .accessibilityHidden(true)
+    case .server:
+      Image("SureLogo")
+        .resizable()
+        .scaledToFit()
+        .frame(width: 44, height: 44)
+        .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
+        .accessibilityHidden(true)
+    case .demo:
+      Image(systemName: "eye")
+        .font(.title3.weight(.medium))
+        .foregroundStyle(.white)
+        .frame(width: 44, height: 44)
+        .background(.white.opacity(0.14), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+        .accessibilityHidden(true)
+    }
+  }
+}
+
+private struct FirstRunRowButtonStyle: ButtonStyle {
+  func makeBody(configuration: Configuration) -> some View {
+    configuration.label
+      .brightness(configuration.isPressed ? 0.08 : 0)
+      .scaleEffect(configuration.isPressed ? 0.98 : 1)
+      .animation(.spring(duration: 0.2), value: configuration.isPressed)
+  }
+}

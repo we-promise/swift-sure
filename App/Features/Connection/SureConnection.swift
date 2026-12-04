@@ -70,6 +70,17 @@ final class SureConnection {
     password = SureDemoServer.password
   }
 
+  /// Clears a demo draft so sign-in asks for the person's own server.
+  func prepareServerSignIn() {
+    guard isDemoServer else { return }
+    resetSecondFactor()
+    authentication.cancelOnboarding()
+    serverURL = ""
+    apiKey = ""
+    email = ""
+    password = ""
+  }
+
   func signInWithPassword() async {
     let submittedServer = serverURL
     let submittedEmail = email

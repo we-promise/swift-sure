@@ -56,6 +56,10 @@ struct ContentView: View {
     case .walletConnected:
       // Overview shows the local Wallet spending comparison: the "wow" moment.
       selection = .overview
+    case .connectServer:
+      // Sign-in shows the subscription first when there is no entitlement.
+      connection.prepareServerSignIn()
+      connectionPresentation = .signIn
     case .exploreDemo:
       connection.prepareDemoSignIn()
       connectionPresentation = .signIn

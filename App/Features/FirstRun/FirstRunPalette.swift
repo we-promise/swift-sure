@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Sure brand colors used by the launch hero artwork. The hero always renders
+/// Sure brand colors used by the first-run artwork. First run always renders
 /// light cards over a dark photo, so these do not adapt to dark mode.
 enum FirstRunPalette {
   static let green = Color(hex: 0x10A861)
@@ -13,15 +13,9 @@ enum FirstRunPalette {
 
   static func color(_ tint: FirstRunShowcase.Tint) -> Color {
     switch tint {
-    case .salary: Color(hex: 0x12B76A)
-    case .sideIncome: Color(hex: 0x32D583)
-    case .housing: Color(hex: 0x2E90FA)
     case .food: Color(hex: 0xFF692E)
     case .shopping: Color(hex: 0xF23E94)
     case .transport: Color(hex: 0x875BF7)
-    case .utilities: Color(hex: 0x06AED4)
-    case .entertainment: Color(hex: 0xFDB022)
-    case .surplus: Color(hex: 0x10A861)
     }
   }
 }

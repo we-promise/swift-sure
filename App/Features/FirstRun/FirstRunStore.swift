@@ -1,13 +1,18 @@
 import Foundation
 import Observation
 
-/// Launch-hero state: which pitch is showing, the one-time automatic flip,
-/// and what happens when a pitch's button is tapped.
+/// First-run state: the intro, then the choice between Wallet, a Sure server
+/// and the demo, and what each choice starts.
 @MainActor
 @Observable
 final class FirstRunStore {
+  enum Step: Equatable {
+    case intro
+    case choosing
+  }
+
   enum Phase: Equatable {
-    case pitching
+    case idle
     case requestingWallet
     case finished(Outcome)
   }
@@ -15,6 +20,8 @@ final class FirstRunStore {
   enum Outcome: Equatable {
     /// Wallet access was granted; land where the local spending preview shows.
     case walletConnected
+    /// The person wants their own Sure server: subscription, then sign-in.
+    case connectServer
     /// The person chose the live demo.
     case exploreDemo
   }
@@ -22,39 +29,38 @@ final class FirstRunStore {
   private(set) var configuration: FirstRunConfiguration
   private(set) var copy: FirstRunCopy
   private(set) var market: FirstRunMarket
-  private(set) var pages: [FirstRunPitch]
-  private(set) var selectedIndex = 0
-  private(set) var phase = Phase.pitching
-  /// Set once the person swipes or taps a page control; stops the auto-flip.
-  private(set) var hasInteracted = false
+  private(set) var step = Step.intro
+  private(set) var phase = Phase.idle
   /// The system Wallet sheet was dismissed without sharing.
   private(set) var walletDeclined = false
 
   let walletAvailable: Bool
+  private let serverOffer: () -> FirstRunServerOffer
   private let connectWallet: () async -> Bool
   private let markCompleted: () -> Void
-  private let sleep: (Duration) async throws -> Void
 
   init(
     configuration: FirstRunConfiguration,
     walletAvailable: Bool,
+    serverOffer: @escaping () -> FirstRunServerOffer,
     connectWallet: @escaping () async -> Bool,
-    markCompleted: @escaping () -> Void,
-    sleep: @escaping (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
+    markCompleted: @escaping () -> Void
   ) {
     self.configuration = configuration
     self.walletAvailable = walletAvailable
+    self.serverOffer = serverOffer
     self.connectWallet = connectWallet
     self.markCompleted = markCompleted
-    self.sleep = sleep
     let market = FirstRunMarket.market(for: configuration.region)
-    let copy = FirstRunCopy.make(variant: configuration.variant, market: market, currentMonth: configuration.currentMonth)
     self.market = market
-    self.copy = copy
-    pages = Self.pages(copy: copy, walletAvailable: walletAvailable)
+    copy = FirstRunCopy.make(market: market)
   }
 
-  var selectedPage: FirstRunPitch { pages[selectedIndex] }
+  /// Read while rendering, so the server row follows App Store prices as they load.
+  var choices: [FirstRunChoice] {
+    copy.choices(walletAvailable: walletAvailable, walletDeclined: walletDeclined, serverOffer: serverOffer())
+  }
+
   var isBusy: Bool { phase == .requestingWallet }
   var isFinished: Bool {
     if case .finished = phase { return true }
@@ -66,55 +72,43 @@ final class FirstRunStore {
     return nil
   }
 
-  /// A device with Wallet opens on its own spending; otherwise on the demo.
-  static func pages(copy: FirstRunCopy, walletAvailable: Bool) -> [FirstRunPitch] {
-    let order: [FirstRunPitch.Kind] = walletAvailable ? [.wallet, .demo] : [.demo, .wallet]
-    return order.map { copy.pitch($0, walletAvailable: walletAvailable) }
+  func showChoices() {
+    guard phase == .idle else { return }
+    step = .choosing
   }
 
-  /// Flips to the second pitch once. Call from a view task so it is cancelled
-  /// when the hero disappears.
-  func runAutoAdvance() async {
-    guard pages.count > 1, !hasInteracted else { return }
-    do { try await sleep(configuration.autoAdvanceDelay) } catch { return }
-    guard !hasInteracted, phase == .pitching, selectedIndex == 0 else { return }
-    selectedIndex = 1
+  func back() {
+    guard phase == .idle else { return }
+    step = .intro
   }
 
-  func select(_ index: Int) {
-    guard phase == .pitching, pages.indices.contains(index) else { return }
-    hasInteracted = true
-    selectedIndex = index
-  }
-
-  func start(_ pitch: FirstRunPitch) async {
-    guard phase == .pitching else { return }
-    hasInteracted = true
-    switch pitch.action {
-    case .exploreDemo:
+  func choose(_ kind: FirstRunChoice.Kind) async {
+    guard step == .choosing, phase == .idle else { return }
+    switch kind {
+    case .demo:
       finish(.exploreDemo)
-    case .connectWallet:
+    case .server:
+      finish(.connectServer)
+    case .wallet:
+      guard walletAvailable else { return }
       phase = .requestingWallet
       let authorized = await connectWallet()
       guard phase == .requestingWallet else { return }
       if authorized {
         finish(.walletConnected)
       } else {
-        // Declining the system sheet falls back to the demo pitch, not a dead end.
+        // Declining the system sheet leaves the other two choices open.
         walletDeclined = true
-        phase = .pitching
-        if let demo = pages.firstIndex(where: { $0.kind == .demo }) { selectedIndex = demo }
+        phase = .idle
       }
     }
   }
 
-  /// Design-comparison hook; replaces copy without restarting the hero.
-  func apply(variant: FirstRunCopyVariant? = nil, region: FirstRunRegion? = nil) {
-    if let variant { configuration.variant = variant }
-    if let region { configuration.region = region }
-    market = FirstRunMarket.market(for: configuration.region)
-    copy = FirstRunCopy.make(variant: configuration.variant, market: market, currentMonth: configuration.currentMonth)
-    pages = Self.pages(copy: copy, walletAvailable: walletAvailable)
+  /// Design-comparison hook; replaces copy without restarting first run.
+  func apply(region: FirstRunRegion) {
+    configuration.region = region
+    market = FirstRunMarket.market(for: region)
+    copy = FirstRunCopy.make(market: market)
   }
 
   private func finish(_ outcome: Outcome) {
