@@ -7,6 +7,8 @@ A native Swift client for your self-hosted
 finance app. It runs on iPhone, iPad and Mac, with a companion Apple Watch
 app, and talks straight to your server with no relay in between.
 
+![Sure on an iPhone and on a folded iPhone Duo, showing the demo server's data.](Docs/Images/readme-screens.png)
+
 ## Install
 
 ### TestFlight
@@ -61,8 +63,6 @@ CI, versions and TestFlight uploads are in
 </details>
 
 ## What it does
-
-![Sure on an iPhone and on a folded iPhone Duo, showing the demo server's data.](Docs/Images/readme-screens.png)
 
 Three ways to start, chosen on first run:
 
