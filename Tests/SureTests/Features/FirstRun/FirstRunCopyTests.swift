@@ -11,7 +11,7 @@ struct FirstRunCopyTests {
     ]
     for region in FirstRunRegion.allCases {
       let copy = FirstRunCopy.make(market: .market(for: region))
-      var texts = [copy.introTitle, copy.introBody, copy.introAction, copy.introFootnote,
+      var texts = [copy.introTitle, copy.introBody, copy.introAction,
         copy.chooserTitle, copy.chooserBody, copy.back]
       for walletAvailable in [true, false] {
         for offer in offers {

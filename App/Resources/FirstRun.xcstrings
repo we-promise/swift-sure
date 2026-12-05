@@ -579,23 +579,6 @@
         }
       }
     },
-    "first_run.intro.footnote": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Free to start. No account needed."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Gratis para empezar. Sin crear una cuenta."
-          }
-        }
-      }
-    },
     "first_run.intro.title": {
       "extractionState": "manual",
       "localizations": {

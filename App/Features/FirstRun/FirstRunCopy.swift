@@ -5,7 +5,6 @@ struct FirstRunCopy: Equatable, Sendable {
   var introTitle = Self.text("first_run.intro.title")
   var introBody = Self.text("first_run.intro.body")
   var introAction = Self.text("first_run.action.see_spending")
-  var introFootnote = Self.text("first_run.intro.footnote")
   var chooserTitle = Self.text("first_run.chooser.title")
   var chooserBody = Self.text("first_run.chooser.body")
   var back = Self.text("first_run.action.back")

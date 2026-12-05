@@ -51,22 +51,16 @@ struct FirstRunIntroPage: View {
         .padding(.bottom, 10)
         .firstRunRise(risen, delay: 0.12, reduceMotion: reduceMotion)
 
-      VStack(spacing: 12) {
-        Button(action: start) {
-          HStack(spacing: 8) {
-            Text(copy.introAction)
-            Image(systemName: "arrow.right")
-          }
-          .font(.headline)
-          .frame(maxWidth: .infinity, minHeight: 56)
-          .contentShape(Rectangle())
+      Button(action: start) {
+        HStack(spacing: 8) {
+          Text(copy.introAction)
+          Image(systemName: "arrow.right")
         }
-        .buttonStyle(FirstRunPrimaryButtonStyle())
-
-        Text(copy.introFootnote)
-          .font(.footnote)
-          .foregroundStyle(.white.opacity(0.65))
+        .font(.headline)
+        .frame(maxWidth: .infinity, minHeight: 56)
+        .contentShape(Rectangle())
       }
+      .buttonStyle(FirstRunPrimaryButtonStyle())
       .frame(maxWidth: .infinity)
       .firstRunRise(risen, delay: 0.18, reduceMotion: reduceMotion)
     }
