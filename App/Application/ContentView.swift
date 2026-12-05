@@ -54,6 +54,8 @@ struct ContentView: View {
     #if os(iOS)
     .fullScreenCover(isPresented: .constant(coverIsUp), onDismiss: presentAfterSetup) { cover }
     .onChange(of: firstRun?.outcome) { _, outcome in beginSetup(after: outcome) }
+    .onChange(of: setup?.path) { _, path in SetupResume.remember(path) }
+    .onAppear(perform: resumeSetup)
     #endif
   }
 
@@ -95,6 +97,13 @@ struct ContentView: View {
     #else
     return nil
     #endif
+  }
+
+  /// Setup was under way when the app was last closed: carry on with it.
+  private func resumeSetup() {
+    guard setup == nil, let path = SetupResume.path() else { return }
+    if path == .server { connection.prepareServerSignIn() }
+    setup = makeSetup(path)
   }
 
   private func beginSetup(after outcome: FirstRunStore.Outcome?) {

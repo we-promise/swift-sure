@@ -6,7 +6,7 @@ import Observation
 @MainActor
 @Observable
 final class SetupStore {
-  enum Path: Equatable, Sendable {
+  enum Path: String, Equatable, Sendable {
     /// The person's own Sure server: subscribe, address, sign in, Wallet,
     /// alerts, import.
     case server

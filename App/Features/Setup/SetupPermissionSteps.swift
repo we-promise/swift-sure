@@ -121,35 +121,6 @@ struct SetupNotificationsStep: View {
   }
 }
 
-/// Three cards fanned like a wallet, in Sure's greens.
-struct SetupWalletArtwork: View {
-  var body: some View {
-    ZStack {
-      card([Color(white: 0.2), Color(white: 0.11)]).rotationEffect(.degrees(-13)).offset(x: -34, y: 10)
-      card([FirstRunPalette.glow, Color(white: 0.08)]).rotationEffect(.degrees(-3)).offset(y: -4)
-      card([FirstRunPalette.bright, FirstRunPalette.greenDark])
-        .overlay(alignment: .topLeading) {
-          Image(systemName: "wallet.bifold.fill")
-            .font(.system(size: 20, weight: .semibold))
-            .foregroundStyle(.white.opacity(0.92))
-            .padding(16)
-        }
-        .rotationEffect(.degrees(8))
-        .offset(x: 34, y: 14)
-    }
-    .frame(height: 210)
-    .accessibilityHidden(true)
-  }
-
-  private func card(_ colors: [Color]) -> some View {
-    RoundedRectangle(cornerRadius: 18, style: .continuous)
-      .fill(LinearGradient(colors: colors, startPoint: .topLeading, endPoint: .bottomTrailing))
-      .overlay { RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(.white.opacity(0.14)) }
-      .frame(width: 200, height: 126)
-      .shadow(color: .black.opacity(0.3), radius: 18, y: 10)
-  }
-}
-
 /// A sample alert as it would land on the lock screen.
 struct SetupNotificationArtwork: View {
   var body: some View {

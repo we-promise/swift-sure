@@ -109,3 +109,17 @@ Left:
   data: the simulator cannot buy, so setup past the paywall was checked with
   fixed data only.
 - TestFlight "you won't be charged" line: waiting on Jason.
+
+## Added 2026-12-05
+
+- **Import plays from zero.** `SetupImportView` runs a performance over the
+  real import: each row waits its turn, spins until its records are in,
+  counts up with light taps, lands with a tick, then the screen turns to
+  "You’re all set." with a success tap. Under Reduce Motion numbers appear
+  without counting.
+- **Setup survives the app closing.** `SetupResume` stores the path while
+  setup is open. iOS closes the app when Wallet access is changed in
+  Settings; the next launch reopens setup (a signed-in server path lands on
+  the Wallet step). Reset onboarding clears it.
+- **Wallet artwork** is drawn in `SetupWalletArtwork` to look like Wallet's
+  cards. Apple's card art and logo are not used.

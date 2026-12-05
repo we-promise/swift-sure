@@ -11,7 +11,7 @@ enum SetupPalette {
   /// Behind everything, and the shade laid over a sky.
   static let ground = Color(light: 0xF6FAF3, dark: 0x0B0B0B)
   /// The still breath of green in a plain step's corner.
-  static let glow = Color(light: 0xD1FADF, dark: 0x2C5420)
+  static let glow = Color(light: 0x8FCB78, dark: 0x2C5420)
   /// Focus rings and other thin green lines.
   static let accent = Color(light: 0x3E7A2B, dark: 0x74C455)
   static let problem = Color(light: 0xB42318, dark: 0xFF8C80)

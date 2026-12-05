@@ -1,21 +1,35 @@
 import SwiftUI
 
-/// One kind of record in the import list: what it is, how many, and whether
-/// it has landed.
+/// One kind of record in the import list: what it is, how many, and where
+/// its turn has got to.
 struct SetupImportRow: View {
-  var item: SetupImportItem
+  enum Stage: Equatable {
+    /// Its turn has not come.
+    case waiting
+    /// Its turn, and its records are still on their way.
+    case working
+    /// Counting up to what came in; the number so far.
+    case counting(Int)
+    /// Its turn is over: what the import says about it.
+    case landed(SetupImportItem.State)
+  }
+
+  var kind: SetupImportItem.Kind
+  var stage: Stage
 
   var body: some View {
     HStack(spacing: 14) {
-      Image(systemName: symbol)
-        .font(.system(size: 15, weight: .semibold))
+      Image(systemName: isDone ? "checkmark" : symbol)
+        .font(.system(size: 15, weight: isDone ? .bold : .semibold))
+        .contentTransition(.symbolEffect(.replace))
         .foregroundStyle(isDone ? FirstRunPalette.chartInk : SetupPalette.ink.opacity(0.8))
         .frame(width: 32, height: 32)
         .background(isDone ? FirstRunPalette.bright : SetupPalette.ink.opacity(0.1), in: Circle())
+        .scaleEffect(isDone ? 1 : 0.92)
         .accessibilityHidden(true)
       Text(title)
         .font(SureTheme.body)
-        .foregroundStyle(SetupPalette.ink.opacity(item.state == .waiting ? 0.5 : 1))
+        .foregroundStyle(SetupPalette.ink.opacity(stage == .waiting ? 0.5 : 1))
       Spacer(minLength: 8)
       trailing
     }
@@ -25,35 +39,35 @@ struct SetupImportRow: View {
   }
 
   private var isDone: Bool {
-    if case .done = item.state { return true }
+    if case .landed(.done) = stage { return true }
     return false
   }
 
   @ViewBuilder private var trailing: some View {
-    switch item.state {
-    case .waiting:
+    switch stage {
+    case .waiting, .landed(.waiting):
       EmptyView()
-    case .working:
+    case .working, .landed(.working):
       ProgressView().tint(SetupPalette.ink).accessibilityLabel("Importing")
-    case .done(let count):
-      if let count {
-        Text(count, format: .number)
-          .font(SureTheme.bodyStrong.monospacedDigit())
-      } else {
-        Image(systemName: "checkmark")
-          .font(.system(size: 14, weight: .bold))
-          .foregroundStyle(FirstRunPalette.bright)
-          .accessibilityLabel("Done")
-      }
-    case .failed:
+    case .counting(let count):
+      number(count).foregroundStyle(SetupPalette.ink.opacity(0.7))
+    case .landed(.done(let count)):
+      if let count { number(count) }
+    case .landed(.failed):
       Text("Couldn’t load")
         .font(SureTheme.small)
         .foregroundStyle(SetupPalette.ink.opacity(0.6))
     }
   }
 
+  private func number(_ count: Int) -> some View {
+    Text(count, format: .number)
+      .font(SureTheme.bodyStrong.monospacedDigit())
+      .contentTransition(.numericText(value: Double(count)))
+  }
+
   private var title: LocalizedStringKey {
-    switch item.kind {
+    switch kind {
     case .accounts: "Accounts"
     case .transactions: "Transactions"
     case .budgets: "Budget categories"
@@ -62,7 +76,7 @@ struct SetupImportRow: View {
   }
 
   private var symbol: String {
-    switch item.kind {
+    switch kind {
     case .accounts: "building.columns"
     case .transactions: "list.bullet"
     case .budgets: "chart.pie"

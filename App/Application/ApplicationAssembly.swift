@@ -62,6 +62,7 @@ final class ApplicationAssembly {
   /// downloaded data), then empties the on-device ledger that logout keeps.
   /// iOS owns Wallet permission itself; the app cannot take that back.
   func startOver() async {
+    SetupResume.remember(nil)
     await connection.connection.logOut()
     do { try await finance.localLedger?.removeAll() }
     catch { diagnostics.log(.cleanupFailed(.appDataReset)) }
