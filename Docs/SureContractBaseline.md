@@ -36,7 +36,8 @@ is deliberate, not an older-server fallback.
 - Financial records are read-only except for two things the person does on
   purpose: transactions (`POST /api/v1/transactions`, `PATCH` and `DELETE
   /api/v1/transactions/:id`) and whether a repeating payment is tracked as a
-  bill (`PATCH /api/v1/recurring_transactions/:id` with `status`).
+  bill (`POST /api/v1/recurring_transactions`, and `PATCH
+  /api/v1/recurring_transactions/:id` with `status`).
   Authentication/session and APNs subscription lifecycle operations may
   write infrastructure state.
 - Keep endpoint clients independent of credential storage and mutable UI state.
@@ -66,6 +67,10 @@ All of this is in the pinned OpenAPI document.
   status fails the read. `bill_type` is optional and an unknown one is shown
   as a plain repeating payment. An empty `recurrence_rules` means monthly on
   `expected_day_of_month`.
+- A bill entered by hand is posted `active` and `manual`, with a positive
+  `amount`, its account, and both `last_occurrence_date` and
+  `next_expected_date`, which the server requires: the next time its day
+  comes round and the time before. Create answers 201.
 - A 403 on a write means the credential can only read (an API key without
   the `read_write` scope). The app says so instead of "not available".
 - Inline sanitized fixtures in `LedgerWritesAPIClientTests` cover these.

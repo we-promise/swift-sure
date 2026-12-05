@@ -86,6 +86,20 @@ enum BillSchedule {
     return result
   }
 
+  /// The cycle a new bill is in: the next time its day comes round, today
+  /// included, and the time before that.
+  static func cycle(day: Int, now: Date, calendar: Calendar) -> (last: LocalDate, next: LocalDate)? {
+    let calendar = gregorian(calendar)
+    guard let today = try? LocalDate(now, in: calendar),
+          let month = calendar.dateInterval(of: .month, for: now)?.start,
+          let following = calendar.date(byAdding: .month, value: 1, to: month),
+          let preceding = calendar.date(byAdding: .month, value: -1, to: month),
+          let thisMonth = dueDate(day: day, inMonthOf: month, calendar: calendar),
+          let nextMonth = dueDate(day: day, inMonthOf: following, calendar: calendar),
+          let lastMonth = dueDate(day: day, inMonthOf: preceding, calendar: calendar) else { return nil }
+    return thisMonth >= today ? (lastMonth, thisMonth) : (thisMonth, nextMonth)
+  }
+
   /// Suggestions worth showing: one of each, and none that repeat a confirmed
   /// bill. Sure often suggests the same payment twice, once by name and once
   /// by merchant.

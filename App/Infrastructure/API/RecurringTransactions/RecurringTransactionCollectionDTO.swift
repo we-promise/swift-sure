@@ -48,6 +48,36 @@ struct RecurringTransactionDTO: Decodable {
   }
 }
 
+/// The body of `POST /api/v1/recurring_transactions` for a bill entered by hand.
+struct RecurringTransactionCreateDTO: Encodable {
+  var recurringTransaction: Fields
+
+  struct Fields: Encodable {
+    var accountID: String
+    var name: String
+    var amount: Decimal
+    var currency: String
+    var expectedDayOfMonth: Int
+    var lastOccurrenceDate: LocalDate
+    var nextExpectedDate: LocalDate
+    var status = "active"
+    var manual = true
+    var autopay: Bool
+
+    enum CodingKeys: String, CodingKey {
+      case name, amount, currency, status, manual, autopay
+      case accountID = "account_id"
+      case expectedDayOfMonth = "expected_day_of_month"
+      case lastOccurrenceDate = "last_occurrence_date"
+      case nextExpectedDate = "next_expected_date"
+    }
+  }
+
+  enum CodingKeys: String, CodingKey {
+    case recurringTransaction = "recurring_transaction"
+  }
+}
+
 /// The body of `PATCH /api/v1/recurring_transactions/:id` when only the
 /// status changes.
 struct RecurringTransactionStatusDTO: Encodable {

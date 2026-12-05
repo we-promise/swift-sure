@@ -89,7 +89,8 @@ struct FinanceAssembly {
       calendar: .autoupdatingCurrent,
       now: { .now }
     )
-    let bills = BillsStore(client: repository, history: repository, calendar: .autoupdatingCurrent, now: { .now })
+    let bills = BillsStore(client: repository, history: repository, calendar: .autoupdatingCurrent, now: { .now },
+      accounts: { financeData.accounts })
     transactionEditing = TransactionEditingStore(
       client: repository,
       accounts: { financeData.accounts },

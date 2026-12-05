@@ -5,6 +5,7 @@ import SwiftUI
 struct BillsView: View {
   @Environment(\.billsStore) private var store
   var hasSyncAccess: Bool
+  @State private var isAdding = false
 
   var body: some View {
     ScrollView {
@@ -34,6 +35,16 @@ struct BillsView: View {
     #if os(iOS)
     .navigationBarTitleDisplayMode(.inline)
     #endif
+    .toolbar {
+      if store != nil {
+        ToolbarItem(placement: .primaryAction) {
+          Button("New bill", systemImage: "plus") { isAdding = true }
+        }
+      }
+    }
+    .sheet(isPresented: $isAdding) {
+      if let store { BillEditorView(store: store) }
+    }
     .task {
       if store?.state == .idle { await store?.load() }
     }
@@ -44,8 +55,8 @@ struct BillsView: View {
   private func content(_ snapshot: BillsStore.Snapshot, store: BillsStore) -> some View {
     if snapshot.isEmpty {
       note(snapshot.suggestions.isEmpty
-        ? "Sure has not found any repeating payments yet."
-        : "No bills yet. Track the repeating payments Sure has spotted and they show up here.")
+        ? "No bills yet. Add one with the plus. Sure also suggests payments it sees repeat."
+        : "No bills yet. Add one with the plus, or track the repeating payments Sure has spotted.")
     } else if !snapshot.outgoing.isEmpty {
       summary(snapshot)
     }

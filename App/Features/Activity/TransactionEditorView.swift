@@ -124,7 +124,7 @@ struct TransactionEditorView: View {
   private var fields: some View {
     VStack(spacing: 0) {
       if existing == nil {
-        field("Account") {
+        FormRow("Account") {
           Picker("Account", selection: $accountID) {
             if accountID == nil { Text("Choose").tag(UUID?.none) }
             ForEach(store.accounts) { account in
@@ -136,13 +136,13 @@ struct TransactionEditorView: View {
         }
         RowRule(inset: .text)
       }
-      field("Name") {
+      FormRow("Name") {
         TextField("Who it was with", text: $name)
           .multilineTextAlignment(.trailing)
           .accessibilityIdentifier("transaction-name-field")
       }
       RowRule(inset: .text)
-      field("Amount") {
+      FormRow("Amount") {
         HStack(spacing: 6) {
           TextField("0.00", text: $amountText)
             .multilineTextAlignment(.trailing)
@@ -157,12 +157,12 @@ struct TransactionEditorView: View {
         }
       }
       RowRule(inset: .text)
-      field("Date") {
+      FormRow("Date") {
         DatePicker("Date", selection: $date, displayedComponents: .date)
           .labelsHidden()
       }
       RowRule(inset: .text)
-      field("Category") {
+      FormRow("Category") {
         Picker("Category", selection: $categoryID) {
           Text("None").tag(UUID?.none)
           ForEach(categories) { category in
@@ -181,17 +181,6 @@ struct TransactionEditorView: View {
     .font(SureTheme.body)
     .textFieldStyle(.plain)
     .rowGroup()
-  }
-
-  private func field(_ label: LocalizedStringKey, @ViewBuilder control: () -> some View) -> some View {
-    HStack(spacing: 12) {
-      Text(label)
-        .foregroundStyle(SureTheme.muted)
-      Spacer(minLength: 0)
-      control()
-    }
-    .padding(.horizontal, 16)
-    .frame(minHeight: 56)
   }
 
   /// A new transaction opened away from an account starts on the one used last.

@@ -34,6 +34,23 @@ struct BillsStoreTests {
     #expect(store.changing.isEmpty)
   }
 
+  @Test("A bill added by hand is sent with its current cycle and joins the list")
+  func add() async {
+    let client = BillsClientFake(bills: [])
+    let store = makeStore(client)
+    let amount = Money(minorUnits: 4_200, currency: BillFixture.usd)
+
+    #expect(await store.add(name: "Gym", amount: amount, dayOfMonth: 20, accountID: BillFixture.account, autopay: true) == nil)
+    let draft = client.created.first
+    #expect(draft?.lastOccurrenceDate.iso8601String == "2026-07-20")
+    #expect(draft?.nextExpectedDate.iso8601String == "2026-08-20")
+    #expect(store.snapshot?.unpaid.map(\.bill.name) == ["Gym"])
+
+    client.changeFailure = SureAPIError.validation
+    #expect(await store.add(name: "Gym", amount: amount, dayOfMonth: 20, accountID: BillFixture.account, autopay: true) != nil)
+    #expect(client.created.count == 1)
+  }
+
   @Test("A refused change says why and leaves the bills as they were")
   func refused() async {
     let bill = BillFixture.bill(1)
@@ -90,6 +107,16 @@ private final class BillsClientFake: BillsClient {
   func fetchBills() async throws -> [Bill] {
     if let loadFailure { throw loadFailure }
     return bills
+  }
+
+  var created: [BillDraft] = []
+
+  func createBill(_ draft: BillDraft) async throws -> Bill {
+    if let changeFailure { throw changeFailure }
+    created.append(draft)
+    let bill = BillFixture.bill(100 + created.count, draft.name, cents: draft.amount.minorUnits, day: draft.dayOfMonth)
+    bills.append(bill)
+    return bill
   }
 
   func setBill(id: UUID, tracked: Bool) async throws {

@@ -151,6 +151,39 @@ struct LedgerWritesAPIClientTests {
     #expect(!bills[1].isMonthly)
   }
 
+  @Test("A bill entered by hand is posted active, with both ends of its cycle")
+  func createBill() async throws {
+    let json = """
+    {"id":"00000000-0000-4000-8000-000000000401","amount":"$42.00","amount_cents":4200,"currency":"USD",
+     "expected_day_of_month":20,"last_occurrence_date":"2026-07-20","next_expected_date":"2026-08-20",
+     "status":"active","occurrence_count":0,"name":"Gym","manual":true,"autopay":true,
+     "created_at":"2026-08-15T10:00:00Z","updated_at":"2026-08-15T10:00:00Z"}
+    """
+    let stub = HTTPDataTransportStub([try .http(json: json, status: 201)])
+    let bill = try await RecurringTransactionsAPIClient(transport: transport(stub)).create(BillDraft(
+      name: "Gym", amount: Money(minorUnits: 4_200, currency: CurrencyCode("USD")!), dayOfMonth: 20,
+      accountID: accountID, autopay: true,
+      lastOccurrenceDate: try LocalDate(year: 2026, month: 7, day: 20),
+      nextExpectedDate: try LocalDate(year: 2026, month: 8, day: 20)
+    ))
+
+    #expect(bill.name == "Gym")
+    #expect(bill.status == .active)
+    let request = try #require(await stub.requests().first)
+    #expect(request.httpMethod == "POST")
+    #expect(request.url?.path == "/api/v1/recurring_transactions")
+    let fields = try body(request, "recurring_transaction")
+    #expect(fields["account_id"] as? String == accountID.uuidString.lowercased())
+    #expect((fields["amount"] as? NSNumber)?.decimalValue == 42)
+    #expect(fields["currency"] as? String == "USD")
+    #expect(fields["expected_day_of_month"] as? Int == 20)
+    #expect(fields["last_occurrence_date"] as? String == "2026-07-20")
+    #expect(fields["next_expected_date"] as? String == "2026-08-20")
+    #expect(fields["status"] as? String == "active")
+    #expect(fields["manual"] as? Bool == true)
+    #expect(fields["autopay"] as? Bool == true)
+  }
+
   @Test("An unknown status is not guessed at")
   func billUnknownStatus() async throws {
     let json = """

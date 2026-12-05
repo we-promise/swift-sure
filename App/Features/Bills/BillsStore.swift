@@ -57,12 +57,15 @@ final class BillsStore {
   private let history: any TransactionHistoryClient
   private let calendar: Calendar
   private let now: () -> Date
+  private let accountsProvider: () -> [FinanceAccount]
   private var generation = 0
 
   init(
     client: any BillsClient, history: any TransactionHistoryClient,
-    calendar: Calendar, now: @escaping () -> Date
+    calendar: Calendar, now: @escaping () -> Date,
+    accounts: @escaping () -> [FinanceAccount] = { [] }
   ) {
+    accountsProvider = accounts
     self.client = client
     self.history = history
     self.calendar = calendar
@@ -109,6 +112,29 @@ final class BillsStore {
         state = .failed(failure.localizedDescription)
       }
     }
+  }
+
+  /// The accounts a new bill can be paid from, by name.
+  var accounts: [FinanceAccount] {
+    accountsProvider().sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+  }
+
+  /// Adds a bill entered by hand, then loads the new picture. Returns why it
+  /// did not go through, or nil when the server took it.
+  func add(name: String, amount: Money, dayOfMonth: Int, accountID: UUID, autopay: Bool) async -> String? {
+    guard let cycle = BillSchedule.cycle(day: dayOfMonth, now: now(), calendar: calendar) else {
+      return DataFailure.unknown.localizedDescription
+    }
+    do {
+      _ = try await client.createBill(BillDraft(
+        name: name, amount: amount, dayOfMonth: dayOfMonth, accountID: accountID, autopay: autopay,
+        lastOccurrenceDate: cycle.last, nextExpectedDate: cycle.next
+      ))
+    } catch {
+      return TransactionEditingFailure(error).message
+    }
+    await load()
+    return nil
   }
 
   /// Starts or stops tracking a repeating payment, then loads the new picture.

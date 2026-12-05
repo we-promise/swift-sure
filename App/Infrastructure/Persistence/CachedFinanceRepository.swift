@@ -87,6 +87,7 @@ final class CachedFinanceRepository: RemoteAssistantClient, FinanceDataClient, T
   }
   func deleteTransaction(id: UUID) async throws { try await live { try await $0.deleteTransaction(id: id) } }
   func fetchBills() async throws -> [Bill] { try await live { try await $0.fetchBills() } }
+  func createBill(_ draft: BillDraft) async throws -> Bill { try await live { try await $0.createBill(draft) } }
   func setBill(id: UUID, tracked: Bool) async throws { try await live { try await $0.setBill(id: id, tracked: tracked) } }
 
   private func live<Value>(_ call: (any TransactionEditingClient & BillsClient) async throws -> Value) async throws -> Value {

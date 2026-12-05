@@ -31,6 +31,25 @@ struct RecurringTransactionsAPIClient {
     }
   }
 
+  func create(_ draft: BillDraft) async throws -> Bill {
+    let response = try await transport.send(APIRequest<RecurringTransactionDTO>(
+      method: .post,
+      pathComponents: ["api", "v1", "recurring_transactions"],
+      body: RecurringTransactionCreateDTO(recurringTransaction: .init(
+        accountID: draft.accountID.uuidString.lowercased(),
+        name: draft.name,
+        amount: draft.amount.decimalValue,
+        currency: draft.amount.currency.rawValue,
+        expectedDayOfMonth: draft.dayOfMonth,
+        lastOccurrenceDate: draft.lastOccurrenceDate,
+        nextExpectedDate: draft.nextExpectedDate,
+        autopay: draft.autopay
+      )),
+      expectedStatusCodes: [201]
+    ))
+    return try Self.map(response)
+  }
+
   /// Tracks a repeating payment as a bill, or stops tracking it.
   func setTracked(_ tracked: Bool, id: UUID) async throws {
     // Sure answers with the record; only that it worked matters here.

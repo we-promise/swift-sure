@@ -25,8 +25,8 @@ idiomatic Swift and SwiftUI architecture.
   (`Docs/FirstRun.md`). Do not release it, and do not put it behind the
   paywall, without a product decision.
 - On a Sure server the client may add, edit, delete and re-file
-  transactions, and start or stop tracking a repeating payment as a bill
-  (product decision, 2026-12-05). Every other financial record stays
+  transactions, add a bill by hand, and start or stop tracking a repeating
+  payment as a bill (product decision, 2026-12-05). Every other financial record stays
   read-only: do not add account, budget, or valuation mutations without an
   explicit product decision. The other authorized writes are authentication
   and token lifecycle, push subscriptions, insight acknowledgment, and the
@@ -463,7 +463,8 @@ protocols are for meaningful seams and alternate implementations.
 - Bills (`App/Features/Bills`) are Sure's recurring transactions. A bill is
   paid when `BillSchedule` finds its payment among this month's
   transactions, not when Sure says so: Sure's own record can lag the bank
-  feed. Suggested payments are tracked from the Suggested screen; a tracked
+  feed. A bill Sure has not spotted is added with New, in
+  `BillEditorView`. Suggested payments are tracked from the Suggested screen; a tracked
   one is stopped from its detail screen, behind a `ConfirmSheet`.
 
 ## Wallet on the device
@@ -509,7 +510,8 @@ protocols are for meaningful seams and alternate implementations.
   localized user-facing strings, and complete accessibility labels/hints.
 - Reuse `DesignSystem` tokens/components before adding hard-coded colors,
   spacing, or duplicate control shapes. Promote a reusable component when a
-  second real use appears, not in anticipation of one.
+  second real use appears, not in anticipation of one. A line of a form is
+  a `FormRow` inside a `rowGroup()`, as in the transaction and bill forms.
 - Use spring-based SwiftUI animation and `sensoryFeedback` where feedback adds
   meaning. Respect Reduce Motion and avoid animation as the only indication of
   state.

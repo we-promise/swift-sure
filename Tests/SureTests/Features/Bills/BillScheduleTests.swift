@@ -58,6 +58,19 @@ struct BillScheduleTests {
     #expect(window?.endDate.iso8601String == "2026-08-15")
   }
 
+  @Test("A new bill's cycle ends on the next time its day comes round")
+  func cycle() {
+    // Today is 15 August 2026.
+    let passed = BillSchedule.cycle(day: 5, now: now, calendar: calendar)
+    #expect(passed?.last.iso8601String == "2026-08-05")
+    #expect(passed?.next.iso8601String == "2026-09-05")
+    let today = BillSchedule.cycle(day: 15, now: now, calendar: calendar)
+    #expect(today?.next.iso8601String == "2026-08-15")
+    let monthEnd = BillSchedule.cycle(day: 31, now: now, calendar: calendar)
+    #expect(monthEnd?.last.iso8601String == "2026-07-31")
+    #expect(monthEnd?.next.iso8601String == "2026-08-31")
+  }
+
   @Test("Suggestions drop repeats of each other and of confirmed bills")
   func suggestions() {
     let bills = [

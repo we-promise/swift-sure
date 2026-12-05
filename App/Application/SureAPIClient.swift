@@ -163,6 +163,10 @@ struct SureAPIClient {
     try await RecurringTransactionsAPIClient(transport: transport).fetchAll()
   }
 
+  func createBill(_ draft: BillDraft) async throws -> Bill {
+    try await RecurringTransactionsAPIClient(transport: transport).create(draft)
+  }
+
   func setBill(id: UUID, tracked: Bool) async throws {
     try await RecurringTransactionsAPIClient(transport: transport).setTracked(tracked, id: id)
   }
