@@ -107,7 +107,7 @@ struct ContentView: View {
       }
 
       Tab("Plan", systemImage: "calendar", value: .plan) {
-        BudgetView(data: financeData, hasSyncAccess: hasBackendAccess)
+        PlanView(data: financeData, hasSyncAccess: hasBackendAccess)
           .id(connection.sessionGeneration)
       }
 

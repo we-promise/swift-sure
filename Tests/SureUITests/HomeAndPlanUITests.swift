@@ -1,0 +1,40 @@
+import XCTest
+
+@MainActor
+final class HomeAndPlanUITests: XCTestCase {
+  private func launch(_ scenario: String) -> XCUIApplication {
+    continueAfterFailure = false
+    let app = XCUIApplication()
+    app.launchEnvironment["SURE_SCENARIO"] = scenario
+    app.launch()
+    return app
+  }
+
+  func testHomeShowsNetWorthTheMonthAndTheLatestTransactions() {
+    let app = launch("home")
+
+    XCTAssertTrue(app.staticTexts["Home"].waitForExistence(timeout: 10))
+    XCTAssertTrue(app.staticTexts["Net worth, $48,210.37"].waitForExistence(timeout: 10))
+    XCTAssertTrue(app.staticTexts["Assets, $61,455.12"].exists)
+    XCTAssertTrue(app.staticTexts["Debts, $13,244.75"].exists)
+    XCTAssertTrue(app.buttons["Accounts, Balances and Apple Wallet"].exists)
+
+    app.swipeUp()
+    XCTAssertTrue(app.staticTexts["Income, +$3,203.12"].waitForExistence(timeout: 5))
+    XCTAssertTrue(app.staticTexts["Left over, $1,062.47"].exists)
+
+    app.swipeUp()
+    XCTAssertTrue(app.staticTexts["Latest transactions"].waitForExistence(timeout: 5))
+    XCTAssertTrue(app.staticTexts["Insights"].exists)
+  }
+
+  func testPlanShowsWhatIsLeftAndFlagsACategoryOverItsBudget() {
+    let app = launch("plan")
+
+    XCTAssertTrue(app.staticTexts["Plan"].waitForExistence(timeout: 10))
+    XCTAssertTrue(app.staticTexts["Left to spend, $286.83, $713.17 spent of $1,000.00"].waitForExistence(timeout: 10))
+    XCTAssertTrue(app.staticTexts["By category"].exists)
+    XCTAssertTrue(app.staticTexts["Transport, $164.80, $44.80 over the $120.00 budget"].exists)
+    XCTAssertTrue(app.staticTexts["Groceries, $312.40, $287.60 left of $600.00"].exists)
+  }
+}

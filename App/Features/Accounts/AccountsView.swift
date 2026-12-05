@@ -2,7 +2,6 @@ import SwiftUI
 
 struct AccountsView: View {
   @Environment(\.scenePhase) private var scenePhase
-  @Environment(\.showSignIn) private var showSignIn
   var data: FinanceDataStore
   var hasSyncAccess: Bool
   var appleCardConnection: AppleCardConnectionStore
@@ -189,9 +188,9 @@ struct AccountsView: View {
       LoadingLines(count: 4, label: "Loading accounts…")
         .cardSurface()
     case .failed where !hasSyncAccess:
-      sureRow
+      SureServerRow(hasSyncAccess: hasSyncAccess)
     case .needsConnection:
-      sureRow
+      SureServerRow(hasSyncAccess: hasSyncAccess)
     case .failed(let message):
       Notice(message, retry: { await data.refresh() })
     case .loaded:
@@ -207,42 +206,5 @@ struct AccountsView: View {
           .cardSurface()
       }
     }
-  }
-
-  /// The way in to a Sure server, as one row instead of a full-screen prompt.
-  private var sureRow: some View {
-    Button {
-      showSignIn()
-    } label: {
-      HStack(spacing: 12) {
-        Image("SureLogo")
-          .resizable()
-          .scaledToFit()
-          .frame(width: 40, height: 40)
-          .clipShape(.rect(cornerRadius: SureTheme.tileRadius))
-          .accessibilityHidden(true)
-        VStack(alignment: .leading, spacing: 2) {
-          Text(hasSyncAccess ? "Connect your Sure account" : "Add your Sure server")
-            .font(SureTheme.body)
-            .foregroundStyle(SureTheme.text)
-          Text(hasSyncAccess
-            ? "Sign in to load every account in your household."
-            : "Needs a subscription. Apple Wallet stays free.")
-            .font(SureTheme.small)
-            .foregroundStyle(SureTheme.muted)
-            .fixedSize(horizontal: false, vertical: true)
-            .multilineTextAlignment(.leading)
-        }
-        Spacer(minLength: 8)
-        DisclosureChevron()
-      }
-      .padding(.horizontal, 16)
-      .padding(.vertical, 10)
-      .frame(minHeight: 68)
-      .contentShape(.rect)
-    }
-    .buttonStyle(RowButtonStyle())
-    .rowGroup()
-    .accessibilityHint(hasSyncAccess ? "Opens Sure sign-in" : "Shows subscription options")
   }
 }

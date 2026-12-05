@@ -14,8 +14,8 @@ struct InsightRow: View {
   var body: some View {
     ZStack(alignment: .trailing) {
       Text("Dismiss")
-        .font(.subheadline.weight(.semibold))
-        .foregroundStyle(.tint)
+        .font(SureTheme.smallStrong)
+        .foregroundStyle(SureTheme.muted)
         .padding(.horizontal, 12)
         .opacity(dragOffset == 0 ? 0 : 1)
         .accessibilityHidden(true)
@@ -23,16 +23,18 @@ struct InsightRow: View {
         content
         Spacer(minLength: 0)
         if isAcknowledging {
-          ProgressView().accessibilityLabel("Dismissing insight")
+          ProgressView()
+            .controlSize(.small)
+            .accessibilityLabel("Dismissing insight")
         }
         #if os(macOS)
         Button("Dismiss", action: acknowledge)
-          .buttonStyle(.bordered)
+          .buttonStyle(PillButtonStyle())
           .disabled(isAcknowledging)
         #endif
       }
       .frame(maxWidth: .infinity, alignment: .leading)
-      .background(.background)
+      .background(SureTheme.surface)
       .offset(x: dragOffset)
     }
     .clipped()
@@ -70,21 +72,22 @@ struct InsightRow: View {
 
   private var content: some View {
     HStack(alignment: .top, spacing: 12) {
+      let tint = tint(for: insight.type)
       Image(systemName: symbol(for: insight.type))
-        .frame(width: 38, height: 38)
-        .background(tint(for: insight.type).opacity(0.15), in: RoundedRectangle(cornerRadius: 11))
-        .foregroundStyle(tint(for: insight.type))
+        .font(SureTheme.glyph)
+        .foregroundStyle(tint.ink)
+        .frame(width: 40, height: 40)
+        .background(tint.background, in: .rect(cornerRadius: SureTheme.tileRadius))
         .accessibilityHidden(true)
       VStack(alignment: .leading, spacing: 4) {
-        Text(insight.typeLabel)
-          .font(.caption)
-          .foregroundStyle(.secondary)
         Text(insight.title)
-          .fontWeight(.semibold)
+          .font(SureTheme.bodyStrong)
+          .foregroundStyle(SureTheme.text)
         Text(insight.body)
-          .font(.subheadline)
-          .foregroundStyle(.secondary)
+          .font(SureTheme.small)
+          .foregroundStyle(SureTheme.muted)
       }
+      .fixedSize(horizontal: false, vertical: true)
     }
   }
 
@@ -101,11 +104,12 @@ struct InsightRow: View {
     }
   }
 
-  private func tint(for type: String) -> Color {
+  /// Green for good news, amber for what needs care, blue for the rest.
+  private func tint(for type: String) -> Tint {
     switch type {
-    case "savings_rate_change", "net_worth_milestone", "budget_on_track": .green
-    case "spending_anomaly", "cash_flow_warning", "budget_at_risk": .orange
-    default: .blue
+    case "savings_rate_change", "net_worth_milestone", "budget_on_track": Tint(hue: 130)
+    case "spending_anomaly", "cash_flow_warning", "budget_at_risk": Tint(hue: 35)
+    default: Tint(hue: 205)
     }
   }
 }

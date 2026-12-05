@@ -30,9 +30,11 @@ struct UITestApp: App {
     client.holdsInsightDismissal = scenario.contains("pending")
     client.showInsights = scenario.hasPrefix("insight-dismissal")
     client.showsActivity = scenario == "activity"
+    client.showsFinances = scenario == "home" || scenario == "plan"
+    client.showInsights = client.showInsights || client.showsFinances
     self.connection = connection; self.client = client; self.wallet = wallet
     finance = FinanceDataStore(connection: connection, client: client, calendar: .current,
-      now: { FixtureClient.date }, syncInsights: { _ in })
+      now: { FixtureClient.date }, summaries: client.showsFinances ? client : nil, syncInsights: { _ in })
     comparison = SpendingComparisonStore(client: client, connection: connection, calendar: .current,
       now: { FixtureClient.date }, walletClient: client, walletAccess: wallet)
     factory = TransactionHistoryStoreFactory(client: client, calendar: .current, now: { FixtureClient.date })
@@ -75,6 +77,20 @@ struct UITestApp: App {
           }
           Tab("Chat", systemImage: "bubble.left.and.bubble.right") {
             Text("Chat fixture")
+          }
+        }
+      } else if scenario == "home" || scenario == "plan" {
+        let accounts = AccountsView(data: finance,
+          hasSyncAccess: connection.isConfigured, appleCardConnection: wallet,
+          transactionHistoryStoreFactory: factory, localTransactionHistoryStoreFactory: factory)
+        TabView(selection: .constant(scenario == "plan" ? AppSection.plan : .home)) {
+          Tab("Home", systemImage: "house", value: AppSection.home) {
+            OverviewView(data: finance, hasSyncAccess: connection.isConfigured, spendingComparison: comparison,
+              refreshWalletAccess: {}, notificationManager: FixtureInsightNotifications(),
+              transactionHistoryStoreFactory: factory, accounts: accounts)
+          }
+          Tab("Plan", systemImage: "calendar", value: AppSection.plan) {
+            PlanView(data: finance, hasSyncAccess: connection.isConfigured)
           }
         }
       } else if scenario.hasPrefix("connection-routing") {
@@ -162,7 +178,7 @@ private struct FixtureInsightTabs: View {
               .accessibilityIdentifier("tab-swipe-area")
             InsightCard(insights: finance.insights, isLoading: finance.isLoadingInsights,
               errorMessage: finance.insightError, notificationManager: FixtureInsightNotifications(),
-              statusColumnWidth: 56, acknowledgingIDs: finance.acknowledgingInsightIDs,
+              acknowledgingIDs: finance.acknowledgingInsightIDs,
               acknowledgmentError: finance.insightAcknowledgmentError,
               acknowledge: { insight in Task { await finance.acknowledgeInsight(insight) } })
             if client.insightDismissalPending {
@@ -306,7 +322,7 @@ private struct FixtureWallet: AppleCardConnecting {
 
 @MainActor
 @Observable
-private final class FixtureClient: FinanceDataClient, TransactionHistoryClient, SpendingComparisonClient, WalletSpendingComparisonProviding {
+private final class FixtureClient: FinanceDataClient, TransactionHistoryClient, SpendingComparisonClient, WalletSpendingComparisonProviding, CashFlowProviding {
   static let date = ISO8601DateFormatter().date(from: "2024-02-15T12:00:00Z")!
   private var failFirst: Bool
   private var syncedWallet: Bool
@@ -323,13 +339,23 @@ private final class FixtureClient: FinanceDataClient, TransactionHistoryClient, 
     return [.init(id: UUID(uuidString: "00000000-0000-0000-0000-000000000002")!, name: "Sure Checking",
       institution: "Sure", kind: .cash, balance: Money(minorUnits: 50000, currency: CurrencyCode("USD")!), tintName: "blue")]
   }
-  func fetchBalanceSheet() async throws -> BalanceSheetRecord { throw DataFailure.unavailable }
-  func fetchTransactions(in dateWindow: TransactionDateWindow) async throws -> [FinanceTransaction] { [] }
+  /// Home and Plan with every block filled in.
+  var showsFinances = false
+  func fetchBalanceSheet() async throws -> BalanceSheetRecord {
+    guard showsFinances else { throw DataFailure.unavailable }
+    return FixtureFinances.balanceSheet
+  }
+  func fetchTransactions(in dateWindow: TransactionDateWindow) async throws -> [FinanceTransaction] {
+    showsFinances ? FixtureActivity.transactions.filter { dateWindow.contains($0.date) } : []
+  }
+  nonisolated func fetchSummary(for month: SpendingMonth) async throws -> CashFlow {
+    try await FixtureFinances.summary(for: month, comparison: fetchComparison(for: month))
+  }
   var showsActivity = false
   func fetchTransactions(_ request: TransactionHistoryRequest) async throws -> [FinanceTransaction] {
     showsActivity ? FixtureActivity.transactions : []
   }
-  func fetchBudgetCategories() async throws -> [BudgetCategory] { [] }
+  func fetchBudgetCategories() async throws -> [BudgetCategory] { showsFinances ? FixtureFinances.budget : [] }
   var showInsights = false
   var insightDismissalFailure = false
   var holdsInsightDismissal = false

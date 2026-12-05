@@ -25,6 +25,8 @@ enum SureTheme {
   static let surface = Color(light: 0xFFFFFF, dark: 0x111111)
   static let raised = Color(light: 0xEEF1F4, dark: 0x222222)
   static let rule = Color(light: 0xEEF0F2, dark: 0x1E1E1E)
+  /// The empty part of a bar, and the quieter of two series in a chart.
+  static let track = Color(light: 0xDDE1E6, dark: 0x2B2B2B)
   static let text = Color(light: 0x1B1D1F, dark: 0xFFFFFF)
   static let muted = Color(light: 0x5C6064, dark: 0xB4B4B4)
   /// The fill of the one prominent control on a screen, and what sits on it.

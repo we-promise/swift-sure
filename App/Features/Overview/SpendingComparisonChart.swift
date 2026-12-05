@@ -10,89 +10,88 @@ struct SpendingComparisonChart: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 16) {
       HStack(alignment: .top) {
-        Text("\(FinanceFormatters.fullDate(comparison.month.start)) to \(FinanceFormatters.fullDate(comparison.current.last!.date))")
-          .font(.caption)
-          .foregroundStyle(.secondary)
-        Spacer()
+        currentSummary
+        Spacer(minLength: 8)
         Button("About spending comparison", systemImage: "info.circle") {
           showingExplanation = true
         }
-        .labelStyle(.iconOnly)
+        .buttonStyle(IconButtonStyle())
+        .foregroundStyle(SureTheme.muted)
+        // Keeps the 44pt target while the icon sits in the card's corner.
+        .padding(.top, -12)
+        .padding(.trailing, -12)
         .popover(isPresented: $showingExplanation) {
           Text(isWallet
             ? LocalizedStringKey("Wallet spending stays on this device. It includes posted debits, excluding transfers. Credits and refunds aren’t deducted. Current-month totals compare the same elapsed days; past months compare full totals. The previous line shows its full month, folding any extra days into the final point.")
             : LocalizedStringKey("Spending totals come from Sure. The current month compares spending through the same day of the previous month. Past months compare full totals. The previous month’s line always shows its full total; extra days in a longer previous month are included in the final point."))
+            .font(SureTheme.small)
+            .foregroundStyle(SureTheme.text)
             .padding()
             .frame(idealWidth: 320)
             .presentationCompactAdaptation(.popover)
         }
       }
 
-      ViewThatFits(in: .horizontal) {
-        HStack(alignment: .top, spacing: 24) {
-          currentSummary
-          Spacer(minLength: 16)
-          previousSummary
-        }
-        VStack(alignment: .leading, spacing: 12) {
-          currentSummary
-          previousSummary
-        }
-      }
-
       if comparison.isEmpty {
-        Text("No spending in either month")
-          .foregroundStyle(.secondary)
-          .frame(maxWidth: .infinity, minHeight: 120)
+        Text("No spending in either month.")
+          .font(SureTheme.small)
+          .foregroundStyle(SureTheme.muted)
       } else {
+        HStack(spacing: 16) {
+          ChartKey(color: SureTheme.accent, label: monthLabel(comparison.month))
+          ChartKey(color: SureTheme.track, label: monthLabel(comparison.month.shifted(by: -1)))
+        }
         chart
         if let selectedDay {
           dailyDetails(day: selectedDay)
         }
       }
+      RowRule()
+      previousSummary
     }
   }
 
+  /// The month's running total, and how it compares with the month before.
   private var currentSummary: some View {
     VStack(alignment: .leading, spacing: 4) {
-      Text(monthLabel(comparison.month))
-        .font(.caption)
-      Text(money(comparison.currentTotal))
-        .font(.title3.bold())
-      Label {
+      Text("Spent \(FinanceFormatters.fullDate(comparison.month.start)) to \(FinanceFormatters.fullDate(comparison.current.last!.date))")
+        .font(SureTheme.small)
+        .foregroundStyle(SureTheme.muted)
+      MoneyText(amount: money(comparison.currentTotal))
+      Group {
         if comparison.delta < 0 {
-          Text("\(money(-comparison.delta)) less")
+          Text("\(money(-comparison.delta)) less than \(previousLabel)")
         } else if comparison.delta > 0 {
-          Text("\(money(comparison.delta)) more")
+          Text("\(money(comparison.delta)) more than \(previousLabel)")
         } else {
-          Text("No change")
+          Text("The same as \(previousLabel)")
         }
-      } icon: {
-        Image(systemName: comparison.delta < 0 ? "arrow.down" : comparison.delta > 0 ? "arrow.up" : "equal")
       }
-      .font(.caption)
-      .foregroundStyle(comparison.delta > 0 ? Color.red : comparison.delta < 0 ? Color.green : Color.secondary)
+      .font(SureTheme.small)
+      // More spending is the bad direction, so it takes the warning colour.
+      .foregroundStyle(comparison.delta > 0 ? SureTheme.negative : comparison.delta < 0 ? SureTheme.positive : SureTheme.muted)
+      .fixedSize(horizontal: false, vertical: true)
     }
-    .padding(.leading, 10)
-    .overlay(alignment: .leading) { Capsule().fill(.green).frame(width: 3) }
     .accessibilityElement(children: .combine)
+  }
+
+  /// What the comparison is measured against: the same days of last month
+  /// while the month is running, the whole month once it is over.
+  private var previousLabel: String {
+    let month = monthLabel(comparison.month.shifted(by: -1))
+    return comparison.comparisonDay < comparison.previous.count
+      ? String(localized: "by day \(comparison.comparisonDay) of \(month)")
+      : month
   }
 
   private var previousSummary: some View {
-    VStack(alignment: .leading, spacing: 4) {
-      Text(monthLabel(comparison.month.shifted(by: -1)))
-        .font(.caption)
-      Text(money(comparison.previousTotal))
-        .font(.title3.bold())
-      if comparison.comparisonDay < comparison.previous.count {
-        Text("Days 1–\(comparison.comparisonDay)")
-          .font(.caption)
-      }
-    }
-    .foregroundStyle(.secondary)
-    .padding(.leading, 10)
-    .overlay(alignment: .leading) { Capsule().fill(.gray).frame(width: 3) }
-    .accessibilityElement(children: .combine)
+    let month = monthLabel(comparison.month.shifted(by: -1))
+    return FigureRow(
+      label: comparison.comparisonDay < comparison.previous.count
+        ? "\(month), days 1–\(comparison.comparisonDay)"
+        : "\(month)",
+      value: money(comparison.previousTotal)
+    )
   }
 
   private var chart: some View {
@@ -104,8 +103,8 @@ struct SpendingComparisonChart: View {
           y: .value("Spending", coordinate(point.amount)),
           series: .value("Month", "previous")
         )
-        .foregroundStyle(.gray)
-        .lineStyle(StrokeStyle(lineWidth: 1.5))
+        .foregroundStyle(SureTheme.track)
+        .lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
         .interpolationMethod(.monotone)
         .accessibilityLabel(FinanceFormatters.fullDate(point.date))
         .accessibilityValue(money(point.amount))
@@ -116,21 +115,21 @@ struct SpendingComparisonChart: View {
           y: .value("Spending", coordinate(point.amount)),
           series: .value("Month", "current")
         )
-        .foregroundStyle(.green)
-        .lineStyle(StrokeStyle(lineWidth: 2))
+        .foregroundStyle(SureTheme.accent)
+        .lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
         .interpolationMethod(.monotone)
         .accessibilityLabel(FinanceFormatters.fullDate(point.date))
         .accessibilityValue(money(point.amount))
       }
       if let last = comparison.current.last {
         PointMark(x: .value("Day", last.date.day), y: .value("Spending", coordinate(last.amount)))
-          .foregroundStyle(.green)
+          .foregroundStyle(SureTheme.accent)
           .symbolSize(28)
           .accessibilityHidden(true)
       }
       if let selectedDay {
         RuleMark(x: .value("Day", selectedDay))
-          .foregroundStyle(.secondary.opacity(0.4))
+          .foregroundStyle(SureTheme.muted.opacity(0.4))
           .accessibilityHidden(true)
       }
     }
@@ -140,22 +139,26 @@ struct SpendingComparisonChart: View {
         AxisValueLabel(anchor: value.as(Int.self) == 1 ? .topLeading : value.as(Int.self) == comparison.month.dayCount ? .topTrailing : .top) {
           if let day = value.as(Int.self), let date = try? comparison.month.date(day: day) {
             Text(FinanceFormatters.monthAndDay(date))
+              .font(SureTheme.font(12, relativeTo: .caption))
+              .foregroundStyle(SureTheme.muted)
           }
         }
       }
     }
     .chartYAxis {
-      AxisMarks(position: .trailing, values: .automatic(desiredCount: 5)) { value in
-        AxisGridLine(stroke: StrokeStyle(dash: [3, 4]))
+      AxisMarks(position: .leading, values: .automatic(desiredCount: 4)) { value in
+        AxisGridLine(stroke: StrokeStyle(lineWidth: 1)).foregroundStyle(SureTheme.rule)
         AxisValueLabel {
           if let amount = value.as(Double.self) {
-            Text(FinanceFormatters.compactCurrency(DecimalMoney(amount: Decimal(amount), currency: comparison.currency)))
+            Text(FinanceFormatters.wholeCurrency(DecimalMoney(amount: Decimal(amount), currency: comparison.currency)))
+              .font(SureTheme.font(12, relativeTo: .caption))
+              .foregroundStyle(SureTheme.muted)
           }
         }
       }
     }
     .chartXSelection(value: $selectedDay)
-    .frame(height: 200)
+    .frame(height: 170)
     .accessibilityLabel("Cumulative spending comparison")
     .accessibilityHint("Daily totals for the selected and previous months")
   }
@@ -169,10 +172,11 @@ struct SpendingComparisonChart: View {
       if day > 0, day <= comparison.previousPlot.count {
         let point = comparison.previousPlot[day - 1]
         Text("\(FinanceFormatters.fullDate(point.date)): \(money(point.amount))")
-          .foregroundStyle(.secondary)
+          .foregroundStyle(SureTheme.muted)
       }
     }
-    .font(.caption)
+    .font(SureTheme.small)
+    .foregroundStyle(SureTheme.text)
     .accessibilityElement(children: .combine)
   }
 

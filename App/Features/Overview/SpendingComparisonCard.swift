@@ -1,19 +1,17 @@
 import SwiftUI
 
+/// Running spending for a month against the month before it.
 struct SpendingComparisonCard: View {
   var store: SpendingComparisonStore
-  @State private var expanded = true
 
   var body: some View {
-    DisclosureGroup(isExpanded: $expanded) {
-      VStack(alignment: .leading, spacing: 16) {
-        if store.source == .sure, store.metadata?.source == .cache {
-          Label("Downloaded from Sure", systemImage: "internaldrive")
-            .font(.caption)
-          if let date = store.metadata?.fetchedAt {
-            Text(date, format: .dateTime.month().day().hour().minute()).font(.caption)
-          }
-        }
+    VStack(alignment: .leading, spacing: 16) {
+      HStack(alignment: .firstTextBaseline) {
+        Text("Spending")
+          .font(SureTheme.section)
+          .foregroundStyle(SureTheme.text)
+          .accessibilityAddTraits(.isHeader)
+        Spacer(minLength: 8)
         if let month = store.selectedMonth {
           Picker("Spending month", selection: Binding(
             get: { month },
@@ -25,58 +23,62 @@ struct SpendingComparisonCard: View {
             }
           }
           .pickerStyle(.menu)
-          .frame(maxWidth: .infinity, alignment: .trailing)
-        }
-
-        switch store.state {
-        case .idle, .loading:
-          HStack {
-            ProgressView()
-            Text("Loading spending comparison…")
-              .foregroundStyle(.secondary)
-          }
-        case .unavailable:
-          Label(store.source == .wallet ? LocalizedStringKey("Wallet spending is unavailable") : LocalizedStringKey("Spending comparison isn’t available yet"), systemImage: "chart.xyaxis.line")
-            .font(.headline)
-          Text(store.source == .wallet
-            ? LocalizedStringKey("Wallet spending is unavailable. Check Wallet access in Accounts.")
-            : LocalizedStringKey("This Sure server doesn’t provide the required cash flow."))
-            .font(.subheadline)
-            .foregroundStyle(.secondary)
-        case .noWalletAccounts:
-          Text("No shared Wallet accounts. Manage Wallet access in Accounts.")
-            .foregroundStyle(.secondary)
-        case .multipleCurrencies:
-          Text("Wallet accounts use multiple currencies. A combined spending comparison is unavailable without currency conversion.")
-            .foregroundStyle(.secondary)
-        case .unknownCurrency:
-          Text("No Wallet spending or balance currency is available for this period yet.")
-            .foregroundStyle(.secondary)
-        case .failed:
-          Label("Couldn’t load spending comparison", systemImage: "exclamationmark.triangle")
-          Button("Try again", systemImage: "arrow.clockwise") {
-            Task { await store.refresh() }
-          }
-          .buttonStyle(.bordered)
-        case .loaded(let comparison):
-          SpendingComparisonChart(comparison: comparison, isWallet: store.source == .wallet)
-            .id(comparison.month)
-        }
-        if store.source == .wallet {
-          Label("Wallet spending · On this device", systemImage: "wallet.bifold")
-            .font(.caption)
-            .foregroundStyle(.primary)
+          .labelsHidden()
+          .tint(SureTheme.text)
+          // The menu brings its own padding; this lines its text up with the card.
+          .padding(.trailing, -12)
+          .padding(.vertical, -8)
         }
       }
-      .padding(.top, 12)
-      .frame(maxWidth: .infinity, alignment: .leading)
-    } label: {
-      Text("Spending")
-        .font(.title3.bold())
-        .accessibilityAddTraits(.isHeader)
+
+      switch store.state {
+      case .idle, .loading:
+        LoadingLines(count: 4, label: "Loading spending comparison…")
+      case .unavailable:
+        note(store.source == .wallet
+          ? "Wallet spending is unavailable. Check Wallet access in Accounts."
+          : "This Sure server doesn’t provide the cash flow this chart needs.")
+      case .noWalletAccounts:
+        note("No shared Wallet accounts. Manage Wallet access in Accounts.")
+      case .multipleCurrencies:
+        note("Wallet accounts use multiple currencies. A combined spending comparison is unavailable without currency conversion.")
+      case .unknownCurrency:
+        note("No Wallet spending or balance currency is available for this period yet.")
+      case .failed:
+        Notice("Couldn’t load spending comparison.", retry: { await store.refresh() })
+          .padding(.horizontal, -4)
+      case .loaded(let comparison):
+        SpendingComparisonChart(comparison: comparison, isWallet: store.source == .wallet)
+          .id(comparison.month)
+      }
+
+      if store.source == .wallet {
+        Label("Wallet spending · On this device", systemImage: "wallet.bifold")
+          .font(SureTheme.small)
+          .foregroundStyle(SureTheme.muted)
+      } else if store.metadata?.source == .cache {
+        Label {
+          if let date = store.metadata?.fetchedAt {
+            Text("Downloaded from Sure \(date, format: .dateTime.month().day().hour().minute())")
+          } else {
+            Text("Downloaded from Sure")
+          }
+        } icon: {
+          Image(systemName: "internaldrive")
+        }
+        .font(SureTheme.small)
+        .foregroundStyle(SureTheme.muted)
+      }
     }
     .frame(maxWidth: .infinity, alignment: .leading)
-    .sureCard()
+    .cardSurface()
     .task(id: store.accessIdentity) { await store.refreshIfNeeded() }
+  }
+
+  private func note(_ text: LocalizedStringKey) -> some View {
+    Text(text)
+      .font(SureTheme.small)
+      .foregroundStyle(SureTheme.muted)
+      .fixedSize(horizontal: false, vertical: true)
   }
 }

@@ -298,10 +298,18 @@ protocols are for meaningful seams and alternate implementations.
 ## Look
 
 - `SureTheme` holds the app's colours, Manrope type and measurements. Screens
-  are moving to it one at a time; Accounts is the first. New and reworked
-  screens use `SureTheme` fonts and colours, `screenBackground()`, and rows in
-  a `rowGroup()` with `RowRule`, `LetterTile`, `NameAmount` and
-  `DisclosureChevron`, not `sureCard()` or system text styles.
+  are moving to it one at a time. Accounts, transactions, Activity, Chat,
+  More, Home and Plan have moved; sign-in, the paywall and settings have not.
+  New and reworked screens use `SureTheme` fonts and colours,
+  `screenBackground()`, and rows in a `rowGroup()` with `RowRule`,
+  `LetterTile`, `NameAmount` and `DisclosureChevron`, not `sureCard()` or
+  system text styles.
+- A card is a `cardSurface()`. A group of rows or a card that needs a name gets
+  a `SectionHeading` above it. Figures inside a card are `FigureRow`s, a
+  headline amount is `MoneyText`, and an amount against a limit is a `PaceBar`.
+- States are quiet: `LoadingLines` while loading, `Notice` for what failed or
+  is stale, one line of muted text for nothing to show, and `SureServerRow`
+  where a Sure server is missing. No `ContentUnavailableView` on these screens.
 - Colour belongs on data, not on buttons and bars. Surfaces are flat with one
   large corner radius. Red is kept for what is over or wrong.
 - `SureTheme.canvas`, `ink`, `highlight` and `sureCard()` belong to the earlier

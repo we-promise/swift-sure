@@ -1,12 +1,9 @@
-import Charts
 import SwiftUI
 
+/// The Home tab: the money you have, how this month is going, the latest
+/// transactions and what Sure has flagged.
 struct OverviewView: View {
-  private static let cardContentInset: CGFloat = 20
-  private static let statusColumnWidth: CGFloat = 56
-
   @Environment(\.scenePhase) private var scenePhase
-  @Environment(\.showConnectionSettings) private var showConnectionSettings
   var data: FinanceDataStore
   var hasSyncAccess: Bool
   var spendingComparison: SpendingComparisonStore
@@ -19,17 +16,16 @@ struct OverviewView: View {
   var body: some View {
     NavigationStack {
       ScrollView {
-        VStack(alignment: .leading, spacing: 18) {
-          overviewHeader
+        VStack(alignment: .leading, spacing: SureTheme.gap) {
+          header
           content
         }
-        .frame(maxWidth: 1100, alignment: .leading)
+        .frame(maxWidth: 640, alignment: .leading)
         .frame(maxWidth: .infinity)
-        .padding(.horizontal)
-        .padding(.bottom)
-        .padding(.top, -9)
+        .padding(.horizontal, SureTheme.margin)
+        .padding(.bottom, SureTheme.gap)
       }
-      .background(SureTheme.canvas.opacity(0.65))
+      .screenBackground()
       .titleInPage()
       .toolbar {
         ToolbarItem(placement: .primaryAction) {
@@ -62,66 +58,71 @@ struct OverviewView: View {
     _ = await (finance, spending)
   }
 
+  private var header: some View {
+    VStack(alignment: .leading, spacing: 2) {
+      Text("Home")
+        .font(SureTheme.title)
+        .foregroundStyle(SureTheme.text)
+        .accessibilityAddTraits(.isHeader)
+      if let lastUpdated = data.lastUpdated {
+        Text("Updated \(lastUpdated, format: .relative(presentation: .named))")
+          .font(SureTheme.small)
+          .foregroundStyle(SureTheme.muted)
+      }
+    }
+  }
+
   @ViewBuilder
   private var content: some View {
     switch data.state {
     case .idle, .loading:
-      loadingView
+      LoadingLines(count: 4, label: "Loading your finances…")
+        .cardSurface()
     case .failed where !hasSyncAccess:
-      if spendingComparison.source == .wallet { SpendingComparisonCard(store: spendingComparison) }
-      accountsLink
-      SureConnectionPrompt(hasSyncAccess: false)
+      withoutSure { SureServerRow(hasSyncAccess: false) }
     case .needsConnection:
-      if spendingComparison.source == .wallet { SpendingComparisonCard(store: spendingComparison) }
-      accountsLink
-      SureConnectionPrompt(hasSyncAccess: hasSyncAccess)
-    case .failed(let message):
-      if spendingComparison.source == .wallet { SpendingComparisonCard(store: spendingComparison) }
-      accountsLink
-      ContentUnavailableView {
-        Label("Couldn’t load Sure", systemImage: "exclamationmark.triangle")
-      } description: {
-        Text(message)
-      } actions: {
-        Button("Settings", systemImage: "gearshape") {
-          showConnectionSettings()
-        }
-        .buttonStyle(.bordered)
-      }
-    case .loaded:
-      InsightCard(
-        insights: data.insights,
-        isLoading: data.isLoadingInsights,
-        errorMessage: data.insightError,
-        notificationManager: notificationManager,
-        statusColumnWidth: Self.statusColumnWidth,
-        acknowledgingIDs: data.acknowledgingInsightIDs,
-        acknowledgmentError: data.insightAcknowledgmentError,
-        acknowledge: { insight in Task { await data.acknowledgeInsight(insight) } }
-      )
-      SpendingComparisonCard(store: spendingComparison)
-      if (data.accountsError != nil && !data.accounts.isEmpty)
-          || (data.transactionsError != nil && !data.transactions.isEmpty) {
-        Label(
-          "Some data couldn’t be refreshed. Showing the last loaded values.",
-          systemImage: "exclamationmark.triangle"
+      withoutSure {
+        SureServerRow(
+          hasSyncAccess: hasSyncAccess,
+          signedOutDetail: "Sign in to load your net worth, budget and insights."
         )
-          .font(.footnote)
-          .foregroundStyle(.secondary)
       }
-      ViewThatFits {
-        HStack(alignment: .top, spacing: 18) {
-          spendingCard
-          recentCard
-        }
-        VStack(spacing: 18) {
-          spendingCard
-          recentCard
-        }
-      }
-      netWorthCard
-      accountsLink
+    case .failed(let message):
+      withoutSure { Notice(message, retry: { await data.refresh() }) }
+    case .loaded:
+      loaded
     }
+  }
+
+  /// What Home can still show with no Sure data: Wallet spending and the way
+  /// in to Accounts, then how to get Sure back.
+  @ViewBuilder
+  private func withoutSure(@ViewBuilder _ sure: () -> some View) -> some View {
+    if spendingComparison.source == .wallet { SpendingComparisonCard(store: spendingComparison) }
+    accountsLink
+    sure()
+  }
+
+  @ViewBuilder
+  private var loaded: some View {
+    if (data.accountsError != nil && !data.accounts.isEmpty)
+        || (data.transactionsError != nil && !data.transactions.isEmpty) {
+      Notice("Some data couldn’t be refreshed. Showing the last loaded values.", kind: .warning)
+    }
+    NetWorthCard(sheet: data.balanceSheet, isStale: data.balanceSheetError != nil)
+    accountsLink
+    SpendingComparisonCard(store: spendingComparison)
+    MonthSummaryCard(data: data)
+    latestTransactions
+    InsightCard(
+      insights: data.insights,
+      isLoading: data.isLoadingInsights,
+      errorMessage: data.insightError,
+      notificationManager: notificationManager,
+      acknowledgingIDs: data.acknowledgingInsightIDs,
+      acknowledgmentError: data.insightAcknowledgmentError,
+      acknowledge: { insight in Task { await data.acknowledgeInsight(insight) } }
+    )
   }
 
   private var accountsLink: some View {
@@ -134,208 +135,46 @@ struct OverviewView: View {
     .rowGroup()
   }
 
-  private var loadingView: some View {
-    VStack(spacing: 12) {
-      ProgressView()
-      Text("Loading your Sure finances…")
-        .foregroundStyle(.secondary)
-    }
-    .frame(maxWidth: .infinity, minHeight: 320)
-  }
-
-  private var overviewHeader: some View {
-    HStack(alignment: .lastTextBaseline, spacing: 12) {
-      Text("Home")
-        .font(.largeTitle.bold())
-        .accessibilityAddTraits(.isHeader)
-      Spacer()
-      if let lastUpdated = data.lastUpdated {
-        Text("Updated \(lastUpdated, format: .relative(presentation: .named))")
-          .font(.caption)
-          .foregroundStyle(.secondary)
-          .lineLimit(1)
-          .multilineTextAlignment(.trailing)
-      }
-    }
-    .padding(.trailing, Self.cardContentInset)
-  }
-
-  private var netWorthCard: some View {
-    VStack(alignment: .leading, spacing: 16) {
-      HStack(alignment: .top) {
-        VStack(alignment: .leading, spacing: 4) {
-          Label("Net Worth", systemImage: "chart.line.uptrend.xyaxis")
-            .font(.title3.bold())
-          Text(data.netWorth.map(FinanceFormatters.currency) ?? "Unavailable")
-            .font(.system(.largeTitle, design: .rounded, weight: .bold))
-            .contentTransition(.numericText())
-          if data.balanceSheetError != nil {
-            Label("Net worth couldn’t be refreshed", systemImage: "exclamationmark.triangle")
-              .font(.caption)
-              .foregroundStyle(.secondary)
-          }
+  /// The newest few transactions of the last week, and the way in to the rest.
+  private var latestTransactions: some View {
+    let transactions = data.recentActivityTransactions
+    let isDownloaded = data.transactionsResource.metadata?.source == .cache
+    return VStack(alignment: .leading, spacing: 8) {
+      SectionHeading(title: "Latest transactions") {
+        NavigationLink("See all") {
+          TransactionsView(store: transactionHistoryStoreFactory.makeStore(for: .recentActivity))
         }
-        Spacer()
-        if data.balanceSheetError == nil {
-          Text("LIVE")
-            .font(.caption2.bold())
-            .padding(.horizontal, 9)
-            .padding(.vertical, 5)
-            .background(SureTheme.highlight, in: Capsule())
-            .foregroundStyle(SureTheme.ink)
-            .frame(width: Self.statusColumnWidth)
-        }
-      }
-
-      if !data.accounts.isEmpty {
-        if let chartAccounts {
-          Chart(chartAccounts) { account in
-            BarMark(
-              x: .value(
-                "Balance",
-                NSDecimalNumber(decimal: account.balance.decimalValue.magnitude).doubleValue
-              ),
-              y: .value("Account", account.name)
-            )
-            .foregroundStyle(SureTheme.accountColor(account.tintName))
-            .cornerRadius(5)
-          }
-          .chartXAxis(.hidden)
-          .frame(minHeight: 150)
-          .accessibilityLabel("Account balances in \(data.balanceSheet?.currency.rawValue ?? "the reporting currency")")
-          if data.accounts.count > chartAccounts.count {
-            Text("Showing the \(chartAccounts.count) largest of \(data.accounts.count) accounts")
-              .font(.caption)
-              .foregroundStyle(.secondary)
-          }
-        } else {
-          Text("Account balances use multiple currencies. Open Accounts to see each native balance.")
-            .font(.caption)
-            .foregroundStyle(.secondary)
-        }
-      } else if data.accountsError != nil {
-        Text("The account breakdown is currently unavailable.")
-          .font(.caption)
-          .foregroundStyle(.secondary)
-      }
-    }
-    .sureCard()
-  }
-
-  private var spendingCard: some View {
-    VStack(alignment: .leading, spacing: 14) {
-      HStack(spacing: 8) {
-        Button("Previous month", systemImage: "chevron.left") {
-          Task { await data.selectPreviousReportingMonth() }
-        }
-        .labelStyle(.iconOnly)
         .buttonStyle(.plain)
-        .disabled(data.isLoadingReportingPeriod)
-
-        Text(data.reportingPeriodLabel)
-          .font(.title3.bold())
-          .contentTransition(.numericText())
-
-        Button("Next month", systemImage: "chevron.right") {
-          Task { await data.selectNextReportingMonth() }
-        }
-        .labelStyle(.iconOnly)
-        .buttonStyle(.plain)
-        .disabled(!data.canSelectNextReportingMonth || data.isLoadingReportingPeriod)
-
-        Spacer()
-        if data.isLoadingReportingPeriod {
-          ProgressView()
-            .controlSize(.small)
-            .accessibilityLabel("Loading month")
-        }
+        .font(SureTheme.smallStrong)
+        .foregroundStyle(SureTheme.text)
+        .accessibilityHint("Shows activity from the last 7 days")
       }
-      if data.currentSummary == nil {
-        Label("Spending activity is currently unavailable", systemImage: "exclamationmark.triangle")
-          .foregroundStyle(.secondary)
+      if transactions.isEmpty {
+        Text(emptyTransactionsNote(isDownloaded: isDownloaded))
+          .font(SureTheme.small)
+          .foregroundStyle(SureTheme.muted)
+          .frame(maxWidth: .infinity, alignment: .leading)
+          .cardSurface()
       } else {
-        HStack(spacing: 18) {
-          metric(title: "Income", value: data.periodIncome, color: .green)
-          metric(title: "Spent", value: data.periodSpending, color: .orange)
-        }
-        if let savingsRate = data.savingsRate {
-          Divider()
-          HStack {
-            Label("Savings rate", systemImage: "leaf.fill")
-            Spacer()
-            Text(savingsRate, format: .percent.precision(.fractionLength(0)))
-              .fontWeight(.bold)
+        VStack(spacing: 0) {
+          ForEach(Array(transactions.prefix(5).enumerated()), id: \.element.id) { index, transaction in
+            if index > 0 { RowRule(inset: .tile) }
+            TransactionRow(transaction: transaction, showsDate: true)
           }
         }
-      }
-    }
-    .frame(maxWidth: .infinity, alignment: .leading)
-    .sureCard()
-  }
-
-  private var recentCard: some View {
-    let recentTransactions = data.recentActivityTransactions
-    return VStack(alignment: .leading, spacing: 10) {
-      NavigationLink {
-        TransactionsView(
-          store: transactionHistoryStoreFactory.makeStore(for: .recentActivity)
-        )
-      } label: {
-        HStack {
-          Text("Recent activity")
-            .font(.title3.bold())
-          Spacer()
-          Image(systemName: "chevron.right")
-            .foregroundStyle(.secondary)
-            .accessibilityHidden(true)
-        }
-      }
-      .buttonStyle(.plain)
-      .accessibilityHint("Shows activity from the last 7 days")
-
-      if data.transactionsResource.metadata?.source == .cache {
-        Label("Downloaded recent activity", systemImage: "internaldrive")
-          .font(.caption).foregroundStyle(.secondary)
-      }
-      if data.transactionsError != nil && recentTransactions.isEmpty {
-        Text("Recent activity is currently unavailable")
-          .foregroundStyle(.secondary)
-      } else if recentTransactions.isEmpty {
-        Text(data.transactionsResource.metadata?.source == .cache ? "No downloaded activity in the last 7 days" : "No activity in the last 7 days")
-          .foregroundStyle(.secondary)
-      } else {
-        ForEach(recentTransactions.prefix(3)) { transaction in
-          TransactionRow(transaction: transaction, showsDate: true)
-            .padding(.horizontal, -16)
+        .rowGroup()
+        if isDownloaded {
+          Text("Downloaded earlier. Refresh to check for newer ones.")
+            .font(SureTheme.small)
+            .foregroundStyle(SureTheme.muted)
+            .padding(.horizontal, 4)
         }
       }
     }
-    .frame(maxWidth: .infinity, alignment: .leading)
-    .sureCard()
   }
 
-  private func metric(title: String, value: DecimalMoney?, color: Color) -> some View {
-    VStack(alignment: .leading, spacing: 3) {
-      Text(title)
-        .font(.caption)
-        .foregroundStyle(.secondary)
-      Text(value.map(FinanceFormatters.compactCurrency) ?? "Unavailable")
-        .font(.title2.bold())
-      Capsule().fill(color).frame(width: 36, height: 4)
-    }
-    .frame(maxWidth: .infinity, alignment: .leading)
-  }
-
-  private var chartAccounts: [FinanceAccount]? {
-    guard let reportingCurrency = data.balanceSheet?.currency,
-          data.accounts.allSatisfy({ $0.balance.currency == reportingCurrency }) else {
-      return nil
-    }
-    return Array(
-      data.accounts.sorted {
-        $0.balance.decimalValue.magnitude > $1.balance.decimalValue.magnitude
-      }
-      .prefix(5)
-    )
+  private func emptyTransactionsNote(isDownloaded: Bool) -> LocalizedStringKey {
+    if data.transactionsError != nil { return "Latest transactions are unavailable right now." }
+    return isDownloaded ? "No downloaded transactions in the last 7 days." : "No transactions in the last 7 days."
   }
 }
