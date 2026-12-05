@@ -62,6 +62,26 @@ final class AssistantStore {
     ]
   }
 
+  /// How long a chat stays the one Chat opens on after it was last used.
+  static let resumeWindow: TimeInterval = 10 * 60
+  /// When the open chat was last opened, written to or answered.
+  private(set) var lastActivity: Date?
+
+  /// A chat is open once it has a message or was picked from the list.
+  var hasOpenChat: Bool {
+    !transcript.isEmpty || selectedConversationID != nil || selectedLocalConversationID != nil || isLoadingConversation
+  }
+
+  /// Chat opens on a new chat, unless the open one was used in the last ten
+  /// minutes. Returns whether it started a new one.
+  @discardableResult
+  func startFreshIfStale() -> Bool {
+    guard isCurrentSession, hasOpenChat, !isResponding, !isLoadingConversation else { return false }
+    if let lastActivity, now().timeIntervalSince(lastActivity) < Self.resumeWindow { return false }
+    startNewConversation()
+    return true
+  }
+
   /// The open chat without the greeting every transcript starts with.
   var transcript: [AssistantMessage] {
     guard let first = messages.first, first.role == .assistant, first.content == Self.introduction else {
@@ -152,6 +172,7 @@ final class AssistantStore {
         messages = detail.messages
       }
       replaceConversation(detail.conversation)
+      lastActivity = now()
     } catch {
       guard requestGeneration == selectionGeneration, isCurrentSession else { return }
       conversationErrorMessage = error.localizedDescription
@@ -167,6 +188,7 @@ final class AssistantStore {
     activeDestination = .localModel
     selectedLocalConversationID = detail.conversation.id
     messages.append(contentsOf: detail.messages)
+    lastActivity = now()
   }
 
   func startNewConversation() {
@@ -181,6 +203,7 @@ final class AssistantStore {
     errorMessage = nil
     conversationErrorMessage = nil
     isLoadingConversation = false
+    lastActivity = nil
     resetMessages()
   }
 
@@ -199,6 +222,7 @@ final class AssistantStore {
     messages.append(makeMessage(role: .user, content: prompt))
     isResponding = true
     errorMessage = nil
+    lastActivity = messages.last?.date
     let localLease = destination == .localModel ? await localHistory.lease() : nil
     defer { isResponding = false }
 
@@ -217,6 +241,8 @@ final class AssistantStore {
       let reply = makeMessage(role: .assistant, content: response)
       messages.append(reply)
       latestReplyID = reply.id
+      // The ten minutes run from the reply, not from the question.
+      lastActivity = reply.date
     } catch {
       if !Self.isCancellation(error), isCurrentSession {
         errorMessage = error.localizedDescription

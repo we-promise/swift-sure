@@ -68,7 +68,6 @@ struct AssistantConversationView: View {
     .navigationTitle(title)
     #if os(iOS)
     .navigationBarTitleDisplayMode(.inline)
-    .toolbar(.hidden, for: .tabBar)
     #endif
     .toolbar {
       if choosesDestination {

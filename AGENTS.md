@@ -393,6 +393,10 @@ protocols are for meaningful seams and alternate implementations.
 - Search is `searchButton(text:prompt:)`: a toolbar button that opens a field
   above the content. Do not use `.searchable` directly; its bar is always on
   screen and it pulls the other actions out of the Duo's side strip.
+- Chat opens on a chat, not on the list: a new one, or the open one if it
+  was used in the last ten minutes (`AssistantStore.resumeWindow`, checked
+  each time the tab or the app comes forward). "Chats" in the top bar is
+  the list; picking one comes back with it open. The tab bar stays.
 - Settings has one way in, the row in More. No gear on the tab screens.
   Settings is drawn in the app's look (`MoreSection`, `DestinationRow`), not
   a `Form`: Sure server (status, address, API key closed until asked for),

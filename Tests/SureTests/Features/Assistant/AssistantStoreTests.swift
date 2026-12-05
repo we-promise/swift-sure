@@ -267,6 +267,34 @@ struct AssistantStoreTests {
     ])
   }
 
+  @Test("Chat opens on a new chat once the open one has sat for ten minutes")
+  func staleChatGivesWayToANewOne() async {
+    let clock = AssistantClock()
+    let store = AssistantStore(
+      connection: AssistantConnectionStub(isConfigured: false),
+      remoteAssistant: RemoteAssistantSpy(),
+      localAssistant: LocalAssistantStub(response: "Local answer"),
+      localHistory: TestLocalAssistantHistory(), historyScope: { nil },
+      makeID: { UUID() },
+      now: { clock.date }
+    )
+    #expect(!store.hasOpenChat)
+    #expect(!store.startFreshIfStale())
+
+    store.draft = "A local question"
+    await store.send(to: .localModel)
+    #expect(store.hasOpenChat)
+
+    clock.date += AssistantStore.resumeWindow - 1
+    #expect(!store.startFreshIfStale())
+    #expect(store.transcript.count == 2)
+
+    clock.date += 1
+    #expect(store.startFreshIfStale())
+    #expect(store.transcript.isEmpty)
+    #expect(!store.hasOpenChat)
+  }
+
   @Test("Remote messages require a configured connection")
   func remoteRequiresConnection() async {
     let remoteAssistant = RemoteAssistantSpy()
@@ -613,4 +641,9 @@ private enum AssistantTestFailure: LocalizedError {
   case expected
 
   var errorDescription: String? { "Expected assistant failure" }
+}
+
+@MainActor
+private final class AssistantClock {
+  var date = Date(timeIntervalSince1970: 1_700_000_000)
 }

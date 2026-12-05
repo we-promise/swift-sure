@@ -1,9 +1,11 @@
 import SwiftUI
 
-/// The Chat tab: every chat, newest first, and the way in to a new one.
+/// The Chat tab. It opens on a new chat, or on the last one if that was used
+/// in the last ten minutes. Every other chat is one tap away in the list.
 struct AssistantView: View {
   var connection: SureConnection
   @State private var store: AssistantStore
+  @Environment(\.scenePhase) private var scenePhase
   @State private var path: [AssistantRoute] = []
   /// The Sure chat that was opened last, so a failed load can be tried again.
   @State private var openedSureChat: AssistantConversation?
@@ -36,126 +38,45 @@ struct AssistantView: View {
 
   var body: some View {
     NavigationStack(path: $path) {
-      ScrollView {
-        VStack(alignment: .leading, spacing: SureTheme.gap) {
-          header
-          chats
+      AssistantConversationView(store: store, connection: connection, title: openTitle, reload: reload)
+        .toolbar {
+          ToolbarItem(placement: .navigation) {
+            Button("Chats", systemImage: "list.bullet") { path = [.chats] }
+          }
+          ToolbarItem(placement: .primaryAction) {
+            Button("New chat", systemImage: "square.and.pencil", action: startNewChat)
+              .disabled(isBusy || !store.hasOpenChat)
+          }
         }
-        .frame(maxWidth: 640, alignment: .leading)
-        .frame(maxWidth: .infinity)
-        .padding(.horizontal, SureTheme.margin)
-        .padding(.bottom, SureTheme.gap)
-      }
-      .screenBackground()
-      .titleInPage("Chat")
-      .toolbar {
-        ToolbarItem(placement: .primaryAction) {
-          Button("New chat", systemImage: "plus", action: startNewChat)
-            .disabled(isBusy)
+        .navigationDestination(for: AssistantRoute.self) { _ in
+          AssistantChatListView(store: store) { sureChat in
+            openedSureChat = sureChat
+            path = []
+          }
         }
-      }
-      .navigationDestination(for: AssistantRoute.self) { _ in
-        AssistantConversationView(store: store, connection: connection, title: openTitle, reload: reload)
-      }
-      .refreshable { await store.refreshHistory() }
-      // Runs on every return from a chat, so new chats and titles show up.
-      .onAppear {
-        Task { await store.refreshHistory() }
-      }
+        // So the list is ready, and an open chat has its title.
+        .task { await store.refreshHistory() }
+    }
+    .onAppear(perform: openOnTheRightChat)
+    .onChange(of: scenePhase) { _, phase in
+      if phase == .active { openOnTheRightChat() }
     }
   }
 
-  private var header: some View {
-    PageTitle("Chat")
+  /// Runs each time Chat comes on screen. A chat left more than ten minutes
+  /// ago gives way to a new one; it stays in the list.
+  private func openOnTheRightChat() {
+    guard store.startFreshIfStale() else { return }
+    openedSureChat = nil
+    path = []
   }
 
   private func startNewChat() {
     store.startNewConversation()
     openedSureChat = nil
-    path.append(.conversation)
   }
 
-  @ViewBuilder
-  private var chats: some View {
-    let local = store.localConversations.map(\.conversation)
-    if !local.isEmpty {
-      section(bothSources ? "On this device" : nil, chats: local) { conversation in
-        guard let detail = store.localConversations.first(where: { $0.conversation.id == conversation.id }) else {
-          return
-        }
-        store.selectLocalConversation(detail)
-        openedSureChat = nil
-        path.append(.conversation)
-      }
-    }
-    if store.localHistoryLoadFailed {
-      Notice(String(localized: "Couldn’t load chats saved on this device."), retry: {
-        await store.refreshLocalConversations()
-      })
-    }
-    if !store.conversations.isEmpty {
-      section(bothSources ? "On your Sure server" : nil, chats: store.conversations) { conversation in
-        // Clears the last chat first, so it never shows under this one's title.
-        store.startNewConversation()
-        openedSureChat = conversation
-        path.append(.conversation)
-        Task { await store.selectConversation(conversation) }
-      }
-    }
-    if let message = store.historyErrorMessage {
-      Notice(message, retry: { await store.refreshConversations() })
-    }
-    if local.isEmpty, store.conversations.isEmpty {
-      if store.isLoadingConversations || store.isLoadingLocalConversations {
-        LoadingLines(count: 4, label: "Loading chats…", style: .rows)
-          .cardSurface()
-      } else if !store.localHistoryLoadFailed, store.historyErrorMessage == nil {
-        Text("No chats yet. Start one to ask about your spending, accounts or budget.")
-          .font(SureTheme.small)
-          .foregroundStyle(SureTheme.muted)
-          .frame(maxWidth: .infinity, alignment: .leading)
-          .cardSurface()
-      }
-    }
-  }
-
-  private func section(
-    _ title: LocalizedStringKey?,
-    chats: [AssistantConversation],
-    open: @escaping (AssistantConversation) -> Void
-  ) -> some View {
-    VStack(alignment: .leading, spacing: 8) {
-      if let title {
-        Text(title)
-          .font(SureTheme.section)
-          .foregroundStyle(SureTheme.text)
-          .padding(.horizontal, 4)
-          .padding(.top, 8)
-          .accessibilityAddTraits(.isHeader)
-      }
-      VStack(spacing: 0) {
-        ForEach(Array(chats.enumerated()), id: \.element.id) { index, conversation in
-          if index > 0 { RowRule(inset: .text) }
-          Button {
-            open(conversation)
-          } label: {
-            AssistantChatRow(conversation: conversation)
-          }
-          .buttonStyle(RowButtonStyle())
-          .disabled(isBusy)
-          .accessibilityIdentifier("assistant-history-\(conversation.id)")
-        }
-      }
-      .rowGroup()
-    }
-  }
-
-  /// Chats are only labelled by where they live when there are both kinds.
-  private var bothSources: Bool {
-    !store.localConversations.isEmpty && !store.conversations.isEmpty
-  }
-
-  /// A reply on its way belongs to the open chat, so no other can be opened.
+  /// A reply on its way belongs to the open chat, so no other can be started.
   private var isBusy: Bool {
     store.isResponding || store.isLoadingConversation
   }
