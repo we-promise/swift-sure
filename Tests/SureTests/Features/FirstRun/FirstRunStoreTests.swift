@@ -43,7 +43,7 @@ struct FirstRunStoreTests {
     #expect(after.badge.contains("1 week"))
   }
 
-  @Test("Granting Wallet access finishes on the Wallet outcome and records completion")
+  @Test("Granting Wallet access finishes on the Wallet outcome; completion waits for setup")
   func walletGranted() async {
     var completions = 0
     let store = makeStore(connectWallet: { true }, markCompleted: { completions += 1 })
@@ -51,6 +51,9 @@ struct FirstRunStoreTests {
     await store.choose(.wallet)
     #expect(store.outcome == .walletConnected)
     #expect(store.isFinished)
+    #expect(completions == 0)
+    store.close()
+    store.close()
     #expect(completions == 1)
   }
 
@@ -115,7 +118,11 @@ struct FirstRunStoreTests {
     store.showChoices()
     await store.choose(.server)
     #expect(store.outcome == .connectServer)
-    #expect(completions == 1)
+    #expect(completions == 0)
+    store.reopen()
+    #expect(store.outcome == nil)
+    #expect(store.step == .choosing)
+    #expect(completions == 0)
   }
 
   @Test("Choosing the demo finishes on the demo outcome")
@@ -125,7 +132,7 @@ struct FirstRunStoreTests {
     store.showChoices()
     await store.choose(.demo)
     #expect(store.outcome == .exploreDemo)
-    #expect(completions == 1)
+    #expect(completions == 0)
   }
 
   @Test("A finished first run ignores further choices")
@@ -138,7 +145,7 @@ struct FirstRunStoreTests {
     store.back()
     #expect(store.outcome == .exploreDemo)
     #expect(store.step == .choosing)
-    #expect(completions == 1)
+    #expect(completions == 0)
   }
 
   @Test("Switching region replaces copy without leaving the current step")

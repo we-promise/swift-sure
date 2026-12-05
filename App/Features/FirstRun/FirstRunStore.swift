@@ -122,7 +122,13 @@ final class FirstRunStore {
     phase = .idle
   }
 
-  func close() { isClosed = true }
+  /// Setup is done. Only now is first run recorded as complete, so quitting
+  /// part-way brings it back on the next launch.
+  func close() {
+    guard !isClosed else { return }
+    isClosed = true
+    markCompleted()
+  }
 
   /// The hidden way in for testing: opens Wallet without a Sure server on
   /// this device from now on.
@@ -140,7 +146,6 @@ final class FirstRunStore {
   }
 
   private func finish(_ outcome: Outcome) {
-    markCompleted()
     phase = .finished(outcome)
   }
 }

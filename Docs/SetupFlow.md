@@ -73,7 +73,12 @@ Done (2026-12-05), iPhone and iPad only:
 - UI host scenarios `setup-step-subscribe|server|sign-in|code|wallet|alerts`,
   `setup-import`, `setup-import-done`, `setup-sky-*`. `SetupStoreTests`.
 
+- First run is recorded as complete only at "Open Sure" (or leaving for the
+  API key screen), so quitting part-way starts it again on the next launch.
+
 Left:
+- Quitting after signing in but before the end does not come back to the
+  Wallet and Alerts steps: a signed-in launch goes straight to the app.
 - The Mac still signs in through the old `SignInView` sheet, and the UI host's
   sign-in tests still cover that sheet. Remove it once the Mac has setup.
 - An account that must finish SSO onboarding still sees the old
