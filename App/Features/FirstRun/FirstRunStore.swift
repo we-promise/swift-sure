@@ -33,7 +33,7 @@ final class FirstRunStore {
   private(set) var phase = Phase.idle
   /// The system Wallet sheet was dismissed without sharing.
   private(set) var walletDeclined = false
-  /// Wallet without a Sure server is held back; its row reads "Coming soon".
+  /// Wallet without a Sure server is held back; its row is tagged "Soon".
   private(set) var walletComingSoon: Bool
 
   let walletAvailable: Bool

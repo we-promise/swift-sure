@@ -307,23 +307,6 @@
         }
       }
     },
-    "first_run.choice.server.trial.note": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Then %@ a month."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Después, %@ al mes."
-          }
-        }
-      }
-    },
     "first_run.choice.wallet.badge": {
       "extractionState": "manual",
       "localizations": {
@@ -398,13 +381,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Coming soon"
+            "value": "Soon"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Próximamente"
+            "value": "Pronto"
           }
         }
       }

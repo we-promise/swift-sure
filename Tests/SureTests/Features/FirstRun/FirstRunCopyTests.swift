@@ -37,7 +37,7 @@ struct FirstRunCopyTests {
     }
     let trial = try server(.subscription(monthlyPrice: "€1,19", trial: "2 weeks"))
     #expect(trial.badge.contains("2 weeks"))
-    #expect(trial.note?.contains("€1,19") == true)
+    #expect(trial.note == nil)
 
     let priceOnly = try server(.subscription(monthlyPrice: "€1,19", trial: nil))
     #expect(priceOnly.note?.contains("€1,19") == true)
@@ -78,8 +78,8 @@ struct FirstRunCopyTests {
     #expect(english["first_run.chooser.title"] == "Where’s your money?")
     #expect(spanish["first_run.chooser.title"] == "¿Dónde está tu dinero?")
     #expect(Set(english.keys) == Set(spanish.keys))
-    let spanishFormat = try #require(spanish["first_run.choice.server.trial.note"])
-    #expect(String(format: spanishFormat, locale: Locale(identifier: "es_ES"), "0,99 €") == "Después, 0,99 € al mes.")
+    let spanishFormat = try #require(spanish["first_run.choice.server.price.note"])
+    #expect(String(format: spanishFormat, locale: Locale(identifier: "es_ES"), "0,99 €") == "0,99 € al mes.")
     let ordered = try #require(spanish["first_run.showcase.less_than"])
     #expect(String(format: ordered, locale: Locale(identifier: "es_ES"), "212 €", "agosto") == "212 € menos que en agosto")
   }

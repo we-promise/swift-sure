@@ -64,16 +64,18 @@ struct FirstRunCopy: Equatable, Sendable {
 
   private func server(_ offer: FirstRunServerOffer) -> FirstRunChoice {
     let badge: String
-    let note: String
+    // A trial shows no price here: the badge says it is free to try and the
+    // subscription screen gives the price before anything is bought.
+    let note: String?
     var hint = Self.text("first_run.accessibility.subscribe")
     switch offer {
     case .included:
       badge = Self.text("first_run.choice.server.included.badge")
       note = Self.text("first_run.choice.server.included.note")
       hint = Self.text("first_run.accessibility.sign_in")
-    case .subscription(let price, let trial?):
+    case .subscription(_, let trial?):
       badge = Self.format("first_run.choice.server.trial.badge", trial)
-      note = Self.format("first_run.choice.server.trial.note", price)
+      note = nil
     case .subscription(let price, nil):
       badge = Self.text("first_run.choice.server.badge")
       note = Self.format("first_run.choice.server.price.note", price)

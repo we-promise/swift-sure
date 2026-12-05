@@ -11,6 +11,34 @@ struct FirstRunChoiceRow: View {
   var action: () -> Void
 
   var body: some View {
+    if choice.kind == .demo { quietRow } else { glassRow }
+  }
+
+  /// The demo is the way out for people who are not ready, so it is a line
+  /// of text under the two real choices, not a third card.
+  private var quietRow: some View {
+    Button(action: action) {
+      HStack(spacing: 6) {
+        Text(choice.title).fontWeight(.semibold)
+        Text(choice.detail).foregroundStyle(.white.opacity(0.6))
+        Image(systemName: "chevron.right")
+          .font(.caption2.weight(.semibold))
+          .foregroundStyle(.white.opacity(0.5))
+          .accessibilityHidden(true)
+      }
+      .font(.footnote)
+      .foregroundStyle(.white.opacity(0.85))
+      .multilineTextAlignment(.center)
+      .frame(maxWidth: .infinity, minHeight: 44)
+      .contentShape(.rect)
+    }
+    .buttonStyle(FirstRunRowButtonStyle())
+    .allowsHitTesting(!isLocked)
+    .accessibilityElement(children: .combine)
+    .accessibilityHint(choice.accessibilityHint)
+  }
+
+  private var glassRow: some View {
     Button(action: action) {
       HStack(spacing: 14) {
         icon
@@ -89,12 +117,7 @@ struct FirstRunChoiceRow: View {
         .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
         .accessibilityHidden(true)
     case .demo:
-      Image(systemName: "eye")
-        .font(.title3.weight(.medium))
-        .foregroundStyle(.white)
-        .frame(width: 44, height: 44)
-        .background(.white.opacity(0.14), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
-        .accessibilityHidden(true)
+      EmptyView()
     }
   }
 }

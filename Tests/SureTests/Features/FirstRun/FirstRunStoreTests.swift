@@ -39,7 +39,7 @@ struct FirstRunStoreTests {
     offer = .subscription(monthlyPrice: "$0.99", trial: "1 week")
     let after = try #require(store.choices.first { $0.kind == .server })
     #expect(before.note != after.note)
-    #expect(after.note?.contains("$0.99") == true)
+    #expect(after.note == nil)
     #expect(after.badge.contains("1 week"))
   }
 
@@ -168,7 +168,7 @@ struct FirstRunStoreTests {
     let held = store.choices[0]
     #expect(held.kind == .wallet)
     #expect(!held.isEnabled)
-    #expect(held.badge == "Coming soon")
+    #expect(held.badge == "Soon")
 
     await store.choose(.wallet)
     #expect(requests == 0)

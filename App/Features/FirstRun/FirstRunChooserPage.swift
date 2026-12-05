@@ -8,7 +8,7 @@ struct FirstRunChooserPage: View {
   var isBusy: Bool
   var back: () -> Void
   var choose: (FirstRunChoice.Kind) -> Void
-  /// Five taps on the Wallet row while it reads "Coming soon".
+  /// Five taps on the Wallet row while it is tagged "Soon".
   var revealWallet: () -> Void = {}
 
   @State private var risen = false

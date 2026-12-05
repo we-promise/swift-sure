@@ -89,9 +89,9 @@ heavier shade behind the choices.
 ## Wallet without a Sure server is held back
 
 Apple Wallet on its own, with no Sure server, is not ready for everyone. Until
-it is, the "Apple Wallet only" row in first run reads "Coming soon", says
+it is, the "Apple Wallet only" row in first run is tagged "Soon", says
 "Without a Sure server." and cannot be chosen. The server row
-says "Includes Apple Wallet sync.", so nobody reads "Coming soon" as "no
+says "Includes Apple Wallet sync.", so nobody reads "Soon" as "no
 Wallet at all". Likewise
 the Wallet row in Accounts is held back while no Sure server is
 connected. Wallet beside a connected Sure server is never held back, and
@@ -100,7 +100,7 @@ Wallet access someone already gave keeps working.
 `WalletOnlyAccess` holds the switch. It is off by default and "Reset
 onboarding" turns it off again. To open it for testing:
 
-- tap the "Coming soon" row in first run five times;
+- tap the "Soon" row in first run five times;
 - More → Settings → Diagnostics → "Wallet without a Sure server";
 - or launch with `-sureWalletOnlyEarlyAccess YES`.
 
