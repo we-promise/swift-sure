@@ -21,6 +21,9 @@
     "Sentry" : {
       "url" : "https://github.com/getsentry/sentry-cocoa.git",
       "exactVersion" : "9.29.2"
+    },
+    "SureKit" : {
+      "path" : "Packages/SureKit"
     }
   },
   "targets" : {
@@ -30,6 +33,9 @@
         "Release" : "Config/Release.xcconfig"
       },
       "dependencies" : [
+        {
+          "package" : "SureKit"
+        },
         {
           "package" : "PostHog",
           "destinationFilters" : ["iOS"]
@@ -187,27 +193,11 @@
       "sources" : [
         {
           "path" : "FinanceKitBackground"
-        },
+        }
+      ],
+      "dependencies" : [
         {
-          "path" : "App\/Domain\/FinanceKitSync"
-        },
-        {
-          "path" : "App\/Domain\/Subscriptions\/BackendAccessGate.swift"
-        },
-        {
-          "path" : "App\/Domain\/Subscriptions\/SureDemoServer.swift"
-        },
-        {
-          "path" : "App\/Domain\/Subscriptions\/SubscriptionProductIDs.swift"
-        },
-        {
-          "path" : "App\/Infrastructure\/API\/Core\/HTTPDataTransport.swift"
-        },
-        {
-          "path" : "App\/Infrastructure\/Purchases\/SubscriptionHTTPDataTransport.swift"
-        },
-        {
-          "path" : "App\/Infrastructure\/FinanceKit\/Publishing"
+          "package" : "SureKit"
         }
       ]
     },
@@ -328,6 +318,9 @@
         }
       ],
       "dependencies": [
+        {
+          "package": "SureKit"
+        },
         {
           "package": "PostHog"
         },

@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import SureKit
 
 /// Owns committed identity and the atomic transition shared by every sign-in route.
 @MainActor

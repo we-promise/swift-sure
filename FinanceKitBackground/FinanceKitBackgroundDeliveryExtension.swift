@@ -1,5 +1,6 @@
 import ExtensionFoundation
 import FinanceKit
+import SureKit
 
 @available(iOS 26.0, *)
 @main

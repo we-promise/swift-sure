@@ -1,4 +1,5 @@
 import SwiftUI
+import SureKit
 
 /// The enrollment remains pending until the UI test releases it. No live services run.
 struct FixtureFinanceKitSyncScreen: View {

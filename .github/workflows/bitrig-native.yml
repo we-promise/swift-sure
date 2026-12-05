@@ -5,6 +5,7 @@ on:
     paths:
       - "App/**" # Includes Infrastructure/{Analytics,Diagnostics} and Features/{Analytics,Diagnostics}
       - "FinanceKitBackground/**"
+      - "Packages/**"
       - "Shared/**"
       - "Config/**"
       - "Tests/**"

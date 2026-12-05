@@ -1,5 +1,6 @@
 import SwiftUI
 import Observation
+import SureKit
 
 /// This separate executable uses production views with memory-only fixtures.
 /// It has no production composition root, entitlements, SDK startup, or services.

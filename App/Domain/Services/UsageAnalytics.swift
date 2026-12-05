@@ -1,3 +1,5 @@
+import SureKit
+
 /// Closed event vocabulary: no financial data, identifiers, URLs, or free-form text.
 @MainActor
 protocol UsageAnalytics: AnyObject {

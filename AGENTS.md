@@ -96,6 +96,7 @@ App/                  The iOS, iPadOS, and macOS app
 Shared/               Cross-target value types only
 Watch/                Watch app UI and watch-specific infrastructure
 FinanceKitBackground/ The iOS 26 extension that syncs Wallet while the app is closed
+Packages/SureKit/     Local Swift package shared by the app and the extension
 Tests/SureTests/      Unit and contract tests mirroring production areas
 Tests/SureWatchTests/ Watch-owned state tests
 Tests/SureUITestHost/ The app that renders production views on in-memory fixtures
@@ -111,10 +112,17 @@ appStoreConnect/      App Store listing and subscription products, not app code
   Type names inside still use the older words (`OverviewView`,
   `TransactionsView`, `AssistantStore`), and so do the fixed analytics screen
   names. Do not rename those as a side effect.
-- The extension compiles `FinanceKitBackground/` plus a named list of files
-  under `App/` (see its `sources` in `Project.json`). A file on that list must
-  build with `APPLICATION_EXTENSION_API_ONLY`, so keep app-only dependencies
-  out of it.
+- `Packages/SureKit` holds what the app and the extension both need: the
+  backend access gate and gated transport (`Access/`), the Wallet publisher's
+  types and rules (`Sync/`) and its upload machinery (`Publishing/`). Both
+  targets link it; the extension compiles nothing from `App/`.
+- Code moves into `SureKit` only when the extension needs it too. What goes
+  there must be extension-safe, must not import SwiftUI, and is `public` only
+  where another module uses it. A struct that another module constructs needs
+  an explicit `public init`. The package defines `FINANCEKIT_ENABLED` for iOS
+  itself, in `Package.swift`; target build settings do not reach it.
+- A file that uses a `SureKit` type says `import SureKit`. Tests of package
+  code stay in `Tests/SureTests` and import it the same way.
 
 Add subfolders only when they clarify ownership. Do not create generic dumping
 grounds named `Helpers`, `Managers`, or `Utils`. Do not combine unrelated file
@@ -527,7 +535,8 @@ were not run without clearly stating why.
 
 When adding a source directory, target, or test target, update
 `.github/workflows/bitrig-native.yml` path filters and jobs. CI must observe
-changes under `App/**`, `Shared/**`, `Watch/**`, `Tests/**`, and `Project.json`.
+changes under `App/**`, `Packages/**`, `FinanceKitBackground/**`, `Shared/**`,
+`Watch/**`, `Tests/**`, and `Project.json`.
 
 Validate in proportion to the change:
 

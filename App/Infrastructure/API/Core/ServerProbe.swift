@@ -1,4 +1,5 @@
 import Foundation
+import SureKit
 
 /// Asks an address whether a Sure server answers there and which single
 /// sign-on providers it offers, before sign-in is shown for it.

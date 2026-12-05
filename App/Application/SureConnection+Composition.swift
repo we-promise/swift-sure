@@ -1,4 +1,5 @@
 import Foundation
+import SureKit
 
 extension SureConnection {
   convenience init(

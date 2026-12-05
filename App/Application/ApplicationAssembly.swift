@@ -1,4 +1,5 @@
 import Foundation
+import SureKit
 
 @MainActor
 final class ApplicationAssembly {

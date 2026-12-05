@@ -1,4 +1,5 @@
 import Foundation
+import SureKit
 
 /// Prevent a public-demo request from redirecting outside the free host boundary.
 final class DemoRedirectPolicy: NSObject, URLSessionTaskDelegate, @unchecked Sendable {

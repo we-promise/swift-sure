@@ -1,4 +1,5 @@
 import SwiftUI
+import SureKit
 
 struct ApplicationView: View {
   @Environment(\.scenePhase) private var scenePhase

@@ -10,6 +10,7 @@ only_rules:
 included:
   - App
   - FinanceKitBackground
+  - Packages
   - Shared
   - Watch
   - Tests
@@ -17,3 +18,4 @@ excluded:
   - App/Info.plist
   - Watch/Info.plist
   - FinanceKitBackground/Info.plist
+  - Packages/SureKit/.build

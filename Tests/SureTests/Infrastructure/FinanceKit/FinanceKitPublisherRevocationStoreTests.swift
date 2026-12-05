@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import Sure
+import SureKit
 
 @Suite("FinanceKit publisher revocation")
 struct FinanceKitPublisherRevocationStoreTests {

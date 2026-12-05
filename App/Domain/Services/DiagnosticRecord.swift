@@ -1,3 +1,5 @@
+import SureKit
+
 /// Closed diagnostics vocabulary. Every record resolves to a fixed message and
 /// a fixed attribute set, so no call site can route a server response, an error
 /// description, or a financial value into a remote diagnostics destination.

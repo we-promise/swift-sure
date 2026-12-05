@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import SureKit
 
 /// Connection-screen drafts and intents; committed identity belongs to the session.
 @MainActor
