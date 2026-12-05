@@ -23,10 +23,7 @@ struct ActivityView: View {
   private var nothingConnected: some View {
     ScrollView {
       VStack(alignment: .leading, spacing: SureTheme.gap) {
-        Text("Activity")
-          .font(SureTheme.title)
-          .foregroundStyle(SureTheme.text)
-          .accessibilityAddTraits(.isHeader)
+        PageTitle("Activity")
         Text("Nothing to show yet. Your transactions appear here once Apple Wallet or a Sure server is connected.")
           .font(SureTheme.small)
           .foregroundStyle(SureTheme.muted)
@@ -46,6 +43,6 @@ struct ActivityView: View {
       .padding(.bottom, SureTheme.gap)
     }
     .screenBackground()
-    .titleInPage()
+    .titleInPage("Activity")
   }
 }

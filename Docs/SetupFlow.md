@@ -123,3 +123,15 @@ Left:
   the Wallet step). Reset onboarding clears it.
 - **Wallet artwork** is drawn in `SetupWalletArtwork` to look like Wallet's
   cards. Apple's card art and logo are not used.
+- **Buttons scroll with the step.** A step's buttons, and the paywall's
+  purchase button, are the last thing in the scroll, pushed to the bottom
+  when there is room. On a short screen (iPhone Duo), over the keyboard or
+  at large text they follow the content instead of floating over it.
+- **Reopened setup catches up.** `SetupView` reads the subscription and the
+  session once when it appears, because a setup reopened at launch is made
+  before either has loaded.
+- **A failed demo or Wallet import can go back** to the choice.
+- **Tab titles** sit in the top bar beside the actions on a narrow iPhone
+  (`titleInPage("…")`), and in the page on wide screens (`PageTitle`).
+- Known: `AssistantHistoryUITests` has failed since Chat became a list on
+  2026-12-04; it still expects a suggestion on the first screen.

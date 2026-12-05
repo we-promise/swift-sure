@@ -13,6 +13,8 @@ struct SetupImportView: View {
   var retry: () -> Void = {}
   /// Back to the server address and sign-in; nil where there is none.
   var signInAgain: (() -> Void)? = nil
+  /// Out of setup when nothing came in and there is no sign-in to redo.
+  var goBack: (() -> Void)? = nil
   var proceed: () -> Void
 
   /// Rows that have finished their turn.
@@ -51,7 +53,11 @@ struct SetupImportView: View {
       Spacer(minLength: 24)
       if problem != nil {
         SetupPrimaryButton(title: "Try again", action: retry)
-        if let signInAgain { SetupQuietButton(title: "Sign in again", action: signInAgain) }
+        if let signInAgain {
+          SetupQuietButton(title: "Sign in again", action: signInAgain)
+        } else if let goBack {
+          SetupQuietButton(title: "Go back", action: goBack)
+        }
       } else {
         Button(action: proceed) {
           Text(isDone ? "Open Sure" : "Continue in the background")
@@ -162,7 +168,9 @@ struct SetupImportView: View {
   }
 
   private var fraction: Double {
-    guard !items.isEmpty, problem == nil else { return items.fractionSettled }
+    // Nothing came in: an empty ring, not a full one.
+    guard problem == nil else { return 0 }
+    guard !items.isEmpty else { return 1 }
     return min(1, (Double(landed.count) + turnProgress) / Double(items.count))
   }
 

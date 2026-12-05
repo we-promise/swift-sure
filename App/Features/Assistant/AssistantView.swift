@@ -47,7 +47,7 @@ struct AssistantView: View {
         .padding(.bottom, SureTheme.gap)
       }
       .screenBackground()
-      .titleInPage()
+      .titleInPage("Chat")
       .toolbar {
         ToolbarItem(placement: .primaryAction) {
           Button("New chat", systemImage: "plus", action: startNewChat)
@@ -66,10 +66,7 @@ struct AssistantView: View {
   }
 
   private var header: some View {
-    Text("Chat")
-      .font(SureTheme.title)
-      .foregroundStyle(SureTheme.text)
-      .accessibilityAddTraits(.isHeader)
+    PageTitle("Chat")
   }
 
   private func startNewChat() {

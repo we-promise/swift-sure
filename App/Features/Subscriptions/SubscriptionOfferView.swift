@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The offer: one headline, what you get, the plans when there is a choice,
-/// and a purchase button that stays at the bottom.
+/// and the purchase button last, at the bottom when there is room.
 struct SubscriptionOfferView: View {
   var access: SubscriptionAccessStore
   @State private var selectedID: String?
@@ -40,16 +40,16 @@ struct SubscriptionOfferView: View {
               }
             }
           }
+          // Part of the scroll, so a short screen never has it over a plan.
+          purchaseBar
         }
         .frame(maxWidth: 560, alignment: .leading)
         .padding(.horizontal, 24)
-        .padding(.top, 120)
-        .padding(.bottom, 8)
+        .padding(.top, 72)
         .frame(maxWidth: .infinity, minHeight: proxy.size.height, alignment: .bottom)
       }
       .scrollBounceBehavior(.basedOnSize)
     }
-    .safeAreaInset(edge: .bottom, spacing: 0) { purchaseBar }
   }
 
   private var benefits: some View {
@@ -128,14 +128,8 @@ struct SubscriptionOfferView: View {
       .font(SureTheme.smallStrong)
       .tint(SetupPalette.ink.opacity(0.85))
     }
-    .frame(maxWidth: 560)
-    .padding(.horizontal, 24)
-    .padding(.top, 12)
     .frame(maxWidth: .infinity)
-    .background {
-      LinearGradient(colors: [.clear, SetupPalette.ground.opacity(0.6)], startPoint: .top, endPoint: .bottom)
-        .ignoresSafeArea()
-    }
+    .padding(.bottom, 12)
   }
 
   @ViewBuilder private var smallPrint: some View {

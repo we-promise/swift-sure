@@ -13,10 +13,7 @@ struct MoreView: View {
     NavigationStack {
       ScrollView {
         VStack(alignment: .leading, spacing: SureTheme.gap) {
-          Text("More")
-            .font(SureTheme.title)
-            .foregroundStyle(SureTheme.text)
-            .accessibilityAddTraits(.isHeader)
+          PageTitle("More")
           MoreSection(title: "Money") {
             NavigationLink {
               accounts
@@ -60,7 +57,7 @@ struct MoreView: View {
         .padding(.bottom, SureTheme.gap)
       }
       .screenBackground()
-      .titleInPage()
+      .titleInPage("More")
     }
   }
 }

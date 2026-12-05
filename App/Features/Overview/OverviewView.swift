@@ -32,7 +32,7 @@ struct OverviewView: View {
         .padding(.bottom, SureTheme.gap)
       }
       .screenBackground()
-      .titleInPage()
+      .titleInPage("Home")
       .toolbar {
         ToolbarItem(placement: .primaryAction) {
           Button("Refresh", systemImage: "arrow.clockwise") {
@@ -66,10 +66,7 @@ struct OverviewView: View {
 
   private var header: some View {
     VStack(alignment: .leading, spacing: 2) {
-      Text("Home")
-        .font(SureTheme.title)
-        .foregroundStyle(SureTheme.text)
-        .accessibilityAddTraits(.isHeader)
+      PageTitle("Home")
       if let lastUpdated = data.lastUpdated {
         Text("Updated \(lastUpdated, format: .relative(presentation: .named))")
           .font(SureTheme.small)

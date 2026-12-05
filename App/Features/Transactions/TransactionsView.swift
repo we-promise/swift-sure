@@ -31,10 +31,7 @@ struct TransactionsView: View {
     ScrollView {
       LazyVStack(alignment: .leading, spacing: SureTheme.gap) {
         if isRoot {
-          Text(store.scope.navigationTitle)
-            .font(SureTheme.title)
-            .foregroundStyle(SureTheme.text)
-            .accessibilityAddTraits(.isHeader)
+          PageTitle(verbatim: store.scope.navigationTitle)
         }
         if let account { balanceCard(account) }
         if store.showingDownloadedData { downloadedNote }
@@ -47,10 +44,7 @@ struct TransactionsView: View {
       .padding(.bottom, SureTheme.gap)
     }
     .screenBackground()
-    .navigationTitle(isRoot ? "" : store.scope.navigationTitle)
-    #if os(iOS)
-    .navigationBarTitleDisplayMode(.inline)
-    #endif
+    .modifier(TransactionsTitle(title: store.scope.navigationTitle, isRoot: isRoot))
     .toolbar {
       ToolbarItem(placement: .primaryAction) {
         Menu("Filter", systemImage: filter == .all
@@ -191,6 +185,25 @@ private enum TransactionFilter: CaseIterable, Identifiable {
     case .all: String(localized: "No transactions")
     case .income: String(localized: "No income transactions")
     case .expenses: String(localized: "No expense transactions")
+    }
+  }
+}
+
+/// At the top of its tab the list names itself like any tab screen; pushed,
+/// it takes the system's title.
+private struct TransactionsTitle: ViewModifier {
+  var title: String
+  var isRoot: Bool
+
+  func body(content: Content) -> some View {
+    if isRoot {
+      content.titleInPage(verbatim: title)
+    } else {
+      content
+        .navigationTitle(title)
+        #if os(iOS)
+        .navigationBarTitleDisplayMode(.inline)
+        #endif
     }
   }
 }

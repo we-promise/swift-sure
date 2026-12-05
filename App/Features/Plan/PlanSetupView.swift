@@ -15,9 +15,7 @@ struct PlanSetupView: View {
     GeometryReader { proxy in
       ScrollView {
         VStack(alignment: .leading, spacing: 0) {
-          Text("Plan")
-            .font(SureTheme.title)
-            .accessibilityAddTraits(.isHeader)
+          PageTitle("Plan", color: .white)
             .padding(.horizontal, SureTheme.margin)
           // The copy below needs about 250 points; the card takes what is left.
           PlanSetupArtwork(height: min(max(proxy.size.height - 250, 190), 440))
@@ -30,7 +28,7 @@ struct PlanSetupView: View {
       .scrollBounceBehavior(.basedOnSize)
     }
     .lakeBackground()
-    .titleInPage()
+    .titleInPage("Plan", color: .white)
     .onAppear { risen = true }
   }
 

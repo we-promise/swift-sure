@@ -2,7 +2,7 @@ import SwiftUI
 
 /// The frame every plain setup step shares: a way back, optional artwork, one
 /// headline, one line under it, the step's own controls, and its buttons
-/// pinned to the bottom. Plain ground, so the moving sky stays for the moments.
+/// at the bottom. Plain ground, so the moving sky stays for the moments.
 enum SetupLeading {
   case back(() -> Void)
   case close(() -> Void)
@@ -18,44 +18,50 @@ struct SetupStepScaffold<Artwork: View, Content: View, Actions: View>: View {
   @ViewBuilder var actions: Actions
 
   var body: some View {
-    ScrollView {
-      VStack(alignment: .leading, spacing: 0) {
-        artwork
-          .frame(maxWidth: .infinity)
-          .padding(.bottom, 32)
-        Text(title)
-          .font(SureTheme.font(32, .medium, relativeTo: .largeTitle))
-          .tracking(-0.7)
-          .fixedSize(horizontal: false, vertical: true)
-          .accessibilityAddTraits(.isHeader)
-        if let detail {
-          Text(detail)
-            .font(SureTheme.body)
-            .foregroundStyle(SetupPalette.ink.opacity(0.7))
-            .fixedSize(horizontal: false, vertical: true)
-            .padding(.top, 10)
+    // The buttons are the last thing in the scroll, pushed to the bottom when
+    // there is room. On a short screen or over the keyboard they follow the
+    // content instead of floating over it.
+    GeometryReader { proxy in
+      ScrollView {
+        VStack(spacing: 0) {
+          page
+          Spacer(minLength: 24)
+          VStack(spacing: 4) { actions }
+            .frame(maxWidth: 520)
+            .padding(.bottom, 12)
         }
-        content.padding(.top, 28)
-      }
-      .foregroundStyle(SetupPalette.ink)
-      .frame(maxWidth: 520, alignment: .leading)
-      .padding(.horizontal, 24)
-      .padding(.top, 76)
-      .padding(.bottom, 16)
-      .frame(maxWidth: .infinity)
-    }
-    .scrollBounceBehavior(.basedOnSize)
-    .scrollDismissesKeyboard(.interactively)
-    .safeAreaInset(edge: .bottom, spacing: 0) {
-      VStack(spacing: 4) { actions }
-        .frame(maxWidth: 520)
         .padding(.horizontal, 24)
-        .padding(.top, 8)
-        .padding(.bottom, 12)
-        .frame(maxWidth: .infinity)
+        .frame(maxWidth: .infinity, minHeight: proxy.size.height)
+      }
+      .scrollBounceBehavior(.basedOnSize)
+      .scrollDismissesKeyboard(.interactively)
     }
     .overlay(alignment: .topLeading) { leadingButton }
     .background { SetupPlainBackground() }
+  }
+
+  private var page: some View {
+    VStack(alignment: .leading, spacing: 0) {
+      artwork
+        .frame(maxWidth: .infinity)
+        .padding(.bottom, 32)
+      Text(title)
+        .font(SureTheme.font(32, .medium, relativeTo: .largeTitle))
+        .tracking(-0.7)
+        .fixedSize(horizontal: false, vertical: true)
+        .accessibilityAddTraits(.isHeader)
+      if let detail {
+        Text(detail)
+          .font(SureTheme.body)
+          .foregroundStyle(SetupPalette.ink.opacity(0.7))
+          .fixedSize(horizontal: false, vertical: true)
+          .padding(.top, 10)
+      }
+      content.padding(.top, 28)
+    }
+    .foregroundStyle(SetupPalette.ink)
+    .frame(maxWidth: 520, alignment: .leading)
+    .padding(.top, 76)
   }
 
   @ViewBuilder private var leadingButton: some View {

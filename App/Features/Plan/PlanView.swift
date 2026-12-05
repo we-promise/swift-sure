@@ -32,10 +32,7 @@ struct PlanView: View {
   private var budget: some View {
     ScrollView {
       VStack(alignment: .leading, spacing: SureTheme.gap) {
-        Text("Plan")
-          .font(SureTheme.title)
-          .foregroundStyle(SureTheme.text)
-          .accessibilityAddTraits(.isHeader)
+        PageTitle("Plan")
         content
       }
       .frame(maxWidth: 640, alignment: .leading)
@@ -44,7 +41,7 @@ struct PlanView: View {
       .padding(.bottom, SureTheme.gap)
     }
     .screenBackground()
-    .titleInPage()
+    .titleInPage("Plan")
     .refreshable { await data.refresh() }
   }
 

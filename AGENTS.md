@@ -349,8 +349,10 @@ protocols are for meaningful seams and alternate implementations.
   A chat stays with whoever answered first: Sure when a server is connected
   (the person can pick the device instead before the first message), the
   device otherwise.
-- A screen at the top of a tab names itself in the page with `SureTheme.title`
-  and leaves the navigation title empty. A pushed screen does not own a
+- A screen at the top of a tab names itself with `PageTitle("…")` in the page
+  and `titleInPage("…")` on the screen, and leaves the navigation title empty.
+  On a narrow iPhone the title sits in the top bar beside the actions; on a
+  wide screen (iPhone Duo, iPad, Mac) it stays in the page. A pushed screen does not own a
   `NavigationStack`.
 - A screen's actions (search, filter, new, refresh) are `.toolbar` items with
   `.primaryAction` placement, labelled with a title and an SF Symbol and left

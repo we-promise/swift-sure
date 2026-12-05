@@ -21,9 +21,11 @@ struct SetupView: View {
     .frame(maxWidth: .infinity, maxHeight: .infinity)
     .background(SetupPalette.ground.ignoresSafeArea())
     .animation(reduceMotion ? .easeOut(duration: 0.2) : .spring(duration: 0.45, bounce: 0), value: store.step)
-    .onChange(of: subscriptionAccess.hasAccess) { store.accessChanged() }
+    // `initial`: setup reopened at launch is made before the subscription and
+    // the session have loaded, and they may settle before this view is up.
+    .onChange(of: subscriptionAccess.hasAccess, initial: true) { store.accessChanged() }
     .onChange(of: connection.requiresSecondFactor) { _, required in store.secondFactorRequired(required) }
-    .onChange(of: connection.status) { _, status in
+    .onChange(of: connection.status, initial: true) { _, status in
       if status == .connected, store.path == .server { store.signedIn() }
     }
   }
@@ -62,6 +64,7 @@ struct SetupView: View {
         problem: importProblem,
         retry: store.retryImport,
         signInAgain: signInAgain,
+        goBack: close,
         proceed: finish
       )
     }

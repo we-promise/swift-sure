@@ -463,7 +463,7 @@ private struct FixtureSetup: View {
       "wallet": .wallet, "wallet-check": .walletCheck, "alerts": .notifications
     ]
     _store = State(initialValue: SetupStore(path: .server, environment: .init(
-      hasAccess: { true }, isSignedIn: { false },
+      hasAccess: { step != "subscribe" }, isSignedIn: { false },
       serverProviders: { _ in
         [SSOProvider(rawValue: "authentik", label: "Sign in with Authentik", strategy: "openid_connect")]
       },
