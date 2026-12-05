@@ -106,9 +106,11 @@ Docs/                 How the app works and how to ship it
 appStoreConnect/      App Store listing and subscription products, not app code
 ```
 
-- Tab names and feature folders differ: Home is `Features/Overview`, Activity
-  is `Features/Transactions`, Chat is `Features/Assistant`. Plan and More
-  match.
+- Each tab has a feature folder of the same name: `Features/Home`,
+  `Features/Activity`, `Features/Plan`, `Features/Chat`, `Features/More`.
+  Type names inside still use the older words (`OverviewView`,
+  `TransactionsView`, `AssistantStore`), and so do the fixed analytics screen
+  names. Do not rename those as a side effect.
 - The extension compiles `FinanceKitBackground/` plus a named list of files
   under `App/` (see its `sources` in `Project.json`). A file on that list must
   build with `APPLICATION_EXTENSION_API_ONLY`, so keep app-only dependencies
