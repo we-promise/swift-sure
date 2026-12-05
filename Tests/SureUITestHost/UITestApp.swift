@@ -42,7 +42,7 @@ struct UITestApp: App {
     subscriptionAccess = SubscriptionAccessStore(
       service: FixtureSubscriptionService(
         isEntitled: scenario == "sign-in-no-server" || scenario.hasPrefix("settings-paid") || scenario == "subscription-active",
-        offersChoice: scenario == "subscription-choice"),
+        offersChoice: scenario == "subscription-choice" || scenario == "setup-step-subscribe"),
       gate: BackendAccessGate(now: { Date(timeIntervalSince1970: 0) }),
       waitUntil: { _ in throw CancellationError() }
     )

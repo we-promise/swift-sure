@@ -15,12 +15,14 @@ struct SubscriptionOfferView: View {
       ScrollView {
         VStack(alignment: .leading, spacing: 22) {
           VStack(alignment: .leading, spacing: 10) {
-            Text("Connect your Sure server.")
+            Text("Connect your own Sure server.")
               .font(SureTheme.font(34, .medium, relativeTo: .largeTitle))
               .tracking(-0.8)
               .shadow(color: .black.opacity(0.3), radius: 10, y: 2)
               .accessibilityAddTraits(.isHeader)
-            Text("For people who run their own Sure server.")
+            // Why it costs anything: the app is free to read and build, and
+            // the subscription is what pays for it.
+            Text("This app is free and open source. Your subscription pays for its development.")
               .font(SureTheme.body)
               .foregroundStyle(.white.opacity(0.78))
           }
@@ -52,11 +54,11 @@ struct SubscriptionOfferView: View {
 
   private var benefits: some View {
     VStack(alignment: .leading, spacing: 12) {
-      benefit("Accounts, budgets and insights")
+      benefit("Connect your self-hosted Sure")
+      benefit("Sync Apple Wallet to your server")
       if selectedPlan?.familyShareable == true {
         benefit("Family Sharing included")
       }
-      benefit("Apple Wallet stays free")
     }
   }
 

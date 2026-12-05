@@ -316,7 +316,9 @@ protocols are for meaningful seams and alternate implementations.
   to set the server up and the price from `FirstRunServerOffer`. Nothing
   else. It stays dark in both appearances.
 - The subscription screen is the same family: `lakeBackground(isDimmed:)`,
-  one headline, at most three one-line benefits, `SubscriptionPlanRow`s only
+  one headline that says what is unlocked (connecting your own Sure
+  server), one line that the subscription funds this free, open-source app,
+  at most three one-line benefits, `SubscriptionPlanRow`s only
   when there is more than one plan, and the purchase button pinned to the
   bottom with the price and the legal links under it. `SubscriptionCopy`
   writes the price line. Buying and having bought are the one place a button
