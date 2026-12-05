@@ -1,0 +1,88 @@
+import SwiftUI
+
+/// Setup's importing step: a ring that fills as each kind of record lands,
+/// and one row per kind with its count.
+struct SetupImportView: View {
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  var items: [SetupImportItem]
+  var proceed: () -> Void
+
+  var body: some View {
+    VStack(spacing: 0) {
+      Spacer(minLength: 24)
+      ring
+      Text(items.isFinished ? "You’re all set." : "Bringing in your money.")
+        .font(SureTheme.font(30, .medium, relativeTo: .largeTitle))
+        .tracking(-0.6)
+        .multilineTextAlignment(.center)
+        .padding(.top, 28)
+        .accessibilityAddTraits(.isHeader)
+      Spacer(minLength: 24)
+      rows
+      Spacer(minLength: 24)
+      Button(action: proceed) {
+        Text(items.isFinished ? "Open Sure" : "Continue in the background")
+          .font(SureTheme.bodyStrong)
+          .frame(maxWidth: .infinity, minHeight: 56)
+          .contentShape(.rect)
+      }
+      .buttonStyle(SetupProceedButtonStyle(isProminent: items.isFinished))
+    }
+    .foregroundStyle(.white)
+    .frame(maxWidth: 520)
+    .padding(.horizontal, 24)
+    .padding(.bottom, 20)
+    .frame(maxWidth: .infinity, maxHeight: .infinity)
+    .background { SetupCanvas() }
+    .environment(\.colorScheme, .dark)
+  }
+
+  private var ring: some View {
+    ZStack {
+      Circle().stroke(.white.opacity(0.1), lineWidth: 10)
+      Circle()
+        .trim(from: 0, to: items.fractionSettled)
+        .stroke(FirstRunPalette.bright, style: StrokeStyle(lineWidth: 10, lineCap: .round))
+        .rotationEffect(.degrees(-90))
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.5), value: items.fractionSettled)
+      Image("SureLogo")
+        .resizable()
+        .scaledToFit()
+        .frame(width: 72, height: 72)
+        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+    }
+    .frame(width: 148, height: 148)
+    .accessibilityElement(children: .ignore)
+    .accessibilityLabel("Import progress")
+    .accessibilityValue(Text(items.fractionSettled, format: .percent.precision(.fractionLength(0))))
+  }
+
+  private var rows: some View {
+    VStack(spacing: 0) {
+      ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
+        if index > 0 {
+          Rectangle().fill(.white.opacity(0.08)).frame(height: 1).padding(.leading, 60)
+        }
+        SetupImportRow(item: item)
+      }
+    }
+    .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+    .overlay {
+      RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(.white.opacity(0.1))
+    }
+  }
+}
+
+private struct SetupProceedButtonStyle: ButtonStyle {
+  var isProminent: Bool
+
+  func makeBody(configuration: Configuration) -> some View {
+    configuration.label
+      .foregroundStyle(isProminent ? FirstRunPalette.chartInk : .white.opacity(0.75))
+      .background(
+        isProminent ? FirstRunPalette.bright : .clear,
+        in: RoundedRectangle(cornerRadius: 14, style: .continuous)
+      )
+      .opacity(configuration.isPressed ? 0.8 : 1)
+  }
+}

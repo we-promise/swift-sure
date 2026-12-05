@@ -81,6 +81,19 @@ struct UITestApp: App {
             Text("Chat fixture")
           }
         }
+      } else if scenario.hasPrefix("setup-import") {
+        SetupImportView(
+          items: scenario == "setup-import-done"
+            ? [SetupImportItem(kind: .accounts, state: .done(count: 4)),
+               SetupImportItem(kind: .transactions, state: .done(count: 1_280)),
+               SetupImportItem(kind: .budgets, state: .done(count: 9)),
+               SetupImportItem(kind: .wallet, state: .done(count: 212))]
+            : [SetupImportItem(kind: .accounts, state: .done(count: 4)),
+               SetupImportItem(kind: .transactions, state: .working),
+               SetupImportItem(kind: .budgets, state: .waiting),
+               SetupImportItem(kind: .wallet, state: .waiting)],
+          proceed: {}
+        )
       } else if scenario == "plan-setup" {
         TabView {
           Tab("Plan", systemImage: "calendar") {
