@@ -16,6 +16,9 @@ struct ContentView: View {
   var localAssistantHistory: any LocalAssistantHistory
   var transactionHistoryStoreFactory: TransactionHistoryStoreFactory
   var localTransactionHistoryStoreFactory: TransactionHistoryStoreFactory
+  /// Nil where nothing can be written, as in the UI test host.
+  var transactionEditing: TransactionEditingStore? = nil
+  var bills: BillsStore? = nil
   var makeAssistantMessageID: () -> UUID
   var now: () -> Date
   var serverProviders: (String) async -> [SSOProvider]? = { _ in [] }
@@ -156,6 +159,10 @@ struct ContentView: View {
   // coming. Accounts has no tab; Home and More both lead to it.
   private var appTabs: some View {
     tabs.environment(\.accountNames, accountNames)
+      // Transactions are changed, and bills kept, on a Sure server only.
+      .environment(\.transactionEditing, connection.connectedServerURL == nil ? nil : transactionEditing)
+      .environment(\.billsStore, connection.connectedServerURL == nil ? nil : bills)
+      .onChange(of: connection.sessionGeneration) { bills?.reset() }
   }
 
   /// Sure's accounts and Wallet's, by identifier.

@@ -3,9 +3,10 @@ import SureKit
 
 /// Session policy sits above endpoints; the transport still enforces every network permit.
 @MainActor
-final class CachedFinanceRepository: RemoteAssistantClient, FinanceDataClient, TransactionHistoryClient, CashFlowProviding, SpendingComparisonClient {
+final class CachedFinanceRepository: RemoteAssistantClient, FinanceDataClient, TransactionHistoryClient, CashFlowProviding, SpendingComparisonClient, TransactionEditingClient, BillsClient {
   private let base: any FinanceDataClient
   private let remote: (any RemoteAssistantClient)?
+  private let writes: (any TransactionEditingClient & BillsClient)?
   private let history: any TransactionHistoryClient
   private let summaries: any CashFlowProviding
   private let cache: ServerReadCache
@@ -23,8 +24,9 @@ final class CachedFinanceRepository: RemoteAssistantClient, FinanceDataClient, T
   init(base: any FinanceDataClient, history: any TransactionHistoryClient,
        summaries: any CashFlowProviding, cache: ServerReadCache, gate: BackendAccessGate,
        identity: @escaping () -> (URL, String)?, now: @escaping () -> Date,
-       legacySnapshotURL: URL? = nil, legacyResponsesURL: URL? = nil, remote: (any RemoteAssistantClient)? = nil) {
-    self.remote = remote
+       legacySnapshotURL: URL? = nil, legacyResponsesURL: URL? = nil, remote: (any RemoteAssistantClient)? = nil,
+       writes: (any TransactionEditingClient & BillsClient)? = nil) {
+    self.remote = remote; self.writes = writes
     self.base = base; self.history = history; self.summaries = summaries
     self.cache = cache; self.gate = gate; self.identity = identity; self.now = now
     self.legacySnapshotURL = legacySnapshotURL; self.legacyResponsesURL = legacyResponsesURL
@@ -69,6 +71,34 @@ final class CachedFinanceRepository: RemoteAssistantClient, FinanceDataClient, T
     try gate.validate(permit, for: identity()?.0)
     guard scope == currentScope else { throw CancellationError() }
     return response
+  }
+
+  // Transactions and bills are read and written live: nothing here is cached,
+  // so a failed write can never look as if it went through.
+  func fetchCategories() async throws -> [TransactionCategory] { try await live { try await $0.fetchCategories() } }
+  func createTransaction(_ draft: TransactionDraft, accountID: UUID) async throws -> FinanceTransaction {
+    try await live { try await $0.createTransaction(draft, accountID: accountID) }
+  }
+  func updateTransaction(id: UUID, _ draft: TransactionDraft) async throws -> FinanceTransaction {
+    try await live { try await $0.updateTransaction(id: id, draft) }
+  }
+  func setTransactionCategory(id: UUID, categoryID: UUID) async throws -> FinanceTransaction {
+    try await live { try await $0.setTransactionCategory(id: id, categoryID: categoryID) }
+  }
+  func deleteTransaction(id: UUID) async throws { try await live { try await $0.deleteTransaction(id: id) } }
+  func fetchBills() async throws -> [Bill] { try await live { try await $0.fetchBills() } }
+  func setBill(id: UUID, tracked: Bool) async throws { try await live { try await $0.setBill(id: id, tracked: tracked) } }
+
+  private func live<Value>(_ call: (any TransactionEditingClient & BillsClient) async throws -> Value) async throws -> Value {
+    guard let writes else { throw DataFailure.unavailable }
+    guard identity() != nil else { throw DataFailure.authentication }
+    let permit = try gate.permit(for: identity()?.0)
+    let scope = currentScope
+    let value = try await call(writes)
+    try gate.validate(permit, for: identity()?.0)
+    // The answer belongs to the server that was connected when it was asked.
+    guard scope == currentScope else { throw CancellationError() }
+    return value
   }
 
   func fetchBalanceSheet() async throws -> BalanceSheetRecord {

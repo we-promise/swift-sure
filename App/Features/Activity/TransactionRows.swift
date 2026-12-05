@@ -7,6 +7,7 @@ struct TransactionRows: View {
   /// like its transaction.
   var siblings: [FinanceTransaction]
   var showsDate = false
+  @Environment(\.transactionEditing) private var editing
 
   var body: some View {
     VStack(spacing: 0) {
@@ -19,8 +20,19 @@ struct TransactionRows: View {
         }
         .buttonStyle(RowButtonStyle())
         .accessibilityHint("Shows this transaction")
+        .contextMenu {
+          // Press and hold to re-file a transaction without opening it.
+          if let editing, transaction.isEditable, !editing.categories.isEmpty {
+            Section("Move to category") {
+              TransactionCategoryChoices(store: editing, transaction: transaction)
+            }
+          }
+        }
       }
     }
     .rowGroup()
+    .task {
+      if let editing, editing.categories.isEmpty { await editing.loadCategories() }
+    }
   }
 }

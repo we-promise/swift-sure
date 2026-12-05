@@ -36,6 +36,8 @@ struct ApplicationView: View {
       localAssistantHistory: assembly.localAssistantHistory,
       transactionHistoryStoreFactory: finance.transactionHistoryStoreFactory,
       localTransactionHistoryStoreFactory: finance.localTransactionHistoryStoreFactory,
+      transactionEditing: finance.transactionEditing,
+      bills: finance.bills,
       makeAssistantMessageID: { UUID() },
       now: { .now },
       serverProviders: { await services.serverProbe.providers(at: $0) },

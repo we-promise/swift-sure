@@ -132,6 +132,40 @@ struct SureAPIClient {
   func fetchInsights() async throws -> [BackendInsight] {
     try await InsightsAPIClient(transport: transport).fetchInsights()
   }
+
+  func fetchCategories() async throws -> [TransactionCategory] {
+    try await CategoriesAPIClient(transport: transport).fetchAll()
+  }
+
+  func createTransaction(_ draft: TransactionDraft, accountID: UUID) async throws -> FinanceTransaction {
+    try FinancePresentationMapping.transaction(
+      from: await TransactionsAPIClient(transport: transport).create(draft, accountID: accountID)
+    )
+  }
+
+  func updateTransaction(id: UUID, _ draft: TransactionDraft) async throws -> FinanceTransaction {
+    try FinancePresentationMapping.transaction(
+      from: await TransactionsAPIClient(transport: transport).update(id: id, draft)
+    )
+  }
+
+  func setTransactionCategory(id: UUID, categoryID: UUID) async throws -> FinanceTransaction {
+    try FinancePresentationMapping.transaction(
+      from: await TransactionsAPIClient(transport: transport).setCategory(id: id, categoryID: categoryID)
+    )
+  }
+
+  func deleteTransaction(id: UUID) async throws {
+    try await TransactionsAPIClient(transport: transport).delete(id: id)
+  }
+
+  func fetchBills() async throws -> [Bill] {
+    try await RecurringTransactionsAPIClient(transport: transport).fetchAll()
+  }
+
+  func setBill(id: UUID, tracked: Bool) async throws {
+    try await RecurringTransactionsAPIClient(transport: transport).setTracked(tracked, id: id)
+  }
 }
 
-extension SureAPIClient: FinanceDataClient, RemoteAssistantClient, TransactionHistoryClient { }
+extension SureAPIClient: FinanceDataClient, RemoteAssistantClient, TransactionHistoryClient, TransactionEditingClient, BillsClient { }

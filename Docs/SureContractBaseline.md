@@ -33,8 +33,12 @@ is deliberate, not an older-server fallback.
 ## Current client policy
 
 - Sure remains the system of record for financial data and calculations.
-- Financial features are read-only. Authentication/session and APNs
-  subscription lifecycle operations may write infrastructure state.
+- Financial records are read-only except for two things the person does on
+  purpose: transactions (`POST /api/v1/transactions`, `PATCH` and `DELETE
+  /api/v1/transactions/:id`) and whether a repeating payment is tracked as a
+  bill (`PATCH /api/v1/recurring_transactions/:id` with `status`).
+  Authentication/session and APNs subscription lifecycle operations may
+  write infrastructure state.
 - Keep endpoint clients independent of credential storage and mutable UI state.
   They receive one immutable request context from the active session.
 - Prefer documented typed endpoints. Insight loading uses
@@ -45,6 +49,26 @@ is deliberate, not an older-server fallback.
   separate.
 - Require HTTPS for configured Sure servers. Debug builds may use plain HTTP
   only for loopback development hosts such as `localhost` and `127.0.0.1`.
+
+## Transaction writes and bills
+
+All of this is in the pinned OpenAPI document.
+
+- A transaction is written with a positive `amount` and a `nature` of
+  `income` or `expense`; the server sets the sign. An edit sends `notes: ""`
+  and `category_id: null` to clear them, because a field left out keeps its
+  old value. Moving a transaction to a category sends `category_id` alone.
+- Create answers 201, or 200 when the server already has it. Delete answers
+  200 with a message; 204 is accepted too.
+- Categories for the picker come from `GET /api/v1/categories`, every page.
+- Bills come from `GET /api/v1/recurring_transactions`, every page. `status`
+  is one of `suggested`, `active`, `paused`, `inactive`, `ended`; an unknown
+  status fails the read. `bill_type` is optional and an unknown one is shown
+  as a plain repeating payment. An empty `recurrence_rules` means monthly on
+  `expected_day_of_month`.
+- A 403 on a write means the credential can only read (an API key without
+  the `read_write` scope). The app says so instead of "not available".
+- Inline sanitized fixtures in `LedgerWritesAPIClientTests` cover these.
 
 ## Password second-factor authentication
 

@@ -5,6 +5,7 @@ struct TransactionRecord: Equatable, Sendable {
   var accountID: UUID
   var accountName: String? = nil
   var name: String
+  var categoryID: UUID? = nil
   var categoryName: String?
   var merchantName: String?
   var date: LocalDate

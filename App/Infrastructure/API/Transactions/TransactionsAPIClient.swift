@@ -50,6 +50,42 @@ struct TransactionsAPIClient {
     return response.pagination.totalCount
   }
 
+  func create(_ draft: TransactionDraft, accountID: UUID) async throws -> TransactionRecord {
+    let response = try await transport.send(APIRequest<TransactionCollectionDTO.TransactionDTO>(
+      method: .post,
+      pathComponents: ["api", "v1", "transactions"],
+      body: TransactionWriteDTO(transaction: .init(draft: draft, accountID: accountID, isEdit: false)),
+      expectedStatusCodes: [200, 201]
+    ))
+    return try Self.map(response)
+  }
+
+  func update(id: UUID, _ draft: TransactionDraft) async throws -> TransactionRecord {
+    try await patch(id: id, .init(draft: draft, accountID: nil, isEdit: true))
+  }
+
+  /// Moves a transaction to another category and leaves the rest of it alone.
+  func setCategory(id: UUID, categoryID: UUID) async throws -> TransactionRecord {
+    try await patch(id: id, .init(categoryID: categoryID))
+  }
+
+  func delete(id: UUID) async throws {
+    try await transport.send(APIRequest<Void>(
+      method: .delete,
+      pathComponents: ["api", "v1", "transactions", id.uuidString.lowercased()],
+      expectedStatusCodes: [200, 204]
+    ))
+  }
+
+  private func patch(id: UUID, _ fields: TransactionWriteDTO.Fields) async throws -> TransactionRecord {
+    let response = try await transport.send(APIRequest<TransactionCollectionDTO.TransactionDTO>(
+      method: .patch,
+      pathComponents: ["api", "v1", "transactions", id.uuidString.lowercased()],
+      body: TransactionWriteDTO(transaction: fields)
+    ))
+    return try Self.map(response)
+  }
+
   private func validate(
     _ collection: TransactionCollectionDTO,
     requestedPage: Int,
@@ -121,6 +157,7 @@ struct TransactionsAPIClient {
       accountID: dto.account.id,
       accountName: dto.account.name,
       name: dto.name,
+      categoryID: dto.category?.id,
       categoryName: dto.category?.name,
       merchantName: dto.merchant?.name,
       date: dto.date,

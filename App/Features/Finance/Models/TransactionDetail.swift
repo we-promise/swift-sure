@@ -10,6 +10,8 @@ struct TransactionDetail: Equatable, Sendable {
 
   var source: Source?
   var accountName: String?
+  /// Sure's identifier for the category, for moving the transaction to another.
+  var categoryID: UUID?
   /// The merchant, when the transaction's title is something else.
   var merchantName: String?
   /// The bank's own line for the transaction, when the title is the merchant.

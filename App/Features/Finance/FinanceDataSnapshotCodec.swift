@@ -193,6 +193,7 @@ private struct TransactionPayload: Codable {
   struct DetailPayload: Codable {
     var source: String?
     var accountName: String?
+    var categoryID: UUID?
     var merchantName: String?
     var statementDescription: String?
     var notes: String?
@@ -216,6 +217,7 @@ private struct TransactionPayload: Codable {
     detail = source == TransactionDetail() ? nil : DetailPayload(
       source: source.source?.rawValue,
       accountName: source.accountName,
+      categoryID: source.categoryID,
       merchantName: source.merchantName,
       statementDescription: source.statementDescription,
       notes: source.notes,
@@ -244,6 +246,7 @@ private struct TransactionPayload: Codable {
         TransactionDetail(
           source: payload.source.flatMap(TransactionDetail.Source.init(rawValue:)),
           accountName: payload.accountName,
+          categoryID: payload.categoryID,
           merchantName: payload.merchantName,
           statementDescription: payload.statementDescription,
           notes: payload.notes,

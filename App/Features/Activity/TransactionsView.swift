@@ -4,6 +4,8 @@ struct TransactionsView: View {
   @State private var store: TransactionHistoryStore
   @State private var searchText = ""
   @State private var filter: TransactionFilter = .all
+  @State private var isAdding = false
+  @Environment(\.transactionEditing) private var editing
   /// The account this history belongs to, shown above the list with its balance.
   private var account: AccountsListing.Row?
   /// True at the top of a tab, where the screen names itself in the page.
@@ -46,6 +48,11 @@ struct TransactionsView: View {
     .screenBackground()
     .modifier(TransactionsTitle(title: store.scope.navigationTitle, isRoot: isRoot))
     .toolbar {
+      if editing != nil, store.isSureBacked {
+        ToolbarItem(placement: .primaryAction) {
+          Button("New transaction", systemImage: "plus") { isAdding = true }
+        }
+      }
       ToolbarItem(placement: .primaryAction) {
         Menu("Filter", systemImage: filter == .all
           ? "line.3.horizontal.decrease.circle"
@@ -62,6 +69,11 @@ struct TransactionsView: View {
       }
     }
     .searchButton(text: $searchText, prompt: "Merchant or category")
+    .sheet(isPresented: $isAdding) {
+      if let editing {
+        TransactionEditorView(store: editing, target: .new(accountID: store.scope.accountID))
+      }
+    }
     .task {
       if store.state == .idle {
         await store.load()

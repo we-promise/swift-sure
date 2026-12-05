@@ -3,9 +3,26 @@ import SwiftUI
 /// Everything known about one transaction, and the others like it.
 struct TransactionDetailView: View {
   @Environment(\.accountNames) private var accountNames
-  var transaction: FinanceTransaction
+  @Environment(\.transactionEditing) private var editing
+  @Environment(\.dismiss) private var dismiss
+  /// The transaction as the list had it when the row was opened.
+  private var original: FinanceTransaction
   /// The list the transaction was opened from, to find others like it.
   var siblings: [FinanceTransaction]
+  /// The transaction as the server has it since the last change made here.
+  @State private var changed: FinanceTransaction?
+  @State private var isEditing = false
+  @State private var categoryError: String?
+
+  init(transaction: FinanceTransaction, siblings: [FinanceTransaction]) {
+    original = transaction
+    self.siblings = siblings
+  }
+
+  private var transaction: FinanceTransaction { changed ?? original }
+
+  /// Nil when this transaction cannot be changed from here.
+  private var editor: TransactionEditingStore? { transaction.isEditable ? editing : nil }
 
   var body: some View {
     let others = TransactionFacts.others(like: transaction, in: siblings)
@@ -13,6 +30,7 @@ struct TransactionDetailView: View {
       VStack(alignment: .leading, spacing: SureTheme.gap) {
         summary
         facts
+        if let categoryError { Notice(categoryError) }
         if let notes = transaction.detail.notes {
           VStack(alignment: .leading, spacing: 8) {
             SectionHeading("Notes")
@@ -41,6 +59,26 @@ struct TransactionDetailView: View {
     #if os(iOS)
     .navigationBarTitleDisplayMode(.inline)
     #endif
+    .toolbar {
+      if editor != nil {
+        ToolbarItem(placement: .primaryAction) {
+          Button("Edit", systemImage: "pencil") { isEditing = true }
+        }
+      }
+    }
+    .sheet(isPresented: $isEditing) {
+      if let editor {
+        TransactionEditorView(store: editor, target: .existing(transaction)) { outcome in
+          switch outcome {
+          case .saved(let saved): changed = saved
+          case .deleted: dismiss()
+          }
+        }
+      }
+    }
+    .task {
+      if let editor, editor.categories.isEmpty { await editor.loadCategories() }
+    }
   }
 
   private var summary: some View {
@@ -85,7 +123,21 @@ struct TransactionDetailView: View {
     return VStack(spacing: 14) {
       ForEach(Array(facts.enumerated()), id: \.element.id) { index, fact in
         if index > 0 { RowRule() }
-        factRow(fact)
+        if fact.isCategory, let editor, !editor.categories.isEmpty {
+          Menu {
+            TransactionCategoryChoices(
+              store: editor, transaction: transaction,
+              moved: { changed = $0; categoryError = nil },
+              failed: { categoryError = $0 }
+            )
+          } label: {
+            factRow(fact, isMenu: true)
+          }
+          .buttonStyle(.plain)
+          .accessibilityHint("Moves this transaction to another category")
+        } else {
+          factRow(fact)
+        }
       }
     }
     .cardSurface()
@@ -93,7 +145,7 @@ struct TransactionDetailView: View {
 
   /// A label with its value. A long value wraps under the label's line
   /// instead of squeezing it.
-  private func factRow(_ fact: TransactionFacts.Fact) -> some View {
+  private func factRow(_ fact: TransactionFacts.Fact, isMenu: Bool = false) -> some View {
     HStack(alignment: .firstTextBaseline, spacing: 16) {
       Text(fact.label)
         .font(SureTheme.body)
@@ -104,8 +156,15 @@ struct TransactionDetailView: View {
         .foregroundStyle(SureTheme.text)
         .multilineTextAlignment(.trailing)
         .textSelection(.enabled)
+      if isMenu {
+        Image(systemName: "chevron.up.chevron.down")
+          .font(SureTheme.glyphSmall)
+          .foregroundStyle(SureTheme.muted)
+          .accessibilityHidden(true)
+      }
     }
     .fixedSize(horizontal: false, vertical: true)
+    .contentShape(.rect)
     .accessibilityElement(children: .combine)
   }
 }

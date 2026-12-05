@@ -11,6 +11,8 @@ struct FinanceAssembly {
   let spendingComparison: SpendingComparisonStore
   let transactionHistoryStoreFactory: TransactionHistoryStoreFactory
   let localTransactionHistoryStoreFactory: TransactionHistoryStoreFactory
+  let transactionEditing: TransactionEditingStore
+  let bills: BillsStore
   /// Nil when the ledger file could not be opened.
   let localLedger: (any LocalLedger)?
 
@@ -50,7 +52,8 @@ struct FinanceAssembly {
       legacySnapshotURL: FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         .appendingPathComponent("am.sure.insights/finance-overview-snapshot.json"),
       legacyResponsesURL: FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        .appendingPathComponent("am.sure.insights/offline-responses"), remote: apiClient)
+        .appendingPathComponent("am.sure.insights/offline-responses"), remote: apiClient,
+      writes: financeClient)
     lifecycle.clearOfflineResponses = { try await repository.clear() }
     let financeData = FinanceDataStore(connection: connection, client: repository,
       calendar: .autoupdatingCurrent, now: { .now }, summaries: repository,
@@ -86,6 +89,20 @@ struct FinanceAssembly {
       calendar: .autoupdatingCurrent,
       now: { .now }
     )
+    let bills = BillsStore(client: repository, history: repository, calendar: .autoupdatingCurrent, now: { .now })
+    transactionEditing = TransactionEditingStore(
+      client: repository,
+      accounts: { financeData.accounts },
+      didChange: { change in
+        transactionHistoryStoreFactory.apply(change)
+        // Balances, budgets and whether a bill is paid all follow transactions.
+        Task {
+          await financeData.refresh()
+          if bills.state != .idle { await bills.load() }
+        }
+      }
+    )
+    self.bills = bills
     remoteAssistant = repository
     self.localLedger = localLedger
     self.financeData = financeData

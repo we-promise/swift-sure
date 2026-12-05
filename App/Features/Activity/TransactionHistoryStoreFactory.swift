@@ -32,6 +32,11 @@ final class TransactionHistoryStoreFactory {
     stores = []
   }
 
+  /// Passes a write on to every list that is still open.
+  func apply(_ change: TransactionChange) {
+    stores.forEach { $0.value?.apply(change) }
+  }
+
   private struct WeakStore {
     weak var value: TransactionHistoryStore?
   }

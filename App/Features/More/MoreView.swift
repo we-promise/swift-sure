@@ -20,6 +20,11 @@ struct MoreView: View {
             } label: {
               DestinationRow(title: "Accounts", detail: "Balances and Apple Wallet", systemImage: "building.columns")
             }
+            NavigationLink {
+              BillsView(hasSyncAccess: hasSyncAccess)
+            } label: {
+              DestinationRow(title: "Bills", detail: "What is due and what repeats", systemImage: "calendar")
+            }
           }
           // A connected server is managed in Settings; only the way in is here.
           if !connection.isConfigured {

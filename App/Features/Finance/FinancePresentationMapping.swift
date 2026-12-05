@@ -40,6 +40,7 @@ enum FinancePresentationMapping {
       detail: TransactionDetail(
         source: .sure,
         accountName: record.accountName,
+        categoryID: record.categoryID,
         merchantName: record.merchantName.flatMap { $0 == record.name ? nil : $0 },
         notes: record.notes.flatMap { note in
           let trimmed = note.trimmingCharacters(in: .whitespacesAndNewlines)

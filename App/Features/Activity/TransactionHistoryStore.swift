@@ -114,6 +114,27 @@ final class TransactionHistoryStore {
     }
   }
 
+  /// True when the list comes from a Sure server, which takes new transactions.
+  var isSureBacked: Bool { diagnosticSource == .sure }
+
+  /// Follows a write without loading again, so an open detail screen stays up.
+  func apply(_ change: TransactionChange) {
+    guard state == .loaded else { return }
+    switch change {
+    case .deleted(let id):
+      transactions.removeAll { $0.id == id }
+    case .saved(let transaction):
+      transactions.removeAll { $0.id == transaction.id }
+      let inScope = scope.accountID == nil || scope.accountID == transaction.accountID
+      guard inScope, downloadedWindow?.contains(transaction.date) != false else { return }
+      transactions.append(transaction)
+      transactions.sort { lhs, rhs in
+        if lhs.date == rhs.date { return lhs.id.uuidString < rhs.id.uuidString }
+        return lhs.date > rhs.date
+      }
+    }
+  }
+
   private static func isCancellation(_ error: Error) -> Bool {
     if error is CancellationError || Task.isCancelled { return true }
     return (error as? URLError)?.code == .cancelled

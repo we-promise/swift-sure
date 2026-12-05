@@ -24,11 +24,16 @@ idiomatic Swift and SwiftUI architecture.
   `WalletOnlyAccess` is off by default and first run tags the row "Soon"
   (`Docs/FirstRun.md`). Do not release it, and do not put it behind the
   paywall, without a product decision.
-- Sure server financial data is read-only in the client. Do not add
-  transaction, account, budget, or valuation mutations without an explicit
-  product decision. The authorized writes are authentication and token
-  lifecycle, push subscriptions, insight acknowledgment, and the Wallet
-  publisher's uploads.
+- On a Sure server the client may add, edit, delete and re-file
+  transactions, and start or stop tracking a repeating payment as a bill
+  (product decision, 2026-12-05). Every other financial record stays
+  read-only: do not add account, budget, or valuation mutations without an
+  explicit product decision. The other authorized writes are authentication
+  and token lifecycle, push subscriptions, insight acknowledgment, and the
+  Wallet publisher's uploads.
+- A write goes to the server first and the screen follows its answer. Nothing
+  is changed on screen ahead of the server, and nothing is queued for later.
+  Apple Wallet's transactions are Wallet's own and cannot be edited.
 - Explicit user acknowledgment of an AI insight uses the documented insight
   acknowledgment API, preserves family/account visibility, and updates the
   downloaded feed only after server success. The UI may hide a pending
@@ -385,7 +390,7 @@ protocols are for meaningful seams and alternate implementations.
   holds the money you have, Activity every transaction, Plan what is coming
   (the budget for now), Chat the assistant.
 - A screen without a tab goes in `MoreView` as a `DestinationRow`, grouped
-  under a `MoreSection`. Accounts is reached from More. Home has no Accounts row; it opens
+  under a `MoreSection`. Accounts and Bills are reached from More. Home has no Accounts row; it opens
   Accounts only from the Wallet notice.
 - Chat opens on the list of chats. A chat is pushed with the tab bar hidden.
   A chat stays with whoever answered first: Sure when a server is connected
@@ -447,6 +452,19 @@ protocols are for meaningful seams and alternate implementations.
   `TransactionRows`, which makes each row a link; do not place a bare
   `TransactionRow` in a list. What the detail screen can say comes from
   `FinanceTransaction.detail`, filled by each source's mapper.
+- Transactions are changed through `TransactionEditingStore`, which is in the
+  environment only while a Sure server is connected. New is a toolbar button
+  on a Sure list, Edit one on the detail screen; both open
+  `TransactionEditorView`. The Category row on the detail screen and a long
+  press on a row move a transaction to another category. After a write the
+  store hands a `TransactionChange` to every open list
+  (`TransactionHistoryStoreFactory.apply`), which follows in place instead of
+  loading again, so a pushed screen stays up.
+- Bills (`App/Features/Bills`) are Sure's recurring transactions. A bill is
+  paid when `BillSchedule` finds its payment among this month's
+  transactions, not when Sure says so: Sure's own record can lag the bank
+  feed. Suggested payments are tracked from the Suggested screen; a tracked
+  one is stopped from its detail screen, behind a `ConfirmSheet`.
 
 ## Wallet on the device
 

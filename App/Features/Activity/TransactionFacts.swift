@@ -6,6 +6,7 @@ struct TransactionFacts: Equatable {
   struct Fact: Equatable, Identifiable {
     var label: String
     var value: String
+    var isCategory = false
     var id: String { label }
   }
 
@@ -22,7 +23,7 @@ struct TransactionFacts: Equatable {
     if let account = detail.accountName ?? accountName {
       facts.append(Fact(label: String(localized: "Account"), value: account))
     }
-    facts.append(Fact(label: String(localized: "Category"), value: transaction.category))
+    facts.append(Fact(label: String(localized: "Category"), value: transaction.category, isCategory: true))
     if let merchant = detail.merchantName {
       facts.append(Fact(label: String(localized: "Merchant"), value: merchant))
     }
