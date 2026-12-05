@@ -3,10 +3,8 @@ import SwiftUI
 /// The offer: one headline, what you get, the plans when there is a choice,
 /// and a purchase button that stays at the bottom.
 struct SubscriptionOfferView: View {
-  @Environment(\.accessibilityReduceMotion) private var reduceMotion
   var access: SubscriptionAccessStore
   @State private var selectedID: String?
-  @State private var risen = false
 
   private var selectedPlan: SubscriptionPlan? {
     access.plans.first { $0.id == selectedID } ?? access.plans.first
@@ -27,10 +25,8 @@ struct SubscriptionOfferView: View {
               .foregroundStyle(.white.opacity(0.78))
           }
           .fixedSize(horizontal: false, vertical: true)
-          .firstRunRise(risen, delay: 0, reduceMotion: reduceMotion)
 
           benefits
-            .firstRunRise(risen, delay: 0.06, reduceMotion: reduceMotion)
 
           if access.plans.count > 1 {
             VStack(spacing: 10) {
@@ -41,7 +37,6 @@ struct SubscriptionOfferView: View {
                 .disabled(access.isBusy)
               }
             }
-            .firstRunRise(risen, delay: 0.12, reduceMotion: reduceMotion)
           }
         }
         .frame(maxWidth: 560, alignment: .leading)
@@ -53,7 +48,6 @@ struct SubscriptionOfferView: View {
       .scrollBounceBehavior(.basedOnSize)
     }
     .safeAreaInset(edge: .bottom, spacing: 0) { purchaseBar }
-    .onAppear { risen = true }
   }
 
   private var benefits: some View {
