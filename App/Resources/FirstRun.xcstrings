@@ -194,13 +194,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Your whole Sure household."
+            "value": "Includes Apple Wallet sync."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Todo tu hogar en Sure."
+            "value": "Incluye sincronización con Wallet."
           }
         }
       }
@@ -409,19 +409,19 @@
         }
       }
     },
-    "first_run.choice.wallet.soon.note": {
+    "first_run.choice.wallet.soon.detail": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "For now, Wallet needs a Sure server."
+            "value": "Without a Sure server."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Por ahora, Wallet necesita un servidor Sure."
+            "value": "Sin servidor de Sure."
           }
         }
       }
@@ -432,13 +432,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Apple Wallet"
+            "value": "Apple Wallet only"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Apple Wallet"
+            "value": "Solo Apple Wallet"
           }
         }
       }

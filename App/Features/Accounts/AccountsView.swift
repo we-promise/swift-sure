@@ -185,7 +185,7 @@ struct AccountsView: View {
   }
 
   private var walletDetail: String {
-    if walletIsComingSoon { return String(localized: "Coming soon. For now, Wallet needs a Sure server.") }
+    if walletIsComingSoon { return String(localized: "Wallet on its own is coming soon. Connect a Sure server to use Wallet today.") }
     return switch appleCardConnection.state {
     case .idle, .checking: String(localized: "Checking availability…")
     case .ready: String(localized: "Show eligible accounts from Wallet on this device.")

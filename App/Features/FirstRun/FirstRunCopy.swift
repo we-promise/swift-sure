@@ -34,8 +34,7 @@ struct FirstRunCopy: Equatable, Sendable {
       kind: .wallet,
       title: Self.text("first_run.choice.wallet.title"),
       badge: Self.text("first_run.choice.wallet.soon.badge"),
-      detail: Self.format("first_run.choice.wallet.detail", walletSources),
-      note: Self.text("first_run.choice.wallet.soon.note"),
+      detail: Self.text("first_run.choice.wallet.soon.detail"),
       accessibilityHint: "",
       isEnabled: false
     )
