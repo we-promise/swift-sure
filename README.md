@@ -7,7 +7,7 @@ A native Swift client for your self-hosted
 finance app. It runs on iPhone, iPad and Mac, with a companion Apple Watch
 app, and talks straight to your server with no relay in between.
 
-![Sure on an iPhone and on a folded iPhone Duo, showing the demo server's data.](Docs/Images/readme-screens.png)
+![Sure on an iPhone and on a folded iPhone Duo, showing the demo server's data.](Docs/Images/readme-devices.png)
 
 ## Install
 
