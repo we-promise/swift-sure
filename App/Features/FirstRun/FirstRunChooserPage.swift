@@ -8,6 +8,8 @@ struct FirstRunChooserPage: View {
   var isBusy: Bool
   var back: () -> Void
   var choose: (FirstRunChoice.Kind) -> Void
+  /// Five taps on the Wallet row while it reads "Coming soon".
+  var revealWallet: () -> Void = {}
 
   @State private var risen = false
 
@@ -37,6 +39,10 @@ struct FirstRunChooserPage: View {
               isLocked: isBusy,
               action: { choose(choice.kind) }
             )
+            // Outside the row's disabled state, so a held-back row still hears it.
+            .onTapGesture(count: 5) {
+              if choice.kind == .wallet, !choice.isEnabled { revealWallet() }
+            }
             .firstRunRise(risen, delay: 0.12 + Double(index) * 0.06, reduceMotion: reduceMotion)
           }
         }

@@ -392,6 +392,40 @@
         }
       }
     },
+    "first_run.choice.wallet.soon.badge": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Coming soon"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Próximamente"
+          }
+        }
+      }
+    },
+    "first_run.choice.wallet.soon.note": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "For now, Wallet needs a Sure server."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Por ahora, Wallet necesita un servidor Sure."
+          }
+        }
+      }
+    },
     "first_run.choice.wallet.title": {
       "extractionState": "manual",
       "localizations": {

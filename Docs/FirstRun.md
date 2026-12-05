@@ -85,3 +85,21 @@ heavier shade behind the choices.
 - A paywall inside first run. The server row hands off to the existing
   sign-in sheet, which shows the subscription screen.
 - Analytics for which row is chosen.
+
+## Wallet without a Sure server is held back
+
+Apple Wallet on its own, with no Sure server, is not ready for everyone. Until
+it is, the Wallet row in first run reads "Coming soon" and cannot be chosen,
+and the Wallet row in Accounts does the same while no Sure server is
+connected. Wallet beside a connected Sure server is never held back, and
+Wallet access someone already gave keeps working.
+
+`WalletOnlyAccess` holds the switch. It is off by default and "Reset
+onboarding" turns it off again. To open it for testing:
+
+- tap the "Coming soon" row in first run five times;
+- More → Settings → Diagnostics → "Wallet without a Sure server";
+- or launch with `-sureWalletOnlyEarlyAccess YES`.
+
+To release the mode, make `WalletOnlyAccess.isOpen` return true and remove the
+switch.

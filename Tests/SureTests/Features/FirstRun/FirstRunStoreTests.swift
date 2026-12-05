@@ -151,6 +151,39 @@ struct FirstRunStoreTests {
     #expect(store.step == .choosing)
   }
 
+  @Test("Wallet held back cannot be chosen until it is revealed")
+  func walletComingSoon() async {
+    var requests = 0
+    var opened = 0
+    let store = FirstRunStore(
+      configuration: FirstRunConfiguration(region: .unitedStates, currentMonth: "September", previousMonth: "August"),
+      walletAvailable: true,
+      walletComingSoon: true,
+      openWalletEarly: { opened += 1 },
+      serverOffer: { .unknown },
+      connectWallet: { requests += 1; return true },
+      markCompleted: {}
+    )
+    store.showChoices()
+    let held = store.choices[0]
+    #expect(held.kind == .wallet)
+    #expect(!held.isEnabled)
+    #expect(held.badge == "Coming soon")
+
+    await store.choose(.wallet)
+    #expect(requests == 0)
+    #expect(!store.isFinished)
+
+    store.revealWallet()
+    store.revealWallet()
+    #expect(opened == 1)
+    #expect(store.choices[0].isEnabled)
+
+    await store.choose(.wallet)
+    #expect(requests == 1)
+    #expect(store.outcome == .walletConnected)
+  }
+
   private func makeStore(
     walletAvailable: Bool = true,
     serverOffer: @escaping () -> FirstRunServerOffer = { .unknown },

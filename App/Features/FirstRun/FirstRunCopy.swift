@@ -19,8 +19,26 @@ struct FirstRunCopy: Equatable, Sendable {
   }
 
   /// The three ways to start, in the order they are listed.
-  func choices(walletAvailable: Bool, walletDeclined: Bool, serverOffer: FirstRunServerOffer) -> [FirstRunChoice] {
-    [wallet(available: walletAvailable, declined: walletDeclined), server(serverOffer), demo]
+  /// `walletComingSoon` wins over everything else known about Wallet.
+  func choices(
+    walletAvailable: Bool, walletDeclined: Bool, walletComingSoon: Bool = false, serverOffer: FirstRunServerOffer
+  ) -> [FirstRunChoice] {
+    [
+      walletComingSoon ? walletSoon : wallet(available: walletAvailable, declined: walletDeclined),
+      server(serverOffer), demo
+    ]
+  }
+
+  private var walletSoon: FirstRunChoice {
+    FirstRunChoice(
+      kind: .wallet,
+      title: Self.text("first_run.choice.wallet.title"),
+      badge: Self.text("first_run.choice.wallet.soon.badge"),
+      detail: Self.format("first_run.choice.wallet.detail", walletSources),
+      note: Self.text("first_run.choice.wallet.soon.note"),
+      accessibilityHint: "",
+      isEnabled: false
+    )
   }
 
   private func wallet(available: Bool, declined: Bool) -> FirstRunChoice {

@@ -16,6 +16,7 @@ struct FirstRunAssembly {
     }
     let wallet = finance.appleCardConnection
     let subscriptionAccess = services.subscriptionAccess
+    let walletOnly = WalletOnlyAccess()
     store = FirstRunStore(
       configuration: .resolve(
         preferences: preferences,
@@ -24,6 +25,8 @@ struct FirstRunAssembly {
         now: .now
       ),
       walletAvailable: wallet.isAvailable,
+      walletComingSoon: !walletOnly.isOpen,
+      openWalletEarly: { walletOnly.open() },
       serverOffer: {
         FirstRunServerOffer.resolve(hasAccess: subscriptionAccess.hasAccess, plans: subscriptionAccess.plans)
       },

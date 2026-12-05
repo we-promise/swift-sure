@@ -24,7 +24,8 @@ struct FirstRunView: View {
           choices: store.choices,
           isBusy: store.isBusy,
           back: { withAnimation(stepAnimation) { store.back() } },
-          choose: { kind in Task { await store.choose(kind) } }
+          choose: { kind in Task { await store.choose(kind) } },
+          revealWallet: { withAnimation { store.revealWallet() } }
         )
         .transition(transition(from: .trailing))
       }

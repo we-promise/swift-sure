@@ -33,21 +33,28 @@ final class FirstRunStore {
   private(set) var phase = Phase.idle
   /// The system Wallet sheet was dismissed without sharing.
   private(set) var walletDeclined = false
+  /// Wallet without a Sure server is held back; its row reads "Coming soon".
+  private(set) var walletComingSoon: Bool
 
   let walletAvailable: Bool
   private let serverOffer: () -> FirstRunServerOffer
   private let connectWallet: () async -> Bool
   private let markCompleted: () -> Void
+  private let openWalletEarly: () -> Void
 
   init(
     configuration: FirstRunConfiguration,
     walletAvailable: Bool,
+    walletComingSoon: Bool = false,
+    openWalletEarly: @escaping () -> Void = {},
     serverOffer: @escaping () -> FirstRunServerOffer,
     connectWallet: @escaping () async -> Bool,
     markCompleted: @escaping () -> Void
   ) {
     self.configuration = configuration
     self.walletAvailable = walletAvailable
+    self.walletComingSoon = walletComingSoon
+    self.openWalletEarly = openWalletEarly
     self.serverOffer = serverOffer
     self.connectWallet = connectWallet
     self.markCompleted = markCompleted
@@ -58,7 +65,10 @@ final class FirstRunStore {
 
   /// Read while rendering, so the server row follows App Store prices as they load.
   var choices: [FirstRunChoice] {
-    copy.choices(walletAvailable: walletAvailable, walletDeclined: walletDeclined, serverOffer: serverOffer())
+    copy.choices(
+      walletAvailable: walletAvailable, walletDeclined: walletDeclined,
+      walletComingSoon: walletComingSoon, serverOffer: serverOffer()
+    )
   }
 
   var isBusy: Bool { phase == .requestingWallet }
@@ -90,7 +100,7 @@ final class FirstRunStore {
     case .server:
       finish(.connectServer)
     case .wallet:
-      guard walletAvailable else { return }
+      guard walletAvailable, !walletComingSoon else { return }
       phase = .requestingWallet
       let authorized = await connectWallet()
       guard phase == .requestingWallet else { return }
@@ -102,6 +112,14 @@ final class FirstRunStore {
         phase = .idle
       }
     }
+  }
+
+  /// The hidden way in for testing: opens Wallet without a Sure server on
+  /// this device from now on.
+  func revealWallet() {
+    guard walletComingSoon else { return }
+    walletComingSoon = false
+    openWalletEarly()
   }
 
   /// Design-comparison hook; replaces copy without restarting first run.

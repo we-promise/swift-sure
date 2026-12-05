@@ -4,6 +4,7 @@ struct DiagnosticsSettingsView: View {
   var diagnostics: any DiagnosticsControlling
   @Environment(\.startOver) private var startOver
   @State private var confirmsStartingOver = false
+  @AppStorage(WalletOnlyAccess.storageKey) private var walletOnlyIsOpen = false
 
   var body: some View {
     Form {
@@ -20,6 +21,13 @@ struct DiagnosticsSettingsView: View {
       if !diagnostics.isAvailable {
         Text("Diagnostics is not configured for this build.")
           .foregroundStyle(.secondary)
+      }
+      Section {
+        Toggle("Wallet without a Sure server", isOn: $walletOnlyIsOpen)
+      } header: {
+        Text("Early access")
+      } footer: {
+        Text("Off, Apple Wallet reads “Coming soon” until a Sure server is connected. Wallet access already given is not affected.")
       }
       if let startOver {
         Section {

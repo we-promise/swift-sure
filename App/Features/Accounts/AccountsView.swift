@@ -2,6 +2,7 @@ import SwiftUI
 
 struct AccountsView: View {
   @Environment(\.scenePhase) private var scenePhase
+  @AppStorage(WalletOnlyAccess.storageKey) private var walletOnlyIsOpen = false
   var data: FinanceDataStore
   var hasSyncAccess: Bool
   var appleCardConnection: AppleCardConnectionStore
@@ -143,10 +144,26 @@ struct AccountsView: View {
     .rowGroup()
   }
 
+  /// Wallet with no Sure server behind it is held back until it is ready.
+  /// Access already given is left alone, and a connected server lifts it.
+  private var walletIsComingSoon: Bool {
+    guard !walletOnlyIsOpen, appleCardConnection.state != .authorized else { return false }
+    if case .loaded = data.state { return false }
+    return true
+  }
+
   @ViewBuilder
   private var walletAction: some View {
     if appleCardConnection.state == .authorized {
       EmptyView()
+    } else if walletIsComingSoon {
+      Text("Soon")
+        .font(SureTheme.smallStrong)
+        .foregroundStyle(SureTheme.muted)
+        .padding(.horizontal, 12)
+        .frame(minHeight: 32)
+        .background(SureTheme.raised, in: Capsule())
+        .accessibilityHidden(true)
     } else if case .failed = appleCardConnection.state {
       Button("Try again") {
         Task { await appleCardConnection.refresh() }
@@ -168,7 +185,8 @@ struct AccountsView: View {
   }
 
   private var walletDetail: String {
-    switch appleCardConnection.state {
+    if walletIsComingSoon { return String(localized: "Coming soon. For now, Wallet needs a Sure server.") }
+    return switch appleCardConnection.state {
     case .idle, .checking: String(localized: "Checking availability…")
     case .ready: String(localized: "Show eligible accounts from Wallet on this device.")
     case .connecting: String(localized: "Waiting for Wallet permission…")
