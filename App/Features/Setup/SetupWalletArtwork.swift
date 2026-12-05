@@ -1,9 +1,19 @@
 import SwiftUI
 
 /// The three things Wallet shares, stacked as Wallet stacks them so each
-/// name shows: Savings, Apple Cash and Apple Card. Drawn here to look like the cards in Wallet; Apple's own card art
-/// and logo are not ours to ship.
+/// name shows: Savings, Apple Cash and Apple Card. Drawn here to look like
+/// the cards in Wallet; Apple's own card art and logo are not ours to ship.
+///
+/// The cards start as one pile and deal upward one after another, a light
+/// passes over the front card, and then they drift a little. Under Reduce
+/// Motion they are simply there.
 struct SetupWalletArtwork: View {
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  /// How many cards have left the pile, back card first.
+  @State private var dealt = 0
+  @State private var drifts = false
+  @State private var shines = false
+
   var body: some View {
     ZStack {
       card("Savings") {
@@ -13,8 +23,7 @@ struct SetupWalletArtwork: View {
         )
       }
       .foregroundStyle(.white)
-      .scaleEffect(0.88)
-      .offset(y: -56)
+      .modifier(Dealt(isOut: dealt > 0, scale: 0.88, y: -56, drift: drifts ? -5 : 0, tilt: drifts ? -1.5 : 0))
 
       card("Apple Cash") {
         ZStack {
@@ -23,20 +32,51 @@ struct SetupWalletArtwork: View {
         }
       }
       .foregroundStyle(.white)
-      .scaleEffect(0.94)
-      .offset(y: -22)
+      .modifier(Dealt(isOut: dealt > 1, scale: 0.94, y: -22, drift: drifts ? -2 : 0, tilt: drifts ? 1 : 0))
 
       card("Apple Card") {
         ZStack {
           Color(white: 0.97)
           SpendingGlow()
+            .rotationEffect(.degrees(drifts ? 8 : -8))
+            .scaleEffect(1.25)
+          shine
         }
       }
       .foregroundStyle(Color(white: 0.2))
-      .offset(y: 18)
+      .modifier(Dealt(isOut: dealt > 2, scale: 1, y: 18, drift: drifts ? 3 : 0, tilt: 0))
     }
     .frame(height: 210)
     .accessibilityHidden(true)
+    .sensoryFeedback(.impact(weight: .light, intensity: 0.6), trigger: dealt) { _, dealt in dealt > 0 && !reduceMotion }
+    .task { await play() }
+  }
+
+  /// A band of light that crosses the front card once it has landed.
+  private var shine: some View {
+    LinearGradient(
+      colors: [.clear, .white.opacity(0.75), .clear],
+      startPoint: .leading, endPoint: .trailing
+    )
+    .frame(width: 90)
+    .rotationEffect(.degrees(20))
+    .offset(x: shines ? 230 : -230)
+    .blendMode(.plusLighter)
+  }
+
+  private func play() async {
+    guard !reduceMotion else {
+      dealt = 3
+      return
+    }
+    try? await Task.sleep(for: .seconds(0.35))
+    for count in 1...3 {
+      withAnimation(.spring(duration: 0.55, bounce: 0.3)) { dealt = count }
+      try? await Task.sleep(for: .seconds(0.16))
+    }
+    try? await Task.sleep(for: .seconds(0.3))
+    withAnimation(.easeInOut(duration: 0.9)) { shines = true }
+    withAnimation(.easeInOut(duration: 3.2).repeatForever(autoreverses: true)) { drifts = true }
   }
 
   private func card(_ name: String, @ViewBuilder face: () -> some View) -> some View {
@@ -98,5 +138,22 @@ private struct CashDots: View {
         }
       }
     }
+  }
+}
+
+/// A card's place: in the pile until it is dealt, then at its own height.
+private struct Dealt: ViewModifier {
+  var isOut: Bool
+  var scale: CGFloat
+  var y: CGFloat
+  var drift: CGFloat
+  var tilt: Double
+
+  func body(content: Content) -> some View {
+    content
+      .scaleEffect(isOut ? scale : 0.8)
+      .rotationEffect(.degrees(isOut ? tilt : 0))
+      .offset(y: isOut ? y + drift : 44)
+      .opacity(isOut ? 1 : 0)
   }
 }

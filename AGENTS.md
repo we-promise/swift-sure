@@ -330,7 +330,9 @@ protocols are for meaningful seams and alternate implementations.
   headline, one line, its controls, a solid-ink `SetupPrimaryButton` pinned to
   the bottom and at most one `SetupQuietButton` under it. The moving
   `SureSky` is for the paywall, Importing and Ready only; every other step is
-  the plain ground. No entrance animations; steps slide. Setup follows the
+  the plain ground. No entrance animations on the text or controls; steps slide. A
+  step's artwork may move (the Wallet cards deal in and drift), and holds
+  still under Reduce Motion. Setup follows the
   device's appearance: use `SetupPalette` (`ink`, `ground`), never `.white`
   or `.black`, and give every new sky `lightColors`.
 - Colour belongs on data, not on buttons and bars. Surfaces are flat with one
