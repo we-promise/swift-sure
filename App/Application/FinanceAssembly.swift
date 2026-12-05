@@ -10,6 +10,8 @@ struct FinanceAssembly {
   let spendingComparison: SpendingComparisonStore
   let transactionHistoryStoreFactory: TransactionHistoryStoreFactory
   let localTransactionHistoryStoreFactory: TransactionHistoryStoreFactory
+  /// Nil when the ledger file could not be opened.
+  let localLedger: (any LocalLedger)?
 
   init(
     connection services: ConnectionAssembly,
@@ -75,14 +77,16 @@ struct FinanceAssembly {
       calendar: .autoupdatingCurrent,
       now: { .now }
     )
+    let localLedger = Self.openLocalLedger()
     let localTransactionHistoryStoreFactory = TransactionHistoryStoreFactory(
-      client: Self.makeLocalTransactionHistoryClient(fallback: financeKitConnector),
+      client: Self.makeLocalTransactionHistoryClient(ledger: localLedger, fallback: financeKitConnector),
       diagnostics: diagnostics,
       diagnosticSource: .wallet,
       calendar: .autoupdatingCurrent,
       now: { .now }
     )
     remoteAssistant = repository
+    self.localLedger = localLedger
     self.financeData = financeData
     self.appleCardConnection = appleCardConnection
     self.financeKitPublisher = financeKitPublisher
@@ -95,15 +99,19 @@ struct FinanceAssembly {
     self.localTransactionHistoryStoreFactory = localTransactionHistoryStoreFactory
   }
 
-  /// On-device accounts read from the ledger. If its file cannot be opened,
-  /// they read Wallet directly, as they did before the ledger existed.
-  private static func makeLocalTransactionHistoryClient(
-    fallback: any TransactionHistoryClient
-  ) -> any TransactionHistoryClient {
+  private static func openLocalLedger() -> SwiftDataLocalLedger? {
     // Logout erases the `am.sure.insights` directory. The ledger belongs to
     // the device, not the Sure session, so it is kept outside it.
     let storeURL = URL.applicationSupportDirectory.appending(path: "am.sure.local-ledger/Ledger.store")
-    guard let ledger = try? SwiftDataLocalLedger.open(at: storeURL) else { return fallback }
+    return try? SwiftDataLocalLedger.open(at: storeURL)
+  }
+
+  /// On-device accounts read from the ledger. If its file cannot be opened,
+  /// they read Wallet directly, as they did before the ledger existed.
+  private static func makeLocalTransactionHistoryClient(
+    ledger: SwiftDataLocalLedger?, fallback: any TransactionHistoryClient
+  ) -> any TransactionHistoryClient {
+    guard let ledger else { return fallback }
     return LocalLedgerTransactionHistoryClient(
       ledger: ledger,
       importer: WalletLedgerImporter(source: FinanceKitWalletLedgerSource(), ledger: ledger, now: { .now }),

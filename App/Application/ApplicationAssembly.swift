@@ -57,6 +57,18 @@ final class ApplicationAssembly {
     subscriptionMonitoring.cancel()
   }
 
+  /// Leaves the app as it was on first launch: signs out (which revokes the
+  /// session, withdraws Wallet sync to Sure and erases settings, secrets and
+  /// downloaded data), then empties the on-device ledger that logout keeps.
+  /// iOS owns Wallet permission itself; the app cannot take that back.
+  func startOver() async {
+    await connection.connection.logOut()
+    do { try await finance.localLedger?.removeAll() }
+    catch { diagnostics.log(.cleanupFailed(.appDataReset)) }
+    finance.localTransactionHistoryStoreFactory.invalidateStores()
+    await finance.appleCardConnection.refresh()
+  }
+
   func makeFirstRun() -> FirstRunStore? {
     FirstRunAssembly(connection: connection, finance: finance).store
   }

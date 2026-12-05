@@ -9,6 +9,7 @@ struct ConnectionPresentationModifier: ViewModifier {
   var diagnostics: (any DiagnosticsControlling)? = nil
   var financeKitSync: FinanceKitSyncStore? = nil
   var wallet: AppleCardConnectionStore? = nil
+  @Environment(\.startOver) private var startOver
 
   func body(content: Content) -> some View {
     content
@@ -22,10 +23,21 @@ struct ConnectionPresentationModifier: ViewModifier {
             telemetryBuildDetails: telemetryBuildDetails, diagnostics: diagnostics,
             financeKitSync: financeKitSync, wallet: wallet
           )
+          .environment(\.startOver, closingSettings(startOver))
         case .signIn:
           SignInView(subscriptionAccess: subscriptionAccess, connection: connection,
             showConnectionSettings: { presentation = .settings })
         }
       }
+  }
+
+  /// First run is a full-screen cover, so settings has to be out of the way
+  /// before starting over brings it back.
+  private func closingSettings(_ action: (@MainActor () async -> Void)?) -> (@MainActor () async -> Void)? {
+    guard let action else { return nil }
+    return {
+      presentation = nil
+      await action()
+    }
   }
 }

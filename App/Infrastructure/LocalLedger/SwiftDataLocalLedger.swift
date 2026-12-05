@@ -95,6 +95,17 @@ actor SwiftDataLocalLedger: LocalLedger {
     return try modelContext.fetch(descriptor).map { try $0.record() }
   }
 
+  func removeAll() throws {
+    do {
+      try modelContext.delete(model: TransactionEntity.self)
+      try modelContext.delete(model: WalletCheckpointEntity.self)
+      try modelContext.save()
+    } catch {
+      modelContext.rollback()
+      throw error
+    }
+  }
+
   private func checkpointEntity() throws -> WalletCheckpointEntity? {
     try modelContext.fetch(FetchDescriptor<WalletCheckpointEntity>()).first
   }

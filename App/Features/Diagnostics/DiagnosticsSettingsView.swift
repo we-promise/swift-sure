@@ -2,6 +2,8 @@ import SwiftUI
 
 struct DiagnosticsSettingsView: View {
   var diagnostics: any DiagnosticsControlling
+  @Environment(\.startOver) private var startOver
+  @State private var confirmsStartingOver = false
 
   var body: some View {
     Form {
@@ -18,6 +20,21 @@ struct DiagnosticsSettingsView: View {
       if !diagnostics.isAvailable {
         Text("Diagnostics is not configured for this build.")
           .foregroundStyle(.secondary)
+      }
+      if let startOver {
+        Section {
+          Button("Reset onboarding", role: .destructive) { confirmsStartingOver = true }
+        } footer: {
+          Text("Signs you out, deletes everything Sure saved on this device, stops Wallet sync to Sure and shows the welcome screens again. Your Sure server, Apple Wallet and your subscription are not changed.")
+        }
+        .alert("Start over?", isPresented: $confirmsStartingOver) {
+          Button("Erase and start over", role: .destructive) {
+            Task { await startOver() }
+          }
+          Button("Cancel", role: .cancel) {}
+        } message: {
+          Text("This deletes Sure’s data on this device. It can’t be undone.")
+        }
       }
     }
     .navigationTitle("Diagnostics")

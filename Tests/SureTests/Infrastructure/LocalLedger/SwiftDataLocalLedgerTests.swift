@@ -14,6 +14,21 @@ struct SwiftDataLocalLedgerTests {
     ).isEmpty)
   }
 
+  @Test("Removing everything leaves no transactions and no checkpoint")
+  func removeAll() async throws {
+    let ledger = try SwiftDataLocalLedger.inMemory()
+    try await ledger.apply(
+      LedgerFixture.changes(upserted: [LedgerFixture.transaction(1), LedgerFixture.transaction(2)]),
+      importedAt: LedgerFixture.referenceDate
+    )
+    #expect(try await ledger.walletCheckpoint() != nil)
+
+    try await ledger.removeAll()
+
+    #expect(try await ledger.walletCheckpoint() == nil)
+    #expect(try await ledger.transactions(accountIDs: nil, in: LedgerFixture.surroundingDays).isEmpty)
+  }
+
   @Test("Applied transactions read back unchanged, newest first")
   func roundTrip() async throws {
     let ledger = try SwiftDataLocalLedger.inMemory()

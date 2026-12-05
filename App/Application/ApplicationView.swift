@@ -38,6 +38,10 @@ struct ApplicationView: View {
       makeAssistantMessageID: { UUID() },
       now: { .now }
     )
+    .environment(\.startOver) {
+      await assembly.startOver()
+      firstRun = assembly.makeFirstRun()
+    }
     .task(id: scenePhase) {
       guard scenePhase == .active else { return }
       await finance.appleCardConnection.refresh()
