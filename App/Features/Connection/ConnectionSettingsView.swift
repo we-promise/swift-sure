@@ -145,7 +145,7 @@ struct ConnectionSettingsView: View {
     #if os(iOS)
     if let diagnostics {
       NavigationLink {
-        DiagnosticsSettingsView(diagnostics: diagnostics)
+        DiagnosticsSettingsView(diagnostics: diagnostics, wallet: wallet)
       } label: {
         Label("Diagnostics", systemImage: "ladybug")
           .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)

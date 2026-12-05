@@ -2,6 +2,9 @@ import SwiftUI
 
 struct DiagnosticsSettingsView: View {
   var diagnostics: any DiagnosticsControlling
+  /// Nil where Wallet is not part of the build.
+  var wallet: AppleCardConnectionStore? = nil
+  @Environment(\.openURL) private var openURL
   @Environment(\.startOver) private var startOver
   @State private var confirmsStartingOver = false
   @AppStorage(WalletOnlyAccess.storageKey) private var walletOnlyIsOpen = false
@@ -30,6 +33,18 @@ struct DiagnosticsSettingsView: View {
         Text("Off, Apple Wallet reads “Coming soon” until a Sure server is connected. Wallet access already given is not affected.")
       }
       if let startOver {
+        #if os(iOS)
+        if wallet?.state == .authorized {
+          Section {
+            Button("Turn off Wallet access") {
+              if let settings = URL(string: UIApplication.openSettingsURLString) { openURL(settings) }
+            }
+            .accessibilityHint("Opens Sure in the Settings app")
+          } footer: {
+            Text("iOS keeps Sure’s Wallet access until you turn it off in Settings. A reset cannot remove it, so do this first for a clean start.")
+          }
+        }
+        #endif
         Section {
           Button("Reset onboarding", role: .destructive) { confirmsStartingOver = true }
         } footer: {
@@ -41,7 +56,9 @@ struct DiagnosticsSettingsView: View {
           }
           Button("Cancel", role: .cancel) {}
         } message: {
-          Text("This deletes Sure’s data on this device. It can’t be undone.")
+          Text(wallet?.state == .authorized
+            ? "This deletes Sure’s data on this device. It can’t be undone. Wallet access stays on until you turn it off in Settings."
+            : "This deletes Sure’s data on this device. It can’t be undone.")
         }
       }
     }
