@@ -16,6 +16,8 @@ struct SetupImportRow: View {
 
   var kind: SetupImportItem.Kind
   var stage: Stage
+  /// Why it failed; replaces "Couldn’t load" once the row has landed.
+  var note: String? = nil
 
   var body: some View {
     HStack(spacing: 14) {
@@ -27,15 +29,28 @@ struct SetupImportRow: View {
         .background(isDone ? FirstRunPalette.bright : SetupPalette.ink.opacity(0.1), in: Circle())
         .scaleEffect(isDone ? 1 : 0.92)
         .accessibilityHidden(true)
-      Text(title)
-        .font(SureTheme.body)
-        .foregroundStyle(SetupPalette.ink.opacity(stage == .waiting ? 0.5 : 1))
+      VStack(alignment: .leading, spacing: 2) {
+        Text(title)
+          .font(SureTheme.body)
+          .foregroundStyle(SetupPalette.ink.opacity(stage == .waiting ? 0.5 : 1))
+        if let shownNote {
+          Text(shownNote)
+            .font(SureTheme.small)
+            .foregroundStyle(SetupPalette.ink.opacity(0.65))
+            .fixedSize(horizontal: false, vertical: true)
+        }
+      }
       Spacer(minLength: 8)
       trailing
     }
     .padding(.horizontal, 16)
+    .padding(.vertical, shownNote == nil ? 0 : 10)
     .frame(minHeight: 60)
     .accessibilityElement(children: .combine)
+  }
+
+  private var shownNote: String? {
+    stage == .landed(.failed) ? note : nil
   }
 
   private var isDone: Bool {
@@ -54,9 +69,15 @@ struct SetupImportRow: View {
     case .landed(.done(let count)):
       if let count { number(count) }
     case .landed(.failed):
-      Text("Couldn’t load")
-        .font(SureTheme.small)
-        .foregroundStyle(SetupPalette.ink.opacity(0.6))
+      if shownNote == nil {
+        Text("Couldn’t load")
+          .font(SureTheme.small)
+          .foregroundStyle(SetupPalette.ink.opacity(0.6))
+      } else {
+        Image(systemName: "exclamationmark.circle.fill")
+          .foregroundStyle(SetupPalette.problem)
+          .accessibilityLabel("Failed")
+      }
     }
   }
 

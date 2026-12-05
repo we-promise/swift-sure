@@ -63,16 +63,47 @@ extension ContentView {
           default: break
           }
         }
+        var notes: [SetupImportItem.Kind: String] = [:]
+        if failed.contains(.wallet) { notes[.wallet] = Self.walletNote(sync) }
         let problem = finance.accountsError ?? finance.budgetError ?? finance.balanceSheetError
         return .init(
           accounts: finance.accounts.count,
           // The app only loads the last week; the row waits for the server's total.
           transactions: totals.transactions,
           budgets: finance.budgets.count, wallet: wallet.accounts.count, failed: failed,
-          problem: failed.isEmpty ? nil : problem
+          problem: failed.isEmpty ? nil : problem, notes: notes
         )
       }
     ))
+  }
+
+  /// Why Wallet did not reach the server, for its row in the import.
+  private static func walletNote(_ sync: FinanceKitSyncStore) -> String {
+    guard walletCanReachAServer else {
+      return String(localized: "Your accounts were read, but this test build can’t send Wallet to a server.")
+    }
+    switch sync.state {
+    case .unavailable:
+      return sync.unavailableReason == .subscriptionMissing
+        ? String(localized: "Wallet sync needs an active subscription on this iPhone.")
+        : String(localized: "Your Sure server says Wallet sync isn’t available.")
+    case .repairRequired:
+      return String(localized: "Wallet sync needs a repair. Open Accounts to fix it.")
+    case .failed(let message):
+      return message
+    default:
+      return String(localized: "Wallet sync couldn’t finish.")
+    }
+  }
+
+  /// False in builds signed without the shared container Wallet sync keeps
+  /// its uploads in.
+  private static var walletCanReachAServer: Bool {
+    #if os(iOS) && FINANCEKIT_ENABLED
+    (try? FinanceKitPublisherEnvironment.live()) != nil
+    #else
+    false
+    #endif
   }
 
   private static var walletSyncIsBuilt: Bool {

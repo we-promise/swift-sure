@@ -14,6 +14,8 @@ struct SetupImportItem: Identifiable, Equatable, Sendable {
 
   var kind: Kind
   var state: State
+  /// Why it failed, when that is known.
+  var note: String? = nil
 
   var id: Kind { kind }
 

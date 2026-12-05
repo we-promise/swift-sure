@@ -40,6 +40,8 @@ final class SetupStore {
     var failed: Set<SetupImportItem.Kind> = []
     /// Why the first thing that failed did, in words for the person.
     var problem: String?
+    /// Why one kind failed, shown on its own row.
+    var notes: [SetupImportItem.Kind: String] = [:]
 
     subscript(kind: SetupImportItem.Kind) -> Int? {
       switch kind {
@@ -121,7 +123,7 @@ final class SetupStore {
       case .running: (counts[kind] ?? 0) > 0 ? .done(count: counts[kind]) : .working
       case .finished: counts.failed.contains(kind) ? .failed : .done(count: counts[kind])
       }
-      return SetupImportItem(kind: kind, state: state)
+      return SetupImportItem(kind: kind, state: state, note: state == .failed ? counts.notes[kind] : nil)
     }
   }
 

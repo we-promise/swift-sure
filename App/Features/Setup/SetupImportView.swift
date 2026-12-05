@@ -196,7 +196,7 @@ struct SetupImportView: View {
         if index > 0 {
           Rectangle().fill(SetupPalette.ink.opacity(0.08)).frame(height: 1).padding(.leading, 60)
         }
-        SetupImportRow(kind: item.kind, stage: stage(of: item))
+        SetupImportRow(kind: item.kind, stage: stage(of: item), note: item.note)
       }
     }
     .background(SetupPalette.ink.opacity(0.06), in: RoundedRectangle(cornerRadius: 22, style: .continuous))

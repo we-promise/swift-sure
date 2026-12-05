@@ -89,11 +89,14 @@ struct UITestApp: App {
           String(scenario.dropFirst("setup-sky-".count))] ?? .forest)
       } else if scenario.hasPrefix("setup-import") {
         SetupImportView(
-          items: scenario == "setup-import-done"
+          items: scenario.hasPrefix("setup-import-done")
             ? [SetupImportItem(kind: .accounts, state: .done(count: 4)),
                SetupImportItem(kind: .transactions, state: .done(count: 1_280)),
                SetupImportItem(kind: .budgets, state: .done(count: 9)),
-               SetupImportItem(kind: .wallet, state: .done(count: 212))]
+               scenario == "setup-import-done-wallet-failed"
+                 ? SetupImportItem(kind: .wallet, state: .failed,
+                     note: "Your accounts were read, but this test build can’t send Wallet to a server.")
+                 : SetupImportItem(kind: .wallet, state: .done(count: 212))]
             : [SetupImportItem(kind: .accounts, state: .done(count: 4)),
                SetupImportItem(kind: .transactions, state: .working),
                SetupImportItem(kind: .budgets, state: .waiting),
