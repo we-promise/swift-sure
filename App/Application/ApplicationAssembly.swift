@@ -67,6 +67,9 @@ final class ApplicationAssembly {
     catch { diagnostics.log(.cleanupFailed(.appDataReset)) }
     finance.localTransactionHistoryStoreFactory.invalidateStores()
     await finance.appleCardConnection.refresh()
+    // What was unlocked may have been erased too; the paywall must know now,
+    // not at the next return from the background.
+    await connection.subscriptionAccess.refresh()
   }
 
   func makeFirstRun() -> FirstRunStore? {

@@ -34,6 +34,8 @@ final class SetupStore {
     var budgets: Int? = 0
     var wallet: Int? = 0
     var failed: Set<SetupImportItem.Kind> = []
+    /// Why the first thing that failed did, in words for the person.
+    var problem: String?
 
     subscript(kind: SetupImportItem.Kind) -> Int? {
       switch kind {
@@ -76,6 +78,7 @@ final class SetupStore {
   private let firstStep: Step
   private let environment: Environment
   private var importTask: Task<Void, Never>?
+  private var interruptedImport = false
 
   init(path: Path, environment: Environment, startingAt step: Step? = nil) {
     self.path = path
@@ -94,7 +97,8 @@ final class SetupStore {
 
   var canGoBack: Bool {
     guard !isBusy, step != firstStep else { return false }
-    return step == .server || step == .signIn || step == .secondFactor
+    // Never back to the paywall: by the server step it is paid for.
+    return step == .signIn || step == .secondFactor
   }
 
   var items: [SetupImportItem] {
@@ -120,10 +124,40 @@ final class SetupStore {
     return !items.isEmpty && items.allSatisfy { $0.state == .failed }
   }
 
-  /// The subscription became active while its step was showing.
+  /// The subscription started or stopped. Starting moves on from the
+  /// paywall; stopping part-way comes back to it, since nothing after it can
+  /// reach the server without one.
   func accessChanged() {
-    guard step == .subscribe, environment.hasAccess() else { return }
+    guard path == .server else { return }
+    if environment.hasAccess() {
+      guard step == .subscribe else { return }
+      if !environment.isSignedIn() {
+        step = .server
+      } else if interruptedImport {
+        startImport()
+      } else {
+        step = environment.walletCanBeAsked() ? .wallet : .notifications
+      }
+      interruptedImport = false
+    } else if step != .subscribe {
+      interruptedImport = step == .importing
+      importTask?.cancel()
+      importPhase = .idle
+      isBusy = false
+      step = .subscribe
+    }
+  }
+
+  /// Out of a failed import to enter the server and sign in again.
+  func signInAgain() {
+    guard step == .importing, importFailed, path == .server else { return }
+    importPhase = .idle
     step = .server
+  }
+
+  /// What the import reports when nothing came in.
+  var importProblem: String? {
+    importFailed ? environment.counts().problem : nil
   }
 
   func submitServer(_ address: String) async {
@@ -151,6 +185,7 @@ final class SetupStore {
 
   func signedIn() {
     guard step == .signIn || step == .secondFactor || step == .server else { return }
+    guard environment.hasAccess() else { return }
     step = environment.walletCanBeAsked() ? .wallet : .notifications
   }
 
@@ -159,7 +194,6 @@ final class SetupStore {
     switch step {
     case .signIn: step = .server
     case .secondFactor: step = .signIn
-    case .server: step = .subscribe
     default: break
     }
   }

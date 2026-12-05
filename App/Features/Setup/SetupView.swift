@@ -58,11 +58,22 @@ struct SetupView: View {
     case .importing:
       SetupImportView(
         items: store.items,
-        problem: store.importFailed ? String(localized: "Sure couldn’t be reached.") : nil,
+        problem: importProblem,
         retry: store.retryImport,
+        signInAgain: signInAgain,
         proceed: finish
       )
     }
+  }
+
+  private var importProblem: String? {
+    guard store.importFailed else { return nil }
+    return store.importProblem ?? String(localized: "Sure couldn’t be reached.")
+  }
+
+  private var signInAgain: (() -> Void)? {
+    guard store.path == .server else { return nil }
+    return { store.signInAgain() }
   }
 
   private var leading: SetupLeading {

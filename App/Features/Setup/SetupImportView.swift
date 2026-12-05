@@ -6,9 +6,11 @@ struct SetupImportView: View {
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   var items: [SetupImportItem]
   var sky: SureSky = .lagoon
-  /// Nothing came in; shown in place of the headline, with another go.
+  /// Nothing came in: why, shown under the headline, with another go.
   var problem: String? = nil
   var retry: () -> Void = {}
+  /// Back to the server address and sign-in; nil where there is none.
+  var signInAgain: (() -> Void)? = nil
   var proceed: () -> Void
 
   var body: some View {
@@ -21,12 +23,20 @@ struct SetupImportView: View {
         .multilineTextAlignment(.center)
         .padding(.top, 28)
         .accessibilityAddTraits(.isHeader)
+      if let problem {
+        Text(problem)
+          .font(SureTheme.body)
+          .foregroundStyle(.white.opacity(0.75))
+          .multilineTextAlignment(.center)
+          .fixedSize(horizontal: false, vertical: true)
+          .padding(.top, 10)
+      }
       Spacer(minLength: 24)
       rows
       Spacer(minLength: 24)
       if problem != nil {
         SetupPrimaryButton(title: "Try again", action: retry)
-        SetupQuietButton(title: "Open Sure anyway", action: proceed)
+        if let signInAgain { SetupQuietButton(title: "Sign in again", action: signInAgain) }
       } else {
         Button(action: proceed) {
           Text(isDone ? "Open Sure" : "Continue in the background")
@@ -49,7 +59,7 @@ struct SetupImportView: View {
   private var isDone: Bool { items.isFinished && problem == nil }
 
   private var headline: String {
-    if let problem { return problem }
+    if problem != nil { return String(localized: "Your money didn’t come in.") }
     return isDone ? String(localized: "You’re all set.") : String(localized: "Bringing in your money.")
   }
 

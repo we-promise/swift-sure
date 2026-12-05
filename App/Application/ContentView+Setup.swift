@@ -55,11 +55,13 @@ extension ContentView {
           default: break
           }
         }
+        let problem = finance.accountsError ?? finance.budgetError ?? finance.balanceSheetError
         return .init(
           accounts: finance.accounts.count,
           // The app only loads the last week; the row waits for the server's total.
           transactions: totals.transactions,
-          budgets: finance.budgets.count, wallet: wallet.accounts.count, failed: failed
+          budgets: finance.budgets.count, wallet: wallet.accounts.count, failed: failed,
+          problem: failed.isEmpty ? nil : problem
         )
       }
     ))

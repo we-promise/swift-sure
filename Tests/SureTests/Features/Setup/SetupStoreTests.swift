@@ -42,12 +42,54 @@ struct SetupStoreTests {
     #expect(store.step == .signIn)
   }
 
+  @Test func losingTheSubscriptionPartWayComesBackToThePaywall() async {
+    var hasAccess = true
+    var signedIn = false
+    let store = makeStore(hasAccess: { hasAccess }, isSignedIn: { signedIn })
+    await store.submitServer("https://sure.example")
+    signedIn = true
+    store.signedIn()
+    store.skipWallet()
+    store.skipNotifications()
+    await settle(store)
+    hasAccess = false
+    store.accessChanged()
+    #expect(store.step == .subscribe)
+    hasAccess = true
+    store.accessChanged()
+    #expect(store.step == .importing)
+  }
+
+  @Test func aFailedImportOffersSigningInAgainAndSaysWhy() async {
+    let store = makeStore(counts: {
+      .init(failed: [.accounts, .transactions, .budgets], problem: "An active subscription is required.")
+    })
+    await store.submitServer("https://sure.example")
+    store.signedIn()
+    store.skipWallet()
+    store.skipNotifications()
+    await settle(store)
+    #expect(store.importFailed)
+    #expect(store.importProblem == "An active subscription is required.")
+    store.signInAgain()
+    #expect(store.step == .server)
+  }
+
   @Test func backStopsAtTheStepSetupOpenedOn() async {
     let store = makeStore()
     #expect(!store.canGoBack)
     await store.submitServer("https://sure.example")
     #expect(store.canGoBack)
     store.back()
+    #expect(store.step == .server)
+    #expect(!store.canGoBack)
+  }
+
+  @Test func thereIsNoWayBackToThePaywallOnceBought() {
+    var hasAccess = false
+    let store = makeStore(hasAccess: { hasAccess })
+    hasAccess = true
+    store.accessChanged()
     #expect(store.step == .server)
     #expect(!store.canGoBack)
   }

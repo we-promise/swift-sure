@@ -9,6 +9,9 @@ struct SetupSignInStep: View {
   var leading: SetupLeading
   var showOtherWays: () -> Void
   @FocusState private var focus: Field?
+  /// A failure left over from before this screen, such as a sign-out, is not
+  /// this sign-in's problem and is not shown.
+  @State private var hasTried = false
 
   private enum Field { case email, password }
   private var isConnecting: Bool { connection.status == .connecting }
@@ -38,7 +41,7 @@ struct SetupSignInStep: View {
             .submitLabel(.go)
             .onSubmit(signIn)
             .setupField(isFocused: focus == .password)
-          if case .failed(let message) = connection.status { SetupProblem(message: message) }
+          if hasTried, case .failed(let message) = connection.status { SetupProblem(message: message) }
           SetupPrimaryButton(title: "Continue", isBusy: isConnecting, action: signIn)
             .disabled(!connection.canSignInWithPassword || isConnecting)
             .padding(.top, 4)
@@ -50,6 +53,9 @@ struct SetupSignInStep: View {
       },
       actions: { SetupQuietButton(title: "Use an API key", action: showOtherWays) }
     )
+    .onChange(of: connection.status) { _, status in
+      if status == .connecting { hasTried = true }
+    }
   }
 
   private var otherWays: some View {
