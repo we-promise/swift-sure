@@ -42,10 +42,9 @@ final class HomeAndPlanUITests: XCTestCase {
     let app = launch("plan-setup")
 
     XCTAssertTrue(app.staticTexts["Plan"].waitForExistence(timeout: 10))
-    XCTAssertTrue(app.staticTexts["Know what’s left before you spend it."].waitForExistence(timeout: 10))
+    XCTAssertTrue(app.staticTexts["Know what’s left to spend."].waitForExistence(timeout: 10))
     XCTAssertTrue(app.otherElements["Illustration of a monthly budget with three categories"].exists)
     XCTAssertTrue(app.buttons["Set up my Sure server"].isHittable)
-    XCTAssertTrue(app.buttons["Look around the demo first"].isHittable)
-    XCTAssertTrue(app.staticTexts["7 days free, then $0.99 a month. Apple Wallet stays free."].exists)
+    XCTAssertTrue(app.staticTexts["7 days free, then $0.99 a month."].exists)
   }
 }

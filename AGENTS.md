@@ -312,9 +312,9 @@ protocols are for meaningful seams and alternate implementations.
   where a Sure server is missing. No `ContentUnavailableView` on these screens.
 - A tab that is empty without a Sure server sells the server instead of
   showing a row. Plan does this with `PlanSetupView`: first run's lake, a
-  sample of the tab on `FirstRunGlossCard`s, one white button to set the
-  server up, the demo as the second choice and the price from
-  `FirstRunServerOffer`. It stays dark in both appearances.
+  sample of the tab on a `FirstRunGlossCard`, one headline, one white button
+  to set the server up and the price from `FirstRunServerOffer`. Nothing
+  else. It stays dark in both appearances.
 - Colour belongs on data, not on buttons and bars. Surfaces are flat with one
   large corner radius. Red is kept for what is over or wrong.
 - `SureTheme.canvas`, `ink`, `highlight` and `sureCard()` belong to the earlier

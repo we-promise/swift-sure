@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// A tilted, glossy sample budget, the Plan tab's version of first run's
-/// chart cards. The figures are an illustration, never the person's records:
+/// One tilted, glossy sample budget card, the Plan tab's version of first
+/// run's chart cards. The figures are an illustration, never the person's records:
 /// VoiceOver hears one label for the whole stage.
 struct PlanSetupArtwork: View {
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -105,17 +105,7 @@ struct PlanSetupArtwork: View {
         }
       }
       .frame(width: 290)
-      .offset(x: 56, y: 12)
-
-      FirstRunGlossCard(cornerRadius: 19, padding: 0, sheenDelay: 0.9) {
-        Label("On track", systemImage: "checkmark")
-          .font(.system(size: 13, weight: .medium))
-          .foregroundStyle(FirstRunPalette.greenDark)
-          .padding(.horizontal, 14)
-          .frame(height: 38)
-          .fixedSize()
-      }
-      .offset(x: 22, y: 232)
+      .offset(x: 56, y: 24)
     }
     .foregroundStyle(FirstRunPalette.chartInk)
     .frame(width: Self.canvas.width, height: Self.canvas.height, alignment: .topLeading)

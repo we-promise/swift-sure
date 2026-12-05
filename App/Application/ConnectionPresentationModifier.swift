@@ -16,10 +16,6 @@ struct ConnectionPresentationModifier: ViewModifier {
         connection.prepareServerSignIn()
         presentation = .signIn
       }
-      .environment(\.showDemoSignIn) {
-        connection.prepareDemoSignIn()
-        presentation = .signIn
-      }
       .environment(\.showConnectionSettings) { presentation = .settings }
       .sheet(item: $presentation) { destination in
         switch destination {
