@@ -70,6 +70,14 @@ struct SureAPIClient {
     .create(title: title)
   }
 
+  func renameChat(id: UUID, title: String) async throws {
+    try await ChatsAPIClient(transport: transport, pollingPolicy: chatPollingPolicy).rename(id: id, title: title)
+  }
+
+  func deleteChat(id: UUID) async throws {
+    try await ChatsAPIClient(transport: transport, pollingPolicy: chatPollingPolicy).delete(id: id)
+  }
+
   func sendMessage(_ content: String, chatID: UUID) async throws -> String {
     try await ChatsAPIClient(
       transport: transport,

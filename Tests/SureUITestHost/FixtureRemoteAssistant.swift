@@ -18,6 +18,8 @@ struct FixtureRemoteAssistant: RemoteAssistantClient {
 
   func createChat(title: String) async throws -> UUID { conversation.id }
   func sendMessage(_ content: String, chatID: UUID) async throws -> String { "Sure fixture response" }
+  func renameChat(id: UUID, title: String) async throws {}
+  func deleteChat(id: UUID) async throws {}
 }
 
 struct FixtureLocalAssistant: LocalAssistantResponding {
@@ -30,4 +32,6 @@ actor FixtureAssistantHistory: LocalAssistantHistory {
   func load(scope: String?) -> [AssistantConversationDetail] { Array(conversations.values) }
   func lease() -> Int { 0 }
   func save(_ detail: AssistantConversationDetail, scope: String?, lease: Int) { conversations[detail.conversation.id] = detail }
+  func rename(id: UUID, title: String, scope: String?, lease: Int) { conversations[id]?.conversation.title = title }
+  func delete(id: UUID, scope: String?, lease: Int) { conversations[id] = nil }
 }

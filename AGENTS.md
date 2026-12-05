@@ -415,6 +415,13 @@ protocols are for meaningful seams and alternate implementations.
   system names. To add one: an SVG on a 24 grid, a template imageset, and a
   line in `SureSymbol.assets`. Chevrons, ticks, search, refresh, warnings,
   the Apple logo and passkey marks stay system symbols.
+- Confirm a destructive action with `ConfirmSheet`, never the system's
+  `confirmationDialog` or `alert`. A sheet that asks for text follows the
+  same shape (`AssistantRenameSheet`): `SheetButtonStyle` buttons and
+  `sheetHeight` so it is as tall as its words.
+- A chat is renamed and deleted from its card in the list: the "…" button
+  or a long press. Sure chats go through `PATCH` and `DELETE
+  /api/v1/chats/:id`; on-device chats through `LocalAssistantHistory`.
 - Chat is the one screen with the wordmark's green on a control:
   `SureTheme.chat` for what the person says and for Send, `chatReply` for
   replies. A reply on its way is a small three-dot bubble.

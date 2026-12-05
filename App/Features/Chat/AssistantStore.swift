@@ -16,6 +16,8 @@ final class AssistantStore {
   var conversationErrorMessage: String?
   var historyErrorMessage: String?
   var localHistoryLoadFailed = false
+  /// Why the last rename or delete did not happen.
+  var historyActionError: String?
   private var chatID: UUID?
   private(set) var selectedConversationID: UUID?
   private(set) var selectedLocalConversationID: UUID?
@@ -253,13 +255,78 @@ final class AssistantStore {
     }
   }
 
+  // MARK: Renaming and deleting
+
+  /// Gives a chat a new name, on this device or on Sure. Returns whether it worked.
+  @discardableResult
+  func rename(_ id: UUID, isLocal: Bool, to newTitle: String) async -> Bool {
+    let title = AssistantConversation.abridgedTitle(newTitle, limit: 80)
+    guard isCurrentSession, !isResponding,
+          !newTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return false }
+    historyActionError = nil
+    do {
+      if isLocal {
+        let lease = await localHistory.lease()
+        try await localHistory.rename(id: id, title: title, scope: historyScope(), lease: lease)
+        try await localHistory.rename(id: id, title: title, scope: nil, lease: lease)
+        guard isCurrentSession else { return false }
+        if let index = localConversations.firstIndex(where: { $0.conversation.id == id }) {
+          localConversations[index].conversation.title = title
+        }
+      } else {
+        try await remoteAssistant.renameChat(id: id, title: title)
+        guard isCurrentSession else { return false }
+        if let index = conversations.firstIndex(where: { $0.id == id }) {
+          conversations[index].title = title
+        }
+      }
+      return true
+    } catch {
+      if !Self.isCancellation(error), isCurrentSession {
+        historyActionError = String(localized: "Couldn’t rename this chat.")
+      }
+      return false
+    }
+  }
+
+  /// Deletes a chat for good. If it is the open one, Chat goes to a new chat.
+  @discardableResult
+  func delete(_ id: UUID, isLocal: Bool) async -> Bool {
+    guard isCurrentSession, !isResponding else { return false }
+    historyActionError = nil
+    do {
+      if isLocal {
+        let lease = await localHistory.lease()
+        try await localHistory.delete(id: id, scope: historyScope(), lease: lease)
+        try await localHistory.delete(id: id, scope: nil, lease: lease)
+        guard isCurrentSession else { return false }
+        localConversations.removeAll { $0.conversation.id == id }
+        if selectedLocalConversationID == id { startNewConversation() }
+      } else {
+        try await remoteAssistant.deleteChat(id: id)
+        guard isCurrentSession else { return false }
+        conversations.removeAll { $0.id == id }
+        if selectedConversationID == id || chatID == id { startNewConversation() }
+      }
+      return true
+    } catch {
+      if !Self.isCancellation(error), isCurrentSession {
+        historyActionError = String(localized: "Couldn’t delete this chat.")
+      }
+      return false
+    }
+  }
+
   private func saveLocalConversation(scope: String?, lease: Int) async {
     // Skip the static greeting so it doesn't become part of the saved transcript.
     let transcript = Array(messages.dropFirst())
     guard let first = transcript.first, let last = transcript.last else { return }
+    let id = selectedLocalConversationID ?? first.id
+    // A chat keeps the name it was given; only a new one is named after its question.
+    let existingTitle = localConversations.first { $0.conversation.id == id }?.conversation.title
     let summary = AssistantConversation(
-      id: selectedLocalConversationID ?? first.id,
-      title: conversationTitle(for: first.content),
+      id: id,
+      title: existingTitle ?? conversationTitle(for: first.content),
       updatedAt: last.date
     )
     let detail = AssistantConversationDetail(conversation: summary, messages: transcript)

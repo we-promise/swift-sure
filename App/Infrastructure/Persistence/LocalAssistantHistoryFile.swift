@@ -28,6 +28,22 @@ actor LocalAssistantHistoryFile: LocalAssistantHistory {
     try ProtectedLocalFileWriter().write(JSONEncoder().encode(details), to: file(for: scope))
   }
 
+  func rename(id: UUID, title: String, scope: String?, lease: Int) throws {
+    guard lease == generation else { throw CancellationError() }
+    var details = try load(scope: scope)
+    guard let index = details.firstIndex(where: { $0.conversation.id == id }) else { return }
+    details[index].conversation.title = title
+    try ProtectedLocalFileWriter().write(JSONEncoder().encode(details), to: file(for: scope))
+  }
+
+  func delete(id: UUID, scope: String?, lease: Int) throws {
+    guard lease == generation else { throw CancellationError() }
+    var details = try load(scope: scope)
+    guard details.contains(where: { $0.conversation.id == id }) else { return }
+    details.removeAll { $0.conversation.id == id }
+    try ProtectedLocalFileWriter().write(JSONEncoder().encode(details), to: file(for: scope))
+  }
+
   func removeAll() throws {
     // A reply that started before logout must not recreate erased history.
     generation &+= 1

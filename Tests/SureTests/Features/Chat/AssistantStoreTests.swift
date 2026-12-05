@@ -113,6 +113,74 @@ struct AssistantStoreTests {
     ])
   }
 
+  @Test("A Sure chat can be renamed and deleted, and deleting the open one starts a new chat")
+  func renameAndDeleteRemote() async {
+    let conversation = AssistantConversation(
+      id: deterministicUUID(7), title: "Old name", updatedAt: Date(timeIntervalSince1970: 1_700_000_100)
+    )
+    let detail = AssistantConversationDetail(conversation: conversation, messages: [
+      AssistantMessage(id: deterministicUUID(8), role: .user, content: "Hi", date: conversation.updatedAt)
+    ])
+    let remote = RemoteAssistantSpy(conversations: [conversation], details: [conversation.id: detail])
+    let store = makeStore(connection: AssistantConnectionStub(isConfigured: true), remoteAssistant: remote)
+    await store.refreshConversations()
+    await store.selectConversation(conversation)
+
+    #expect(await store.rename(conversation.id, isLocal: false, to: "  New name  "))
+    #expect(store.conversations.map(\.title) == ["New name"])
+    #expect(await remote.renamed == [conversation.id: "New name"])
+    #expect(await !store.rename(conversation.id, isLocal: false, to: "   "))
+
+    await remote.failChanges()
+    #expect(await !store.delete(conversation.id, isLocal: false))
+    #expect(store.conversations.count == 1)
+    #expect(store.historyActionError != nil)
+  }
+
+  @Test("Deleting the open Sure chat removes it and opens a new chat")
+  func deleteOpenRemote() async {
+    let conversation = AssistantConversation(
+      id: deterministicUUID(7), title: "Old name", updatedAt: Date(timeIntervalSince1970: 1_700_000_100)
+    )
+    let detail = AssistantConversationDetail(conversation: conversation, messages: [
+      AssistantMessage(id: deterministicUUID(8), role: .user, content: "Hi", date: conversation.updatedAt)
+    ])
+    let remote = RemoteAssistantSpy(conversations: [conversation], details: [conversation.id: detail])
+    let store = makeStore(connection: AssistantConnectionStub(isConfigured: true), remoteAssistant: remote)
+    await store.refreshConversations()
+    await store.selectConversation(conversation)
+
+    #expect(await store.delete(conversation.id, isLocal: false))
+    #expect(store.conversations.isEmpty)
+    #expect(await remote.deleted == [conversation.id])
+    #expect(!store.hasOpenChat)
+  }
+
+  @Test("An on-device chat keeps its new name through the next message, and can be deleted")
+  func renameAndDeleteLocal() async throws {
+    let history = TestLocalAssistantHistory()
+    let connection = AssistantConnectionStub(isConfigured: false)
+    let store = makeStore(connection: connection, localHistory: history)
+    store.draft = "First local chat"
+    await store.send(to: .localModel)
+    let id = try #require(store.selectedLocalConversationID)
+
+    #expect(await store.rename(id, isLocal: true, to: "Groceries"))
+    store.draft = "A follow-up"
+    await store.send(to: .localModel)
+    #expect(store.localConversations.map(\.conversation.title) == ["Groceries"])
+
+    let reopened = makeStore(connection: connection, localHistory: history)
+    await reopened.refreshHistory()
+    #expect(reopened.localConversations.map(\.conversation.title) == ["Groceries"])
+
+    #expect(await store.delete(id, isLocal: true))
+    #expect(store.localConversations.isEmpty)
+    #expect(!store.hasOpenChat)
+    await reopened.refreshHistory()
+    #expect(reopened.localConversations.isEmpty)
+  }
+
   @Test("Previously saved on-device chats reopen newest first without Sure")
   func localConversationHistory() async throws {
     let history = TestLocalAssistantHistory()
@@ -428,6 +496,15 @@ private actor TestLocalAssistantHistory: LocalAssistantHistory {
     details[scope, default: []].removeAll { $0.conversation.id == detail.conversation.id }
     details[scope, default: []].append(detail)
   }
+
+  func rename(id: UUID, title: String, scope: String?, lease: Int) {
+    guard let index = details[scope]?.firstIndex(where: { $0.conversation.id == id }) else { return }
+    details[scope]?[index].conversation.title = title
+  }
+
+  func delete(id: UUID, scope: String?, lease: Int) {
+    details[scope]?.removeAll { $0.conversation.id == id }
+  }
 }
 
 private final class AssistantConnectionStub: ConnectionStateProviding {
@@ -492,6 +569,22 @@ private actor RemoteAssistantSpy: RemoteAssistantClient {
     return "Sure answered: \(content)"
   }
 
+  private(set) var renamed: [UUID: String] = [:]
+  private(set) var deleted: [UUID] = []
+  private var failsChanges = false
+
+  func failChanges() { failsChanges = true }
+
+  func renameChat(id: UUID, title: String) async throws {
+    if failsChanges { throw AssistantTestFailure.expected }
+    renamed[id] = title
+  }
+
+  func deleteChat(id: UUID) async throws {
+    if failsChanges { throw AssistantTestFailure.expected }
+    deleted.append(id)
+  }
+
   func snapshot() -> RemoteAssistantSnapshot {
     RemoteAssistantSnapshot(
       createChatCount: createChatCount,
@@ -503,6 +596,9 @@ private actor RemoteAssistantSpy: RemoteAssistantClient {
 }
 
 private actor SessionSwitchRemoteAssistant: RemoteAssistantClient {
+  func renameChat(id: UUID, title: String) async throws {}
+  func deleteChat(id: UUID) async throws {}
+
   private(set) var createCount = 0
   private var messageCount = 0
   private var firstMessageContinuation: CheckedContinuation<Void, Never>?
@@ -549,6 +645,9 @@ private actor SessionSwitchRemoteAssistant: RemoteAssistantClient {
 }
 
 private actor SuspendedChatCreationRemoteAssistant: RemoteAssistantClient {
+  func renameChat(id: UUID, title: String) async throws {}
+  func deleteChat(id: UUID) async throws {}
+
   private var createCount = 0
   private var messages: [String] = []
   private var chatIDs: [UUID] = []

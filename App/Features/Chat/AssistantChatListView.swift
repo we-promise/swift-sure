@@ -7,6 +7,8 @@ struct AssistantChatListView: View {
   var store: AssistantStore
   /// Called once a chat is picked, with the Sure chat when it is one of Sure's.
   var open: (AssistantConversation?) -> Void
+  @State private var renaming: Entry?
+  @State private var deleting: Entry?
 
   var body: some View {
     ScrollView {
@@ -25,11 +27,37 @@ struct AssistantChatListView: View {
     #endif
     .refreshable { await store.refreshHistory() }
     .task { await store.refreshHistory() }
+    .sheet(item: $renaming) { entry in
+      AssistantRenameSheet(current: entry.conversation.title) { title in
+        Task { await store.rename(entry.id, isLocal: entry.isLocal, to: title) }
+      }
+    }
+    .sheet(item: $deleting) { entry in
+      ConfirmSheet(
+        title: "Delete this chat?",
+        message: entry.isLocal
+          ? "It is removed from this device and can’t be brought back."
+          : "It is removed from your Sure server and can’t be brought back.",
+        action: "Delete chat"
+      ) {
+        Task { await store.delete(entry.id, isLocal: entry.isLocal) }
+      }
+    }
+  }
+
+  /// Rename and Delete, for a card's menu button and for a long press on it.
+  @ViewBuilder
+  private func actions(for entry: Entry) -> some View {
+    Button("Rename", systemImage: "pencil") { renaming = entry }
+    Button("Delete", systemImage: "trash", role: .destructive) { deleting = entry }
   }
 
   @ViewBuilder
   private var chats: some View {
     let entries = entries
+    if let message = store.historyActionError {
+      Notice(message)
+    }
     ForEach(AssistantChatPeriod.allCases, id: \.self) { period in
       let inPeriod = entries.filter { period == AssistantChatPeriod(of: $0.conversation.updatedAt, now: .now, calendar: .current) }
       if !inPeriod.isEmpty {
@@ -56,6 +84,21 @@ struct AssistantChatListView: View {
           .buttonStyle(CardPressStyle())
           .disabled(isBusy)
           .accessibilityIdentifier("assistant-history-\(entry.id)")
+          .contextMenu { actions(for: entry) }
+          .overlay(alignment: .topTrailing) {
+            Menu {
+              actions(for: entry)
+            } label: {
+              Image(systemName: "ellipsis")
+                .font(SureTheme.glyph)
+                .foregroundStyle(SureTheme.muted)
+                .frame(width: 44, height: 44)
+                .contentShape(.rect)
+            }
+            .disabled(isBusy)
+            .accessibilityLabel("More for \(entry.conversation.title)")
+            .accessibilityIdentifier("assistant-history-menu-\(entry.id)")
+          }
         }
       }
     }

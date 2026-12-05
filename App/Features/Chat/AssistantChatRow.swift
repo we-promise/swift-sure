@@ -17,6 +17,8 @@ struct AssistantChatRow: View {
         .foregroundStyle(SureTheme.text)
         .lineLimit(2)
         .multilineTextAlignment(.leading)
+        // Room for the list's menu button in the corner.
+        .padding(.trailing, 32)
       if let preview, !preview.isEmpty {
         Text(preview)
           .font(SureTheme.small)

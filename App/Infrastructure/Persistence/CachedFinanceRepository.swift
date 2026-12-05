@@ -49,6 +49,18 @@ final class CachedFinanceRepository: RemoteAssistantClient, FinanceDataClient, T
     guard scope == currentScope else { throw CancellationError() }
     return id
   }
+  func renameChat(id: UUID, title: String) async throws {
+    guard let remote else { throw DataFailure.unavailable }
+    let permit = try gate.permit(for: identity()?.0)
+    try await remote.renameChat(id: id, title: title)
+    try gate.validate(permit, for: identity()?.0)
+  }
+  func deleteChat(id: UUID) async throws {
+    guard let remote else { throw DataFailure.unavailable }
+    let permit = try gate.permit(for: identity()?.0)
+    try await remote.deleteChat(id: id)
+    try gate.validate(permit, for: identity()?.0)
+  }
   func sendMessage(_ content: String, chatID: UUID) async throws -> String {
     guard let remote else { throw DataFailure.unavailable }
     let permit = try gate.permit(for: identity()?.0)
