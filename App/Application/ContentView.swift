@@ -83,6 +83,17 @@ struct ContentView: View {
   // Follows Sure on the web: Home holds the money you have, Plan holds what is
   // coming. Accounts has no tab; Home and More both lead to it.
   private var appTabs: some View {
+    tabs.environment(\.accountNames, accountNames)
+  }
+
+  /// Sure's accounts and Wallet's, by identifier.
+  private var accountNames: [UUID: String] {
+    var names = Dictionary(appleCardConnection.accounts.map { ($0.id, $0.name) }, uniquingKeysWith: { first, _ in first })
+    for account in financeData.accounts { names[account.id] = account.name }
+    return names
+  }
+
+  private var tabs: some View {
     TabView(selection: $selection) {
       Tab("Home", systemImage: "house", value: .home) {
         OverviewView(

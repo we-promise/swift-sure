@@ -339,6 +339,10 @@ protocols are for meaningful seams and alternate implementations.
   above the content. Do not use `.searchable` directly; its bar is always on
   screen and it pulls the other actions out of the Duo's side strip.
 - Settings has one way in, the row in More. No gear on the tab screens.
+- A transaction row opens `TransactionDetailView`. Lists of transactions are
+  `TransactionRows`, which makes each row a link; do not place a bare
+  `TransactionRow` in a list. What the detail screen can say comes from
+  `FinanceTransaction.detail`, filled by each source's mapper.
 
 ## Local ledger
 

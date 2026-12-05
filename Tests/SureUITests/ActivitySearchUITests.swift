@@ -41,6 +41,27 @@ final class ActivitySearchUITests: XCTestCase {
   }
 
   @MainActor
+  func testATransactionOpensItsDetailAndLeadsToOthersLikeIt() {
+    continueAfterFailure = false
+    let app = launchActivity()
+    let row = app.buttons["Blue Bottle Coffee, Food & Drink, -$6.50"]
+    XCTAssertTrue(row.waitForExistence(timeout: 10))
+    row.tap()
+
+    XCTAssertTrue(app.navigationBars["Transaction"].waitForExistence(timeout: 5))
+    XCTAssertTrue(app.staticTexts["Date, Thursday, February 15, 2024"].exists)
+    XCTAssertTrue(app.staticTexts["Account, Sure Checking"].exists)
+    XCTAssertTrue(app.staticTexts["Tags, Work"].exists)
+    XCTAssertTrue(app.staticTexts["With Sam"].exists)
+
+    // The other visit to the same place opens its own detail.
+    XCTAssertTrue(app.staticTexts["Also at Blue Bottle Coffee"].exists)
+    app.buttons["Blue Bottle Coffee, Food & Drink · Feb 8, -$9.25"].tap()
+    XCTAssertTrue(app.staticTexts["Date, Thursday, February 8, 2024"].waitForExistence(timeout: 5))
+    XCTAssertFalse(app.staticTexts["With Sam"].exists)
+  }
+
+  @MainActor
   private func launchActivity() -> XCUIApplication {
     let app = XCUIApplication()
     app.launchEnvironment["SURE_SCENARIO"] = "activity"

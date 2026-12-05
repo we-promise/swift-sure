@@ -156,13 +156,9 @@ struct OverviewView: View {
           .frame(maxWidth: .infinity, alignment: .leading)
           .cardSurface()
       } else {
-        VStack(spacing: 0) {
-          ForEach(Array(transactions.prefix(5).enumerated()), id: \.element.id) { index, transaction in
-            if index > 0 { RowRule(inset: .tile) }
-            TransactionRow(transaction: transaction, showsDate: true)
-          }
-        }
-        .rowGroup()
+        TransactionRows(
+          transactions: Array(transactions.prefix(5)), siblings: data.transactions, showsDate: true
+        )
         if isDownloaded {
           Text("Downloaded earlier. Refresh to check for newer ones.")
             .font(SureTheme.small)

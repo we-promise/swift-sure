@@ -68,6 +68,37 @@ struct FinancePresentationMappingTests {
     #expect(transaction.accountID == accountID)
   }
 
+  @Test("Carries the account, merchant, notes and tags for the detail screen")
+  func transactionDetail() throws {
+    let currency = try #require(CurrencyCode("USD"))
+    var record = TransactionRecord(
+      id: try #require(UUID(uuidString: "00000000-0000-4000-8000-000000000905")),
+      accountID: try #require(UUID(uuidString: "00000000-0000-4000-8000-000000000906")),
+      accountName: "Everyday Checking",
+      name: "SQ *BLUE BOTTLE",
+      categoryName: "Coffee",
+      merchantName: "Blue Bottle Coffee",
+      date: try LocalDate(year: 2026, month: 8, day: 28),
+      signedAmount: Money(minorUnits: -650, currency: currency),
+      classification: .expense,
+      notes: "  With Sam  \n",
+      tags: ["Work", "Reimbursable"]
+    )
+
+    let detail = try FinancePresentationMapping.transaction(from: record).detail
+    #expect(detail == TransactionDetail(
+      source: .sure, accountName: "Everyday Checking", merchantName: "Blue Bottle Coffee",
+      notes: "With Sam", tags: ["Work", "Reimbursable"]
+    ))
+
+    // A merchant that only repeats the title, and blank notes, add nothing.
+    record.merchantName = "SQ *BLUE BOTTLE"
+    record.notes = "   "
+    let plain = try FinancePresentationMapping.transaction(from: record).detail
+    #expect(plain.merchantName == nil)
+    #expect(plain.notes == nil)
+  }
+
   @Test("Rejects a classification whose sign contradicts the contract")
   func inconsistentTransactionSign() throws {
     let currency = try #require(CurrencyCode("USD"))

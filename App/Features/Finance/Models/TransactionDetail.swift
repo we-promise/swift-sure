@@ -1,0 +1,21 @@
+import Foundation
+
+/// What is known about a transaction beyond its row in a list. Every part is
+/// optional: Sure and Apple Wallet each know different things.
+struct TransactionDetail: Equatable, Sendable {
+  enum Source: String, Equatable, Sendable {
+    case sure
+    case wallet
+  }
+
+  var source: Source?
+  var accountName: String?
+  /// The merchant, when the transaction's title is something else.
+  var merchantName: String?
+  /// The bank's own line for the transaction, when the title is the merchant.
+  var statementDescription: String?
+  var notes: String?
+  var tags: [String] = []
+  /// Authorized or pending: the amount can still change.
+  var isPending = false
+}

@@ -175,6 +175,7 @@ struct FinanceKitAppleCardConnector: AppleCardConnecting, TransactionHistoryClie
       amount: transaction.transactionAmount.amount,
       currencyCode: transaction.transactionAmount.currencyCode,
       isCredit: transaction.creditDebitIndicator == .credit,
+      isPending: LocalLedgerTransactionStatus(transaction.status).isPending,
       calendar: calendar
     )
   }

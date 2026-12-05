@@ -187,6 +187,18 @@ private struct TransactionPayload: Codable {
   var amount: MoneyPayload
   var kind: String
   var accountID: UUID
+  /// Absent in snapshots written before transactions carried detail.
+  var detail: DetailPayload?
+
+  struct DetailPayload: Codable {
+    var source: String?
+    var accountName: String?
+    var merchantName: String?
+    var statementDescription: String?
+    var notes: String?
+    var tags: [String]?
+    var isPending: Bool?
+  }
 
   init(_ transaction: FinanceTransaction) {
     id = transaction.id
@@ -200,6 +212,16 @@ private struct TransactionPayload: Codable {
     case .expense: "expense"
     }
     accountID = transaction.accountID
+    let source = transaction.detail
+    detail = source == TransactionDetail() ? nil : DetailPayload(
+      source: source.source?.rawValue,
+      accountName: source.accountName,
+      merchantName: source.merchantName,
+      statementDescription: source.statementDescription,
+      notes: source.notes,
+      tags: source.tags.isEmpty ? nil : source.tags,
+      isPending: source.isPending ? true : nil
+    )
   }
 
   func transaction() throws -> FinanceTransaction {
@@ -217,7 +239,18 @@ private struct TransactionPayload: Codable {
       date: date,
       amount: try amount.money(),
       kind: transactionKind,
-      accountID: accountID
+      accountID: accountID,
+      detail: detail.map { payload in
+        TransactionDetail(
+          source: payload.source.flatMap(TransactionDetail.Source.init(rawValue:)),
+          accountName: payload.accountName,
+          merchantName: payload.merchantName,
+          statementDescription: payload.statementDescription,
+          notes: payload.notes,
+          tags: payload.tags ?? [],
+          isPending: payload.isPending ?? false
+        )
+      } ?? TransactionDetail()
     )
   }
 }

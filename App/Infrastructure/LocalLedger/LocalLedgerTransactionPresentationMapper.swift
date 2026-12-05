@@ -13,6 +13,7 @@ struct LocalLedgerTransactionPresentationMapper {
       amount: transaction.amount.decimalValue,
       currencyCode: transaction.amount.currency.rawValue,
       isCredit: transaction.isCredit,
+      isPending: transaction.status.isPending,
       calendar: calendar
     )
   }

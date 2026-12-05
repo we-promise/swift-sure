@@ -9,6 +9,9 @@ enum LocalLedgerTransactionStatus: String, CaseIterable, Equatable, Sendable {
   case rejected
   case unknown
 
+  /// Not settled yet, so the amount can still change.
+  var isPending: Bool { self == .authorized || self == .pending }
+
   /// Memo and rejected entries never moved money, so account activity leaves
   /// them out. An unrecognized status is left out rather than guessed at.
   var countsAsActivity: Bool {

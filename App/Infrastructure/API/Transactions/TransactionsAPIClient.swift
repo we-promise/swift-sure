@@ -107,12 +107,15 @@ struct TransactionsAPIClient {
     return TransactionRecord(
       id: dto.id,
       accountID: dto.account.id,
+      accountName: dto.account.name,
       name: dto.name,
       categoryName: dto.category?.name,
       merchantName: dto.merchant?.name,
       date: dto.date,
       signedAmount: Money(minorUnits: signedMinorUnits, currency: currency),
-      classification: classification
+      classification: classification,
+      notes: dto.notes,
+      tags: dto.tags.map(\.name)
     )
   }
 }

@@ -9,6 +9,7 @@ struct FinanceTransaction: Equatable, Identifiable {
   var amount: Money
   var kind: TransactionKind
   var accountID: UUID
+  var detail = TransactionDetail()
 
   var signedAmount: Money {
     switch kind {

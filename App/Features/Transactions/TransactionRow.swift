@@ -28,7 +28,7 @@ struct TransactionRow: View {
             .lineLimit(1)
         }
       } amount: {
-        Text(amount)
+        Text(transaction.displayAmount)
           .font(SureTheme.bodyStrong)
           .monospacedDigit()
           .foregroundStyle(transaction.kind == .income ? SureTheme.positive : SureTheme.text)
@@ -42,12 +42,18 @@ struct TransactionRow: View {
   }
 
   private var detail: String {
-    guard showsDate else { return transaction.category }
-    return "\(transaction.category) · \(FinanceFormatters.monthAndDay(transaction.date))"
+    var parts = [transaction.category]
+    if transaction.detail.isPending { parts.append(String(localized: "Pending")) }
+    if showsDate { parts.append(FinanceFormatters.monthAndDay(transaction.date)) }
+    return parts.joined(separator: " · ")
   }
+}
 
-  private var amount: String {
-    let formatted = FinanceFormatters.currency(transaction.signedAmount)
-    return transaction.kind == .income && transaction.amount.minorUnits > 0 ? "+\(formatted)" : formatted
+extension FinanceTransaction {
+  /// The signed amount as lists and the detail screen show it: money in
+  /// carries a plus sign.
+  var displayAmount: String {
+    let formatted = FinanceFormatters.currency(signedAmount)
+    return kind == .income && amount.minorUnits > 0 ? "+\(formatted)" : formatted
   }
 }

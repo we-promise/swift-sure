@@ -151,13 +151,7 @@ struct TransactionsView: View {
             .foregroundStyle(SureTheme.muted)
             .padding(.horizontal, 4)
             .accessibilityAddTraits(.isHeader)
-          VStack(spacing: 0) {
-            ForEach(Array(day.transactions.enumerated()), id: \.element.id) { index, transaction in
-              if index > 0 { RowRule(inset: .tile) }
-              TransactionRow(transaction: transaction)
-            }
-          }
-          .rowGroup()
+          TransactionRows(transactions: day.transactions, siblings: store.transactions)
         }
       }
     }
