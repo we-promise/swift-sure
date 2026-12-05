@@ -1,8 +1,61 @@
 # Sure for Apple platforms
 
-The native SwiftUI client for [Sure](https://github.com/we-promise/sure), the
+The native SwiftUI app for [Sure](https://github.com/we-promise/sure), the
 open source personal finance app. It runs on iPhone, iPad, Mac and Apple
-Watch, and is built with Bitrig from one `Project.json`.
+Watch.
+
+## Install
+
+### TestFlight
+
+**Coming soon.** The invite link will go here.
+
+### Build it yourself
+
+<details>
+<summary>For developers: build and run from source</summary>
+
+Requires Xcode 26.2 or later and
+[XcodeGen](https://github.com/yonaskolb/XcodeGen). CI builds with Xcode 26.2,
+so newer SDK APIs are off limits. Deployment targets are iOS 18, macOS 15 and
+watchOS 11.
+
+```sh
+xcodegen generate --spec Project.json
+open Sure.xcodeproj
+```
+
+Choose the `Sure` or `Sure Watch` scheme. The generated project and
+Info.plists are not committed; run XcodeGen again after changing
+`Project.json` or moving files.
+
+Telemetry is off in a local build unless you supply your own keys: copy
+`Config/Debug.local.example.xcconfig` to `Config/Debug.local.xcconfig`.
+
+**Tests**
+
+```sh
+swiftlint lint --strict --quiet
+
+# Unit and contract tests (also run this on a macOS destination)
+xcodebuild -project Sure.xcodeproj -scheme Sure \
+  -destination 'platform=iOS Simulator,name=iPhone 17 Pro' \
+  CODE_SIGNING_ALLOWED=NO test
+
+# Production views on in-memory fixtures
+xcodebuild -project Sure.xcodeproj -scheme 'Sure UI Host' \
+  -destination 'platform=iOS Simulator,name=iPhone 17 Pro' \
+  CODE_SIGNING_ALLOWED=NO test
+```
+
+The `Sure Watch` scheme tests Watch state on a paired Watch simulator. All
+tests are offline. Anything involving real Wallet data needs a physical
+iPhone: [Docs/FinanceKitDeviceTesting.md](Docs/FinanceKitDeviceTesting.md).
+
+CI, versions and TestFlight uploads are in
+[Docs/Releasing.md](Docs/Releasing.md).
+
+</details>
 
 ## What it does
 
@@ -26,7 +79,16 @@ Five tabs:
 
 The Watch app shows insights sent from the phone.
 
-### Signing in
+## Price
+
+Apple Wallet on the device, the demo and the on-device assistant are free.
+Connecting to your own Sure server needs Sure Sync: $0.99 a month or $9.99 a
+year in the US, with a one-week trial and Family Sharing.
+
+## More detail
+
+<details>
+<summary>Signing in</summary>
 
 Setup asks for the server address, checks it answers, then offers what that
 server offers: a passkey (OAuth with PKCE, through Sure, with Face ID or Touch
@@ -34,18 +96,22 @@ ID), email and password with a two-factor code, or the server's own single
 sign-on providers. A read/write API key is the fallback. The server address
 and credentials are stored together in the Keychain.
 
-### Subscription
+</details>
 
-Sure Sync is a StoreKit 2 subscription with no billing server: $0.99 a month
-or $9.99 a year in the US, a one-week trial, and Family Sharing. It unlocks
-connecting to any Sure server other than the demo. Apple Wallet on the device,
-the demo and the on-device assistant are free.
+<details>
+<summary>How the subscription behaves</summary>
+
+Sure Sync is a StoreKit 2 subscription with no billing server. It unlocks
+connecting to any Sure server other than the demo.
 
 Cancelling keeps access until Apple's entitlement end date. After that the app
 stops talking to the server but keeps the sign-in and what it downloaded.
 Details: [Docs/PurchaseAccessPlan.md](Docs/PurchaseAccessPlan.md).
 
-### Apple Wallet
+</details>
+
+<details>
+<summary>Apple Wallet</summary>
 
 Wallet accounts are read on the device through FinanceKit and need no
 subscription and no Sure login. Their transactions are copied into a local
@@ -58,7 +124,10 @@ active. Sync while the app is closed is built as an iOS 26 extension, but its
 signing and delivery on a real device are not verified yet
 ([Docs/FinanceKitSyncArchitecture.md](Docs/FinanceKitSyncArchitecture.md)).
 
-### Privacy
+</details>
+
+<details>
+<summary>Privacy and telemetry</summary>
 
 The iPhone and iPad app sends usage events to PostHog and crash reports to
 Sentry, both on by default and both switched off under **More → Settings →
@@ -67,48 +136,10 @@ chat text. Mac and Watch send nothing. See
 [Docs/Analytics.md](Docs/Analytics.md) and
 [Docs/Diagnostics.md](Docs/Diagnostics.md).
 
-## Run it
+</details>
 
-Requires Xcode 26.2 or later and
-[XcodeGen](https://github.com/yonaskolb/XcodeGen). CI builds with Xcode 26.2,
-so newer SDK APIs are off limits. Deployment targets are iOS 18, macOS 15 and
-watchOS 11.
-
-```sh
-xcodegen generate --spec Project.json
-open Sure.xcodeproj
-```
-
-Choose the `Sure` or `Sure Watch` scheme. The generated project and
-Info.plists are not committed; run XcodeGen again after changing
-`Project.json` or moving files.
-
-Telemetry is off in a local build unless you supply your own keys: copy
-`Config/Debug.local.example.xcconfig` to `Config/Debug.local.xcconfig`.
-
-## Test it
-
-```sh
-swiftlint lint --strict --quiet
-
-# Unit and contract tests (also run this on a macOS destination)
-xcodebuild -project Sure.xcodeproj -scheme Sure \
-  -destination 'platform=iOS Simulator,name=iPhone 17 Pro' \
-  CODE_SIGNING_ALLOWED=NO test
-
-# Production views on in-memory fixtures
-xcodebuild -project Sure.xcodeproj -scheme 'Sure UI Host' \
-  -destination 'platform=iOS Simulator,name=iPhone 17 Pro' \
-  CODE_SIGNING_ALLOWED=NO test
-```
-
-The `Sure Watch` scheme tests Watch state on a paired Watch simulator. All
-tests are offline. Anything involving real Wallet data needs a physical
-iPhone: [Docs/FinanceKitDeviceTesting.md](Docs/FinanceKitDeviceTesting.md).
-
-CI, versions and TestFlight are in [Docs/Releasing.md](Docs/Releasing.md).
-
-## What your Sure server needs
+<details>
+<summary>What your Sure server needs</summary>
 
 - A Sure revision at or after the one pinned in
   [Docs/SureContractBaseline.md](Docs/SureContractBaseline.md).
@@ -127,7 +158,10 @@ CI, versions and TestFlight are in [Docs/Releasing.md](Docs/Releasing.md).
   production notifications to TestFlight and App Store builds. Push needs a
   paid Apple Developer team.
 
-## Where things are
+</details>
+
+<details>
+<summary>Where things are in this repository</summary>
 
 ```text
 App/
@@ -145,6 +179,10 @@ Config/               Build settings; local overrides are ignored by git
 Docs/                 How the app works and how to ship it
 appStoreConnect/      App Store listing and subscription products
 ```
+
+</details>
+
+## Documentation
 
 [Docs/README.md](Docs/README.md) lists every document. Rules for changing the
 code are in [AGENTS.md](AGENTS.md).
