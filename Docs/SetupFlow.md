@@ -29,7 +29,10 @@ where they happen, with a retry.
 
 ## Look
 
-- Welcome keeps the lake. Every other step sits on `SetupCanvas`: a `SureSky`,
+- The sky is not on every screen (Jason, 2026-12-05). Use it for the moments:
+  Importing and Ready, and at most one more. Forms (server address, sign in,
+  2FA) and the permission steps sit on plain night so the sky stays special.
+- Welcome keeps the lake. The sky screens sit on `SetupCanvas`: a `SureSky`,
   a slowly drifting grainy field of Sure greens drawn with Metal. Four skies
   (`forest`, `mint`, `lagoon`, `dusk`) so steps differ; `mint` is for good
   news. It holds still under Reduce Motion and Low Power Mode, and is a still
@@ -56,7 +59,8 @@ Done:
   `SetupImportView`, `SureSky`, `SureSkyRenderer`, `SureSkyView`. This is a sample of the look, shown with fixed data in
   the UI host scenarios `setup-import`, `setup-import-done` and
   `setup-sky-forest|mint|lagoon|dusk`. It is not
-  wired into the app.
+  wired into the app. On a phone: More, Settings, Diagnostics, "Preview setup
+  screen" plays it with made-up numbers.
 
 Left:
 - Jason to approve the look from the sample.

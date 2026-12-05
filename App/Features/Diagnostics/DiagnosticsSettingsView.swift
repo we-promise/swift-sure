@@ -7,6 +7,7 @@ struct DiagnosticsSettingsView: View {
   @Environment(\.openURL) private var openURL
   @Environment(\.startOver) private var startOver
   @State private var confirmsStartingOver = false
+  @State private var previewsSetup = false
   @AppStorage(WalletOnlyAccess.storageKey) private var walletOnlyIsOpen = false
 
   var body: some View {
@@ -27,6 +28,12 @@ struct DiagnosticsSettingsView: View {
       }
       Section {
         Toggle("Wallet without a Sure server", isOn: $walletOnlyIsOpen)
+        #if os(iOS)
+        Button("Preview setup screen") { previewsSetup = true }
+          .fullScreenCover(isPresented: $previewsSetup) {
+            SetupImportPreview { previewsSetup = false }
+          }
+        #endif
       } header: {
         Text("Early access")
       } footer: {
