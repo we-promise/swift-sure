@@ -4,6 +4,8 @@ import SwiftUI
 /// a passkey.
 struct SetupSignInStep: View {
   @Bindable var connection: SureConnection
+  /// The single sign-on providers this server offers, as it names them.
+  var providers: [SSOProvider] = []
   var leading: SetupLeading
   var showOtherWays: () -> Void
   @FocusState private var focus: Field?
@@ -43,14 +45,14 @@ struct SetupSignInStep: View {
           if isConnecting {
             SetupQuietButton(title: "Cancel", action: connection.cancelAuthentication)
           }
-          providers.padding(.top, 16)
+          otherWays.padding(.top, 16)
         }
       },
       actions: { SetupQuietButton(title: "Use an API key", action: showOtherWays) }
     )
   }
 
-  private var providers: some View {
+  private var otherWays: some View {
     VStack(spacing: 10) {
       HStack(spacing: 12) {
         Rectangle().fill(.white.opacity(0.12)).frame(height: 1)
@@ -59,17 +61,19 @@ struct SetupSignInStep: View {
       }
       .padding(.bottom, 6)
       .accessibilityHidden(true)
-      Button { Task { await connection.signIn(with: .apple) } } label: {
-        Label("Continue with Apple", systemImage: "apple.logo")
-      }
-      .accessibilityHint("Opens Apple’s secure sign-in page")
-      Button { Task { await connection.signIn(with: .google) } } label: {
-        HStack(spacing: 8) {
-          Image("GoogleLogo").resizable().scaledToFit().frame(width: 18, height: 18).accessibilityHidden(true)
-          Text("Continue with Google")
+      ForEach(providers, id: \.self) { provider in
+        Button { Task { await connection.signIn(with: provider) } } label: {
+          HStack(spacing: 8) {
+            if provider.isGoogle {
+              Image("GoogleLogo").resizable().scaledToFit().frame(width: 18, height: 18)
+            } else {
+              Image(systemName: provider.isApple ? "apple.logo" : "person.badge.shield.checkmark.fill")
+            }
+            Text(verbatim: provider.label)
+          }
         }
+        .accessibilityHint("Opens your server’s secure sign-in page")
       }
-      .accessibilityHint("Opens Google’s secure sign-in page")
       Button { Task { await connection.signInWithPasskey() } } label: {
         Label("Continue with Passkey", systemImage: "person.badge.key.fill")
       }

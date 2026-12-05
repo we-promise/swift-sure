@@ -47,7 +47,7 @@ struct SetupView: View {
           goBack: connection.cancelSSOOnboarding
         )
       } else {
-        SetupSignInStep(connection: connection, leading: leading, showOtherWays: showOtherWays)
+        SetupSignInStep(connection: connection, providers: store.providers, leading: leading, showOtherWays: showOtherWays)
       }
     case .secondFactor:
       SetupSecondFactorStep(connection: connection)

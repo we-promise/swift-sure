@@ -2,6 +2,7 @@ import SwiftUI
 
 /// A step's main button: white, full width, with a spinner while it works.
 struct SetupPrimaryButton: View {
+  @Environment(\.isEnabled) private var isEnabled
   var title: LocalizedStringKey
   var isBusy = false
   var action: () -> Void
@@ -17,6 +18,8 @@ struct SetupPrimaryButton: View {
       .contentShape(.rect)
     }
     .buttonStyle(FirstRunPrimaryButtonStyle())
+    // Busy keeps its full colour; only a button that cannot be used fades.
+    .opacity(isEnabled || isBusy ? 1 : 0.4)
     .accessibilityValue(isBusy ? Text("Working") : Text(""))
   }
 }

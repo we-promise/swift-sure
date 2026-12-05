@@ -18,7 +18,7 @@ struct ContentView: View {
   var localTransactionHistoryStoreFactory: TransactionHistoryStoreFactory
   var makeAssistantMessageID: () -> UUID
   var now: () -> Date
-  var serverAnswers: (String) async -> Bool = { _ in true }
+  var serverProviders: (String) async -> [SSOProvider]? = { _ in [] }
 
   @State private var selection: AppSection = .home
   @State private var connectionPresentation: ConnectionPresentation?

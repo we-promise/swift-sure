@@ -82,22 +82,8 @@ struct UITestApp: App {
           }
         }
       } else if scenario.hasPrefix("setup-step-") {
-        let steps: [String: SetupStore.Step] = [
-          "subscribe": .subscribe, "server": .server, "sign-in": .signIn, "code": .secondFactor,
-          "wallet": .wallet, "alerts": .notifications
-        ]
-        SetupView(
-          store: SetupStore(path: .server, environment: .init(
-            hasAccess: { true }, isSignedIn: { false },
-            serverAnswers: { $0.contains("sure") }, walletCanBeAsked: { true },
-            connectWallet: { true }, allowNotifications: { true }, signInToDemo: { true },
-            runImport: { _, _ in try? await Task.sleep(for: .seconds(2)) },
-            counts: { .init(accounts: 4, transactions: 86, budgets: 9, wallet: 2) }
-          ), startingAt: steps[String(scenario.dropFirst("setup-step-".count))] ?? .server),
-          subscriptionAccess: subscriptionAccess, connection: sureConnection,
-          close: {}, finish: {}, showOtherWays: {}
-        )
-        .task { await subscriptionAccess.refresh() }
+        FixtureSetup(step: String(scenario.dropFirst("setup-step-".count)),
+          subscriptionAccess: subscriptionAccess, connection: sureConnection)
       } else if scenario.hasPrefix("setup-sky-") {
         SetupCanvas(sky: ["forest": SureSky.forest, "mint": .mint, "lagoon": .lagoon, "dusk": .dusk][
           String(scenario.dropFirst("setup-sky-".count))] ?? .forest)
@@ -457,4 +443,37 @@ private final class FixtureClient: FinanceDataClient, TransactionHistoryClient, 
 private struct FixtureInsightNotifications: InsightNotificationControlling {
   func enableInsightNotifications() async -> Bool { false }
   func disableInsightNotifications() async {}
+}
+
+/// Setup from a chosen step, with every answer fixed. The store is state, so
+/// moving between steps survives a redraw.
+private struct FixtureSetup: View {
+  var subscriptionAccess: SubscriptionAccessStore
+  var connection: SureConnection
+  @State private var store: SetupStore
+
+  init(step: String, subscriptionAccess: SubscriptionAccessStore, connection: SureConnection) {
+    self.subscriptionAccess = subscriptionAccess
+    self.connection = connection
+    let steps: [String: SetupStore.Step] = [
+      "subscribe": .subscribe, "server": .server, "sign-in": .signIn, "code": .secondFactor,
+      "wallet": .wallet, "alerts": .notifications
+    ]
+    _store = State(initialValue: SetupStore(path: .server, environment: .init(
+      hasAccess: { true }, isSignedIn: { false },
+      serverProviders: { _ in
+        [SSOProvider(rawValue: "authentik", label: "Sign in with Authentik", strategy: "openid_connect")]
+      },
+      walletCanBeAsked: { true },
+      connectWallet: { true }, allowNotifications: { true }, signInToDemo: { true },
+      runImport: { _, _ in try? await Task.sleep(for: .seconds(2)) },
+      counts: { .init(accounts: 4, transactions: 86, budgets: 9, wallet: 2) }
+    ), startingAt: steps[step] ?? .server))
+  }
+
+  var body: some View {
+    SetupView(store: store, subscriptionAccess: subscriptionAccess, connection: connection,
+      close: {}, finish: {}, showOtherWays: {})
+      .task { await subscriptionAccess.refresh() }
+  }
 }

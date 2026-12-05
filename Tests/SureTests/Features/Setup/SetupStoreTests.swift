@@ -20,7 +20,8 @@ struct SetupStoreTests {
 
   @Test func theServerMustAnswerBeforeSignIn() async {
     var answers = false
-    let store = makeStore(serverAnswers: { _ in answers })
+    let sso = SSOProvider(rawValue: "authentik", label: "Sign in with Authentik", strategy: "openid_connect")
+    let store = makeStore(serverProviders: { _ in answers ? [sso] : nil })
     await store.submitServer("https://sure.example")
     #expect(store.step == .server)
     #expect(store.serverProblem != nil)
@@ -29,6 +30,7 @@ struct SetupStoreTests {
     answers = true
     await store.submitServer("https://sure.example")
     #expect(store.step == .signIn)
+    #expect(store.providers == [sso])
   }
 
   @Test func aSecondFactorIsItsOwnStepAndCanBeLeft() async {
@@ -141,7 +143,7 @@ struct SetupStoreTests {
     path: SetupStore.Path = .server,
     hasAccess: @escaping () -> Bool = { true },
     isSignedIn: @escaping () -> Bool = { false },
-    serverAnswers: @escaping (String) async -> Bool = { _ in true },
+    serverProviders: @escaping (String) async -> [SSOProvider]? = { _ in [] },
     walletCanBeAsked: @escaping () -> Bool = { true },
     connectWallet: @escaping () async -> Bool = { true },
     signInToDemo: @escaping () async -> Bool = { true },
@@ -149,7 +151,7 @@ struct SetupStoreTests {
     counts: @escaping () -> SetupStore.Counts = { .init(accounts: 4, transactions: 86, budgets: 9, wallet: 2) }
   ) -> SetupStore {
     SetupStore(path: path, environment: .init(
-      hasAccess: hasAccess, isSignedIn: isSignedIn, serverAnswers: serverAnswers,
+      hasAccess: hasAccess, isSignedIn: isSignedIn, serverProviders: serverProviders,
       walletCanBeAsked: walletCanBeAsked, connectWallet: connectWallet,
       allowNotifications: { true }, signInToDemo: signInToDemo, runImport: runImport, counts: counts
     ))

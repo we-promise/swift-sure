@@ -47,8 +47,9 @@ final class SetupStore {
   struct Environment {
     var hasAccess: () -> Bool
     var isSignedIn: () -> Bool
-    /// Whether a Sure server answers at this address.
-    var serverAnswers: (String) async -> Bool
+    /// The sign-on providers the Sure server at this address offers; nil
+    /// when nothing answers there.
+    var serverProviders: (String) async -> [SSOProvider]?
     /// False where this device cannot share Wallet accounts.
     var walletCanBeAsked: () -> Bool
     /// Shows the system Wallet sheet; true when accounts were shared.
@@ -66,6 +67,8 @@ final class SetupStore {
   /// True while a step's own work runs: checking the server, a system sheet.
   private(set) var isBusy = false
   private(set) var serverProblem: String?
+  /// What the server last checked offers besides a password and a passkey.
+  private(set) var providers: [SSOProvider] = []
   private(set) var importPhase = ImportPhase.idle
   private(set) var includesWallet: Bool
   /// The step setup opened on; there is nothing before it to go back to.
@@ -126,10 +129,11 @@ final class SetupStore {
     guard step == .server, !isBusy else { return }
     isBusy = true
     serverProblem = nil
-    let answers = await environment.serverAnswers(address)
+    let found = await environment.serverProviders(address)
     isBusy = false
     guard step == .server else { return }
-    if answers {
+    if let found {
+      providers = found
       step = .signIn
     } else {
       serverProblem = String(localized: "No Sure server answered at that address.")

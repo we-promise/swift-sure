@@ -68,6 +68,11 @@ Done (2026-12-05), iPhone and iPad only:
 - Screens: Subscribe (the paywall on the `dusk` sky), Server address (checked
   with `ServerProbe`), Sign in, Code, Apple Wallet, Alerts, Importing and
   Ready (`SetupImportView`, with real counts from the stores).
+- Sign-in offers the single sign-on providers the server itself lists
+  (`GET /api/v1/auth/sso_providers`, read by `ServerProbe` when the address
+  is checked), under the server's own labels. No Apple or Google button
+  unless the server has them. A server too old to list them shows none;
+  passkey and API key are always there.
 - Allowing Wallet in setup is the consent for syncing it to the server; the
   step's text says what is shared and with whom.
 - UI host scenarios `setup-step-subscribe|server|sign-in|code|wallet|alerts`,

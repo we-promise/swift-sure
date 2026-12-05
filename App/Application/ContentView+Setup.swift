@@ -12,7 +12,7 @@ extension ContentView {
     return SetupStore(path: path, environment: .init(
       hasAccess: { access.hasAccess },
       isSignedIn: { connection.status == .connected },
-      serverAnswers: serverAnswers,
+      serverProviders: serverProviders,
       walletCanBeAsked: { Self.walletSyncIsBuilt && wallet.isAvailable },
       connectWallet: {
         await wallet.connect()
