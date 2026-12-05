@@ -40,7 +40,9 @@ struct UITestApp: App {
     factory = TransactionHistoryStoreFactory(client: client, calendar: .current, now: { FixtureClient.date })
     analytics = AnalyticsStore(preferences: FixtureAnalyticsPreferences(), client: FixtureAnalyticsClient())
     subscriptionAccess = SubscriptionAccessStore(
-      service: FixtureSubscriptionService(isEntitled: (scenario == "sign-in-no-server" || scenario.hasPrefix("settings-paid"))),
+      service: FixtureSubscriptionService(
+        isEntitled: scenario == "sign-in-no-server" || scenario.hasPrefix("settings-paid") || scenario == "subscription-active",
+        offersChoice: scenario == "subscription-choice"),
       gate: BackendAccessGate(now: { Date(timeIntervalSince1970: 0) }),
       waitUntil: { _ in throw CancellationError() }
     )
@@ -115,7 +117,7 @@ struct UITestApp: App {
         NavigationStack {
           AnalyticsSettingsView(analytics: analytics, buildDetails: telemetryBuildDetails)
         }
-      } else if scenario == "subscription-sheet" {
+      } else if scenario.hasPrefix("subscription-") {
         NavigationStack {
           SubscriptionAccessView(access: subscriptionAccess)
         }
@@ -254,8 +256,18 @@ private final class FixtureAnalyticsClient: AnalyticsClient {
 @MainActor
 private struct FixtureSubscriptionService: SubscriptionServicing {
   var isEntitled = false
+  var offersChoice = false
   func plans() async throws -> [SubscriptionPlan] {
-    [SubscriptionPlan(id: "monthly", price: "$0.99", isAnnual: false,
+    if offersChoice {
+      return [
+        SubscriptionPlan(id: "annual", price: "$9.99", isAnnual: true, trialDuration: "7 days",
+          title: "Yearly", billingPeriod: "1 year", monthlyEquivalent: "$0.83", savingsPercent: 16,
+          familyShareable: true),
+        SubscriptionPlan(id: "monthly", price: "$0.99", isAnnual: false, trialDuration: "7 days",
+          title: "Monthly", billingPeriod: "1 month", familyShareable: true)
+      ]
+    }
+    return [SubscriptionPlan(id: "monthly", price: "$0.99", isAnnual: false,
       title: "Monthly", billingPeriod: "1 month")]
   }
   func entitlement() async -> SubscriptionEntitlement? {

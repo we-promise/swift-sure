@@ -29,20 +29,8 @@ struct PlanSetupView: View {
       }
       .scrollBounceBehavior(.basedOnSize)
     }
-    .background {
-      GeometryReader { proxy in
-        FirstRunBackdrop()
-          .frame(width: proxy.size.width, height: proxy.size.height)
-          .clipped()
-      }
-      .ignoresSafeArea()
-    }
-    .background(FirstRunPalette.night)
-    .environment(\.colorScheme, .dark)
+    .lakeBackground()
     .titleInPage()
-    #if os(iOS)
-    .toolbarColorScheme(.dark, for: .navigationBar, .tabBar)
-    #endif
     .onAppear { risen = true }
   }
 

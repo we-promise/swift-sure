@@ -4,6 +4,8 @@ import SwiftUI
 /// light cards over a dark photo, so these do not adapt to dark mode.
 enum FirstRunPalette {
   static let green = Color(hex: 0x10A861)
+  /// Sure green lifted for use on the dark photo: buttons, ticks, outlines.
+  static let bright = Color(hex: 0x2FD483)
   static let greenDark = Color(hex: 0x078C52)
   static let chartInk = Color(hex: 0x171717)
   static let chartLabel = Color(hex: 0x737373)

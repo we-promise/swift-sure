@@ -392,7 +392,11 @@ final class SourceBoundaryUITests: XCTestCase {
     XCTAssertFalse(app.buttons["Diagnostics"].exists)
     XCTAssertFalse(app.staticTexts["Renews automatically unless cancelled."].exists)
     XCTAssertFalse(app.staticTexts["$0.99 every 1 month. Cancel any time."].exists)
-    XCTAssertGreaterThan(subscribe.frame.maxY, app.frame.maxY - 80)
+    // The price and the legal links sit under the button, inside the same bar.
+    XCTAssertGreaterThan(subscribe.frame.maxY, app.frame.maxY - 140)
+    XCTAssertTrue(app.staticTexts["$0.99 a month. Cancel any time."].exists)
+    XCTAssertTrue(app.buttons["Restore purchases"].isHittable)
+    XCTAssertTrue(app.buttons["Terms of Use"].exists || app.links["Terms of Use"].exists)
     let purchasePosition = subscribe.frame.minY
     app.scrollViews.firstMatch.swipeUp()
     XCTAssertEqual(subscribe.frame.minY, purchasePosition, accuracy: 1)
@@ -400,6 +404,21 @@ final class SourceBoundaryUITests: XCTestCase {
     let screenshot = XCTAttachment(screenshot: app.screenshot())
     screenshot.lifetime = .keepAlways
     add(screenshot)
+  }
+
+  @MainActor
+  func testSubscriptionOffersAChoiceOfPlansAndShowsWhatIsActive() throws {
+    var app = launch("subscription-choice")
+    XCTAssertTrue(app.buttons["Start 7 days free"].waitForExistence(timeout: 10))
+    XCTAssertTrue(app.staticTexts["7 days free, then $9.99 a year. Cancel any time."].exists)
+    app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Monthly'")).firstMatch.tap()
+    XCTAssertTrue(app.staticTexts["7 days free, then $0.99 a month. Cancel any time."].waitForExistence(timeout: 5))
+    try app.performAccessibilityAudit(for: .sufficientElementDescription)
+
+    app = launch("subscription-active")
+    XCTAssertTrue(app.staticTexts["You’re subscribed."].waitForExistence(timeout: 10))
+    XCTAssertTrue(app.links["Manage subscription"].exists || app.buttons["Manage subscription"].exists)
+    XCTAssertFalse(app.buttons["Subscribe"].exists)
   }
   #endif
 

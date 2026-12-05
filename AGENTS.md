@@ -315,6 +315,12 @@ protocols are for meaningful seams and alternate implementations.
   sample of the tab on a `FirstRunGlossCard`, one headline, one white button
   to set the server up and the price from `FirstRunServerOffer`. Nothing
   else. It stays dark in both appearances.
+- The subscription screen is the same family: `lakeBackground(isDimmed:)`,
+  one headline, at most three one-line benefits, `SubscriptionPlanRow`s only
+  when there is more than one plan, and the purchase button pinned to the
+  bottom with the price and the legal links under it. `SubscriptionCopy`
+  writes the price line. Buying and having bought are the one place a button
+  is Sure green: `FirstRunBrandButtonStyle` and `FirstRunPalette.bright`.
 - Colour belongs on data, not on buttons and bars. Surfaces are flat with one
   large corner radius. Red is kept for what is over or wrong.
 - `SureTheme.canvas`, `ink`, `highlight` and `sureCard()` belong to the earlier
