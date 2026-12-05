@@ -422,6 +422,9 @@ protocols are for meaningful seams and alternate implementations.
   was used in the last ten minutes (`AssistantStore.resumeWindow`, checked
   each time the tab or the app comes forward). "Chats" in the top bar is
   the list; picking one comes back with it open. The tab bar stays.
+  The list is cards, not rows: one card a chat, grouped by the day it was
+  last used, with both sources in one timeline and a tag for where each
+  lives. No dividers or chevrons.
 - Settings has one way in, the row in More. No gear on the tab screens.
   Settings is drawn in the app's look (`MoreSection`, `DestinationRow`), not
   a `Form`: Sure server (status, address, API key closed until asked for),

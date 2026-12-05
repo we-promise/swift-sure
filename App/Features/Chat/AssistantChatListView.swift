@@ -1,6 +1,8 @@
 import SwiftUI
 
-/// Every chat, newest first. Picking one makes it the open chat and goes back.
+/// Every chat, newest first, as cards under the day they were last used.
+/// Chats on this device and on Sure share one timeline. Picking one makes it
+/// the open chat and goes back.
 struct AssistantChatListView: View {
   var store: AssistantStore
   /// Called once a chat is picked, with the Sure chat when it is one of Sure's.
@@ -8,7 +10,7 @@ struct AssistantChatListView: View {
 
   var body: some View {
     ScrollView {
-      VStack(alignment: .leading, spacing: SureTheme.gap) {
+      LazyVStack(alignment: .leading, spacing: 10) {
         chats
       }
       .frame(maxWidth: 640, alignment: .leading)
@@ -27,14 +29,34 @@ struct AssistantChatListView: View {
 
   @ViewBuilder
   private var chats: some View {
-    let local = store.localConversations.map(\.conversation)
-    if !local.isEmpty {
-      section(bothSources ? "On this device" : nil, chats: local) { conversation in
-        guard let detail = store.localConversations.first(where: { $0.conversation.id == conversation.id }) else {
-          return
+    let entries = entries
+    ForEach(AssistantChatPeriod.allCases, id: \.self) { period in
+      let inPeriod = entries.filter { period == AssistantChatPeriod(of: $0.conversation.updatedAt, now: .now, calendar: .current) }
+      if !inPeriod.isEmpty {
+        Text(period.title)
+          .font(SureTheme.small)
+          .fontWeight(.semibold)
+          .foregroundStyle(SureTheme.muted)
+          .padding(.horizontal, 4)
+          .padding(.top, period == .today ? 0 : 10)
+          .accessibilityAddTraits(.isHeader)
+        ForEach(inPeriod) { entry in
+          Button {
+            pick(entry)
+          } label: {
+            AssistantChatRow(
+              conversation: entry.conversation,
+              preview: entry.preview,
+              isLocal: entry.isLocal,
+              isOpen: entry.isLocal
+                ? store.selectedLocalConversationID == entry.id
+                : store.selectedConversationID == entry.id
+            )
+          }
+          .buttonStyle(CardPressStyle())
+          .disabled(isBusy)
+          .accessibilityIdentifier("assistant-history-\(entry.id)")
         }
-        store.selectLocalConversation(detail)
-        open(nil)
       }
     }
     if store.localHistoryLoadFailed {
@@ -42,18 +64,10 @@ struct AssistantChatListView: View {
         await store.refreshLocalConversations()
       })
     }
-    if !store.conversations.isEmpty {
-      section(bothSources ? "On your Sure server" : nil, chats: store.conversations) { conversation in
-        // Clears the last chat first, so it never shows under this one's title.
-        store.startNewConversation()
-        open(conversation)
-        Task { await store.selectConversation(conversation) }
-      }
-    }
     if let message = store.historyErrorMessage {
       Notice(message, retry: { await store.refreshConversations() })
     }
-    if local.isEmpty, store.conversations.isEmpty {
+    if entries.isEmpty {
       if store.isLoadingConversations || store.isLoadingLocalConversations {
         LoadingLines(count: 4, label: "Loading chats…", style: .rows)
           .cardSurface()
@@ -67,44 +81,68 @@ struct AssistantChatListView: View {
     }
   }
 
-  private func section(
-    _ title: LocalizedStringKey?,
-    chats: [AssistantConversation],
-    open: @escaping (AssistantConversation) -> Void
-  ) -> some View {
-    VStack(alignment: .leading, spacing: 8) {
-      if let title {
-        Text(title)
-          .font(SureTheme.section)
-          .foregroundStyle(SureTheme.text)
-          .padding(.horizontal, 4)
-          .padding(.top, 8)
-          .accessibilityAddTraits(.isHeader)
-      }
-      VStack(spacing: 0) {
-        ForEach(Array(chats.enumerated()), id: \.element.id) { index, conversation in
-          if index > 0 { RowRule(inset: .text) }
-          Button {
-            open(conversation)
-          } label: {
-            AssistantChatRow(conversation: conversation)
-          }
-          .buttonStyle(RowButtonStyle())
-          .disabled(isBusy)
-          .accessibilityIdentifier("assistant-history-\(conversation.id)")
-        }
-      }
-      .rowGroup()
+  /// Both kinds of chat in one list, newest first.
+  private var entries: [Entry] {
+    let local = store.localConversations.map { detail in
+      Entry(
+        conversation: detail.conversation,
+        isLocal: true,
+        preview: detail.messages.last(where: { $0.role == .assistant })
+          .map { String(MarkdownText.inline($0.content).characters.prefix(140)) }
+      )
     }
+    let sure = store.conversations.map { Entry(conversation: $0, isLocal: false, preview: nil) }
+    return (local + sure).sorted { $0.conversation.updatedAt > $1.conversation.updatedAt }
   }
 
-  /// Chats are only labelled by where they live when there are both kinds.
-  private var bothSources: Bool {
-    !store.localConversations.isEmpty && !store.conversations.isEmpty
+  private func pick(_ entry: Entry) {
+    if entry.isLocal {
+      guard let detail = store.localConversations.first(where: { $0.conversation.id == entry.id }) else { return }
+      store.selectLocalConversation(detail)
+      open(nil)
+    } else {
+      // Clears the last chat first, so it never shows under this one's title.
+      store.startNewConversation()
+      open(entry.conversation)
+      Task { await store.selectConversation(entry.conversation) }
+    }
   }
 
   /// A reply on its way belongs to the open chat, so no other can be opened.
   private var isBusy: Bool {
     store.isResponding || store.isLoadingConversation
+  }
+
+  private struct Entry: Identifiable {
+    var conversation: AssistantConversation
+    var isLocal: Bool
+    var preview: String?
+    var id: UUID { conversation.id }
+  }
+}
+
+/// The day a chat was last used, as the list groups it.
+enum AssistantChatPeriod: CaseIterable {
+  case today, yesterday, thisWeek, earlier
+
+  init(of date: Date, now: Date, calendar: Calendar) {
+    let days = calendar.dateComponents(
+      [.day], from: calendar.startOfDay(for: date), to: calendar.startOfDay(for: now)
+    ).day ?? 0
+    switch days {
+    case ...0: self = .today
+    case 1: self = .yesterday
+    case 2...6: self = .thisWeek
+    default: self = .earlier
+    }
+  }
+
+  var title: LocalizedStringKey {
+    switch self {
+    case .today: "Today"
+    case .yesterday: "Yesterday"
+    case .thisWeek: "Last 7 days"
+    case .earlier: "Earlier"
+    }
   }
 }
