@@ -47,8 +47,7 @@ struct TransactionDetailView: View {
     let tint = Tint(name: transaction.category)
     return VStack(alignment: .leading, spacing: 16) {
       HStack(alignment: .top, spacing: 12) {
-        Image(systemName: transaction.symbol)
-          .font(SureTheme.glyph)
+        SureSymbol(transaction.symbol)
           .foregroundStyle(tint.ink)
           .frame(width: 40, height: 40)
           .background(tint.background, in: .rect(cornerRadius: SureTheme.tileRadius))

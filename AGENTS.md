@@ -408,6 +408,12 @@ protocols are for meaningful seams and alternate implementations.
   `TabPlan`, `TabChat`, `TabMore` in the asset catalog. Solid, heavy shapes
   with round corners and one straight cut, after the wordmark. Drawn on a
   24 grid, template images, so the bar tints them.
+- Icons in rows and tiles go through `SureSymbol("system.name")`. It
+  draws our art (`Icons` in the asset catalog, same style as the tabs)
+  when we have it and the system symbol when we do not, so models keep
+  system names. To add one: an SVG on a 24 grid, a template imageset, and a
+  line in `SureSymbol.assets`. Chevrons, ticks, search, refresh, warnings,
+  the Apple logo and passkey marks stay system symbols.
 - Chat opens on a chat, not on the list: a new one, or the open one if it
   was used in the last ten minutes (`AssistantStore.resumeWindow`, checked
   each time the tab or the app comes forward). "Chats" in the top bar is

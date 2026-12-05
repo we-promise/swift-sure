@@ -130,12 +130,14 @@ struct AssistantConversationView: View {
   }
 
   private var destinationMenu: some View {
-    Menu("Answer with", systemImage: newChatDestination == .sureServer ? "server.rack" : "lock.shield") {
+    Menu {
       Picker("Answer with", selection: $newChatDestination) {
-        Label("Sure", systemImage: "server.rack").tag(AssistantDestination.sureServer)
-        Label("On this device", systemImage: "lock.shield").tag(AssistantDestination.localModel)
+        Label("Sure", image: "IconServer").tag(AssistantDestination.sureServer)
+        Label("On this device", image: "IconDevice").tag(AssistantDestination.localModel)
       }
       .pickerStyle(.inline)
+    } label: {
+      Label("Answer with", image: newChatDestination == .sureServer ? "IconServer" : "IconDevice")
     }
     .accessibilityValue(newChatDestination == .sureServer ? "Sure" : "On this device")
   }

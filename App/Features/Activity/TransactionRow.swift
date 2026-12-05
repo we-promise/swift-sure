@@ -10,8 +10,7 @@ struct TransactionRow: View {
   var body: some View {
     let tint = Tint(name: transaction.category)
     HStack(spacing: 12) {
-      Image(systemName: transaction.symbol)
-        .font(.system(size: 17, weight: .medium))
+      SureSymbol(transaction.symbol)
         .foregroundStyle(tint.ink)
         .frame(width: 40, height: 40)
         .background(tint.background, in: .rect(cornerRadius: SureTheme.tileRadius))

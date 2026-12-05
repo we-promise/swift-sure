@@ -8,8 +8,7 @@ struct BudgetCategoryRow: View {
   var body: some View {
     let tint = Tint(name: category.name)
     HStack(alignment: .top, spacing: 12) {
-      Image(systemName: category.symbol)
-        .font(SureTheme.glyph)
+      SureSymbol(category.symbol)
         .foregroundStyle(tint.ink)
         .frame(width: 40, height: 40)
         .background(tint.background, in: .rect(cornerRadius: SureTheme.tileRadius))

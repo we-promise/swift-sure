@@ -21,9 +21,16 @@ struct SetupImportRow: View {
 
   var body: some View {
     HStack(spacing: 14) {
-      Image(systemName: isDone ? "checkmark" : symbol)
-        .font(.system(size: 15, weight: isDone ? .bold : .semibold))
-        .contentTransition(.symbolEffect(.replace))
+      Group {
+        if isDone {
+          Image(systemName: "checkmark")
+            .font(.system(size: 15, weight: .bold))
+            .transition(.scale.combined(with: .opacity))
+        } else {
+          SureSymbol(symbol, size: 17)
+            .transition(.opacity)
+        }
+      }
         .foregroundStyle(isDone ? FirstRunPalette.chartInk : SetupPalette.ink.opacity(0.8))
         .frame(width: 32, height: 32)
         .background(isDone ? FirstRunPalette.bright : SetupPalette.ink.opacity(0.1), in: Circle())

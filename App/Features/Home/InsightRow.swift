@@ -73,8 +73,7 @@ struct InsightRow: View {
   private var content: some View {
     HStack(alignment: .top, spacing: 12) {
       let tint = tint(for: insight.type)
-      Image(systemName: symbol(for: insight.type))
-        .font(SureTheme.glyph)
+      SureSymbol(symbol(for: insight.type))
         .foregroundStyle(tint.ink)
         .frame(width: 40, height: 40)
         .background(tint.background, in: .rect(cornerRadius: SureTheme.tileRadius))

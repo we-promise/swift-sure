@@ -8,8 +8,7 @@ struct DestinationRow: View {
 
   var body: some View {
     HStack(spacing: 12) {
-      Image(systemName: systemImage)
-        .font(SureTheme.glyph)
+      SureSymbol(systemImage)
         .foregroundStyle(SureTheme.muted)
         .frame(width: 40, height: 40)
         .background(SureTheme.raised, in: .circle)
