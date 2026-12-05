@@ -24,11 +24,11 @@ struct SureSkyView: View {
     ZStack {
       FirstRunPalette.night
       RadialGradient(
-        colors: [FirstRunPalette.bright.opacity(0.34), .clear],
+        colors: [FirstRunPalette.logoGreen.opacity(0.34), .clear],
         center: UnitPoint(x: 0.9, y: 0.05), startRadius: 0, endRadius: 420
       )
       RadialGradient(
-        colors: [FirstRunPalette.glow.opacity(0.9), .clear],
+        colors: [FirstRunPalette.logoGreenDark.opacity(0.9), .clear],
         center: UnitPoint(x: 0.05, y: 0.95), startRadius: 0, endRadius: 460
       )
     }

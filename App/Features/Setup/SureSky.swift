@@ -18,12 +18,15 @@ struct SureSky: Equatable, Sendable {
   /// Where in its drift the sky starts, so two skies never open alike.
   var start: Double = 0
 
-  /// Night with Sure green coming through.
-  static let forest = SureSky(colors: [0x0B0B0B, 0x06120C, 0x05603A, 0x10A861, 0x0B0B0B])
-  /// Brighter: green up to mint, for the moments that are good news.
-  static let mint = SureSky(colors: [0x0B0B0B, 0x078C52, 0x2FD483, 0xD1FADF, 0x05603A], swirl: 0.7, start: 40)
-  /// Green leaning to teal, like the lake it replaces.
-  static let lagoon = SureSky(colors: [0x061014, 0x05603A, 0x0E7C86, 0x2FD483, 0x0B0B0B], distortion: 1, start: 90)
-  /// Mostly night, one ember of green: for forms, where text comes first.
-  static let dusk = SureSky(colors: [0x0B0B0B, 0x0B0B0B, 0x05603A, 0x0B0B0B, 0x10A861], swirl: 0.3, start: 140)
+  // Every colour comes from the logo: its leaf green 0x60A944, its mint
+  // 0xD1FADF, and that green taken darker. No other greens.
+
+  /// Night with the logo's green coming through.
+  static let forest = SureSky(colors: [0x0B0B0B, 0x0A1407, 0x2C5420, 0x60A944, 0x0B0B0B])
+  /// Brighter: green up to the logo's mint, for the moments that are good news.
+  static let mint = SureSky(colors: [0x0B0B0B, 0x3E7A2B, 0x60A944, 0xD1FADF, 0x2C5420], swirl: 0.7, start: 40)
+  /// More green than night, for while something is happening.
+  static let lagoon = SureSky(colors: [0x0A1208, 0x2C5420, 0x60A944, 0x1C3A14, 0x0B0B0B], distortion: 1, start: 90)
+  /// Mostly night, one ember of green: where text comes first.
+  static let dusk = SureSky(colors: [0x0B0B0B, 0x0B0B0B, 0x2C5420, 0x0B0B0B, 0x60A944], swirl: 0.3, start: 140)
 }

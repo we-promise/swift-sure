@@ -37,6 +37,11 @@ where they happen, with a retry.
   (`forest`, `mint`, `lagoon`, `dusk`) so steps differ; `mint` is for good
   news. It holds still under Reduce Motion and Low Power Mode, and is a still
   gradient on macOS or without Metal. No repeated photo.
+- The chooser is where the sky comes in: the lake fades to the `forest` sky
+  as the choice slides in.
+- One green: every sky colour, and `FirstRunPalette.bright` for buttons and
+  ticks, comes from the logo (leaf green 0x60A944, mint 0xD1FADF). No
+  emerald or teal.
 - The sky's shader is Paper Shaders' Mesh Gradient (Apache-2.0), ported to
   Metal for Mailussi and reused; the credit is in `SureSkyRenderer` and
   `Docs/ThirdPartyNotices.md`.

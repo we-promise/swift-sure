@@ -83,7 +83,7 @@ struct SetupPlainBackground: View {
     ZStack {
       FirstRunPalette.night
       RadialGradient(
-        colors: [FirstRunPalette.glow.opacity(0.55), .clear],
+        colors: [FirstRunPalette.logoGreenDark.opacity(0.6), .clear],
         center: UnitPoint(x: 1, y: 0), startRadius: 0, endRadius: 380
       )
     }

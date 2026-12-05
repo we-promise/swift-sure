@@ -1,8 +1,8 @@
 import SwiftUI
 
 /// Shown before the first Wallet or Sure connection: an intro with one
-/// button, then the choice of where the person's money lives. The lake stays
-/// put and darkens while the two steps slide over it.
+/// button, then the choice of where the person's money lives. The lake gives
+/// way to setup's sky as the choice slides in.
 struct FirstRunView: View {
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   var store: FirstRunStore
@@ -36,6 +36,10 @@ struct FirstRunView: View {
         FirstRunBackdrop(isDimmed: store.step == .choosing)
           .frame(width: proxy.size.width, height: proxy.size.height)
           .clipped()
+        // The lake belongs to the welcome; the sky comes in with the choice.
+        if store.step == .choosing {
+          SetupCanvas(sky: .forest).transition(.opacity)
+        }
       }
       .ignoresSafeArea()
     }
