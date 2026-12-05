@@ -125,8 +125,6 @@ The first production transaction surface remains read-only:
   rolling last 31 days.
 - Overview Recent activity opens transactions across accounts from the rolling
   last 7 days.
-- Foundational work should not redesign existing screens. Only the navigation,
-  loading, empty, and error states required by these flows may change visually.
 
 Date windows must be calculated through an injected calendar/clock so boundary
 behavior is deterministic and testable. The typed transaction mapping must
@@ -261,9 +259,9 @@ server descriptions.
 ### Insight acknowledgment extension
 
 The read contracts above remain pinned. User-requested acknowledgment adds
-`PATCH /api/v1/insights/{id}/acknowledge`, documented and implemented in the
-[backend patch](BackendPatches/insight-acknowledgment.patch). This coordinated
-extension requires that backend change to be merged and deployed before swipe
-dismissal works against a live server. See [rollout and validation](InsightAcknowledgment.md).
+`PATCH /api/v1/insights/{id}/acknowledge`, added to Sure in
+[we-promise/sure#4782](https://github.com/we-promise/sure/pull/4782) and merged
+on 2026-11-07, after the general pin above. A server without it rejects the
+write and the insight stays. See [dismissing an insight](InsightAcknowledgment.md).
 A `204` commits the dismissal; rejected or unsupported writes never become local
 successes. Existing `active`/`read` insight-list fixtures remain unchanged.

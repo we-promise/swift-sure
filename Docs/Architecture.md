@@ -1,11 +1,29 @@
-# Read-only client architecture
+# Architecture
 
-Sure is the system of record. The client presents server resources and maintains
-a private local cache. The only on-device aggregation is the separately labeled
-Wallet local preview, available before the first Sure connection and after
-explicit logout. Authorized local accounts remain visible alongside Sure accounts
-regardless of connection state. Future Wallet ingestion must send source transactions to Sure and
-leave aggregation to the server.
+## Where the data comes from
+
+The app has three data paths. This document covers the first.
+
+| Path | What it is | Document |
+| --- | --- | --- |
+| Sure server | Accounts, transactions, budgets, insights and chat read from a connected Sure server and cached on the device. | This one |
+| Wallet on the device | Wallet accounts and transactions read through FinanceKit and kept in the local ledger. Free, and independent of any Sure session. | [LocalLedger.md](LocalLedger.md) |
+| Wallet to Sure | The device publisher that uploads Wallet records to a connected Sure server, with separate consent. | [FinanceKitSyncArchitecture.md](FinanceKitSyncArchitecture.md) |
+
+## Sure server data
+
+For a connected session, Sure is the system of record. The client presents
+server resources and maintains a private local cache. Server financial data is
+read-only in the client. The writes it makes are authentication and token
+lifecycle, push subscriptions, insight acknowledgment
+([InsightAcknowledgment.md](InsightAcknowledgment.md)) and the Wallet
+publisher's uploads.
+
+The only on-device aggregation is the separately labeled Wallet local preview,
+available before the first Sure connection and after explicit logout.
+Authorized local accounts remain visible alongside Sure accounts regardless of
+connection state. Wallet records reach Sure as source transactions;
+aggregation stays on the server.
 
 ## Sessions and access
 

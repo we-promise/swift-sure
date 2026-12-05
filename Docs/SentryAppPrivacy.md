@@ -33,8 +33,8 @@ or response, raw error text, financial value, or transaction. Sentry adds an
 installation-scoped identifier, app/device/OS metadata,
 and, for crashes, stack traces and device state at the time of the crash.
 
-Collection is enabled by default. The persistent opt-out is at Sure connection →
-Diagnostics → Share diagnostics.
+Collection is enabled by default. The persistent opt-out is at More → Settings →
+Privacy → Diagnostics → Share diagnostics.
 
 The app does not identify users to Sentry and sends no Sure IDs, server
 addresses, credentials, financial content, or conversations. `sendDefaultPii` is

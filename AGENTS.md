@@ -1,4 +1,4 @@
-# Sure Apple Client Repository Guidelines
+# Sure Apple client: repository guidelines
 
 ## Purpose and scope
 
@@ -12,11 +12,39 @@ abstractions. Do not mirror the Rails implementation merely for symmetry; this
 client should follow Sure's public contracts and domain language while using
 idiomatic Swift and SwiftUI architecture.
 
+## Product
+
+- The app has two modes, and both must keep working. With a Sure server it is
+  the mobile front end for that server. Without one it is a basic finance app
+  for the accounts Apple Wallet shares. Someone who starts without a server
+  must be able to add one later.
+- Wallet on the device is free. Connecting to a Sure server other than the
+  public demo needs the subscription. The demo is free.
+- Wallet without a Sure server is held back until it is ready:
+  `WalletOnlyAccess` is off by default and first run tags the row "Soon"
+  (`Docs/FirstRun.md`). Do not release it, and do not put it behind the
+  paywall, without a product decision.
+- Sure server financial data is read-only in the client. Do not add
+  transaction, account, budget, or valuation mutations without an explicit
+  product decision. The authorized writes are authentication and token
+  lifecycle, push subscriptions, insight acknowledgment, and the Wallet
+  publisher's uploads.
+- Explicit user acknowledgment of an AI insight uses the documented insight
+  acknowledgment API, preserves family/account visibility, and updates the
+  downloaded feed only after server success. The UI may hide a pending
+  dismissal immediately, restoring the row when the request fails.
+- Records the person owns on the device (categories, notes, transactions and
+  accounts entered by hand) are planned for the local ledger and not built.
+  See `Docs/LocalLedger.md` before starting on them.
+- Tapping an account opens that account's transactions from the rolling last
+  31 days. Home's Recent activity opens transactions from the rolling last 7
+  days across accounts.
+
 ## Sources of truth
 
 - `Project.json` is the source of truth for targets, platforms, settings,
   entitlements, generated plists, and source membership. Do not commit a
-  generated `.xcodeproj`.
+  generated `.xcodeproj` or a generated `Info.plist`.
 - Sure's generated
   [OpenAPI document](https://github.com/we-promise/sure/blob/main/docs/api/openapi.yaml)
   is the primary server API contract.
@@ -34,57 +62,56 @@ idiomatic Swift and SwiftUI architecture.
   carrying speculative compatibility for older self-hosted instances. Update
   the pin, fixtures, and affected contract tests together when adopting a newer
   `main`. Never infer compatibility from the demo server alone.
-- Explicitly authorized FinanceKit accounts remain visible alongside Sure accounts,
-  marked with the Apple Wallet icon and an on-device label. Local access is
-  independent of Sure login, logout, connectivity, and subscription state; check
-  system authorization on launch and foreground, and remove revoked accounts.
-  Wallet spending summaries remain a separate preview before the first successful
-  Sure connection and after logout, never a connected/offline/suspended reporting
-  fallback. Uploading Wallet records requires separate explicit sync consent.
-- Sure is the system of record for financial data. The client may derive
-  presentation summaries, but it must not invent server data or reimplement a
-  server-owned workflow when a documented API exists.
+- For a connected session, Sure is the system of record for financial data.
+  The client may derive presentation summaries, but it must not invent server
+  data or reimplement a server-owned workflow when a documented API exists.
 
-## Current product scope
+## Documents
 
-- Explicit user acknowledgment of an AI insight is an authorized write exception:
-  use the documented insight acknowledgment API, preserve family/account visibility,
-  and update the downloaded feed only after server success. The UI may hide a
-  pending dismissal immediately, restoring the row when the request fails.
-- Financial data is read-only. Do not add transaction, account, budget, or
-  valuation mutations without an explicit product decision. Authentication,
-  token lifecycle, and push-subscription writes are infrastructure exceptions.
-- Tapping an account should open that account's transactions from the rolling
-  last 31 days.
-- Tapping Overview's Recent activity should open transactions from the rolling
-  last 7 days across accounts.
-- Preserve the current visual design during foundational work. Navigation and
-  state changes required for the transaction flows are the only current visual
-  exception.
+`Docs/README.md` lists every document. Read the one for the area before
+changing it, and update it in the same change:
+
+| Working on | Read |
+| --- | --- |
+| Server data, caching, sessions | `Docs/Architecture.md` |
+| An endpoint or a fixture | `Docs/SureContractBaseline.md` |
+| The on-device store | `Docs/LocalLedger.md` |
+| Wallet upload to Sure | `Docs/FinanceKitSyncArchitecture.md`, `Docs/FinanceKitDeviceTesting.md` |
+| First run and setup | `Docs/FirstRun.md`, `Docs/SetupFlow.md` |
+| The paywall and entitlements | `Docs/PurchaseAccessPlan.md` |
+| PostHog or Sentry | `Docs/Analytics.md`, `Docs/Diagnostics.md` and their App Privacy worksheets |
+| Versions, CI, TestFlight | `Docs/Releasing.md` |
 
 ## Project layout
 
-The current targets are:
-
-- `App/`: sources and assets for the iOS, iPadOS, and macOS app.
-- `Watch/`: watchOS-only application sources.
-- `Shared/`: the smallest possible set of types compiled into both app targets.
-- `appStoreConnect/`: App Store listing metadata, not runtime app code.
-
-Keep `App/` in this feature-oriented layout:
-
 ```text
-App/
-  Application/       App entry points, composition root, platform delegates
-  Domain/            UI-independent financial types and rules
-  Features/          Overview, Accounts, Budget, Assistant, Transactions, FirstRun
-  Infrastructure/    API, authentication, persistence, local ledger, notifications, devices
-  DesignSystem/      Reusable SwiftUI styling and controls
-Shared/              Cross-target value types only
-Watch/               Watch app UI and watch-specific infrastructure
+App/                  The iOS, iPadOS, and macOS app
+  Application/        App entry points, composition root, platform delegates
+  Domain/             UI-independent financial types and rules
+  Features/           Screens and their state, one folder per feature
+  Infrastructure/     API, authentication, persistence, local ledger, FinanceKit,
+                      purchases, notifications, devices
+  DesignSystem/       Reusable SwiftUI styling and controls
+  Resources/          Fonts and string catalogs
+Shared/               Cross-target value types only
+Watch/                Watch app UI and watch-specific infrastructure
+FinanceKitBackground/ The iOS 26 extension that syncs Wallet while the app is closed
 Tests/SureTests/      Unit and contract tests mirroring production areas
 Tests/SureWatchTests/ Watch-owned state tests
+Tests/SureUITestHost/ The app that renders production views on in-memory fixtures
+Tests/SureUITests/    UI tests that drive that host
+Config/               Build settings; `*.local.xcconfig` files are ignored by git
+Docs/                 How the app works and how to ship it
+appStoreConnect/      App Store listing and subscription products, not app code
 ```
+
+- Tab names and feature folders differ: Home is `Features/Overview`, Activity
+  is `Features/Transactions`, Chat is `Features/Assistant`. Plan and More
+  match.
+- The extension compiles `FinanceKitBackground/` plus a named list of files
+  under `App/` (see its `sources` in `Project.json`). A file on that list must
+  build with `APPLICATION_EXTENSION_API_ONLY`, so keep app-only dependencies
+  out of it.
 
 Add subfolders only when they clarify ownership. Do not create generic dumping
 grounds named `Helpers`, `Managers`, or `Utils`. Do not combine unrelated file
@@ -236,6 +263,8 @@ protocols are for meaningful seams and alternate implementations.
   TestFlight archives may read the ignored `Config/Release.local.xcconfig`.
   An unset token is a no-op that still builds. `SURE_POSTHOG_HOST` stays in
   `Project.json`, as an ingestion endpoint is not a credential.
+- What is sent, and how to check a build, is in `Docs/Analytics.md`. Keep it
+  and `Docs/PostHogAppPrivacy.md` in step with the event vocabulary.
 
 ## Diagnostics
 
@@ -265,16 +294,15 @@ protocols are for meaningful seams and alternate implementations.
   `Config/Debug.local.xcconfig`; local Bitrig TestFlight archives may read the
   ignored `Config/Release.local.xcconfig`; the GitHub TestFlight job reads the
   `SURE_SENTRY_DSN` repository secret. An unset DSN is a no-op that still
-  builds. GitHub TestFlight archives upload dSYMs with a separate
-  `SENTRY_AUTH_TOKEN` CI secret. Bitrig archives need a separate matching dSYM
-  upload; embedding the DSN alone does not provide symbolication.
-  Physical-device Debug builds attempt a local
-  dSYM upload when `sentry-cli` and an ignored `.sentryclirc` or environment
-  auth token are available. Those builds must generate and upload the matching
-  `Sure.debug.dylib` image inside `Sure.app.dSYM` when Xcode's Debug Dylib
-  layout is enabled. Never embed the upload token in the app build.
-  See `Docs/SentryAppPrivacy.md`, and publish the App Privacy label before
-  enabling the release DSN.
+  builds.
+- Symbol uploads use an auth token that is separate from the DSN. Never embed
+  the upload token in the app build. A Debug build with `Sure.debug.dylib`
+  must upload that image inside `Sure.app.dSYM`.
+- Publish the App Privacy label (`Docs/SentryAppPrivacy.md`) before enabling
+  the release DSN.
+- What is sent, what is switched off and how symbols are uploaded is in
+  `Docs/Diagnostics.md`. Keep it in step with the `DiagnosticRecord`
+  vocabulary.
 
 ## State, concurrency, and persistence
 
@@ -381,6 +409,19 @@ protocols are for meaningful seams and alternate implementations.
   `TransactionRow` in a list. What the detail screen can say comes from
   `FinanceTransaction.detail`, filled by each source's mapper.
 
+## Wallet on the device
+
+- Explicitly authorized FinanceKit accounts remain visible alongside Sure
+  accounts, marked with the Apple Wallet icon and an on-device label.
+- Local access is independent of Sure login, logout, connectivity, and
+  subscription state. Check system authorization on launch and foreground, and
+  remove revoked accounts.
+- Wallet spending summaries remain a separate preview before the first
+  successful Sure connection and after logout, never a
+  connected/offline/suspended reporting fallback.
+- Uploading Wallet records requires separate explicit sync consent. In setup,
+  allowing Wallet on the server path is that consent, and the step says so.
+
 ## Local ledger
 
 - The local ledger is the on-device store of financial records. It belongs to
@@ -402,8 +443,8 @@ protocols are for meaningful seams and alternate implementations.
 ## SwiftUI and platform support
 
 - Support the deployment targets in `Project.json`: iOS 18, macOS 15, and
-  watchOS 11. This repository currently builds with the Apple 26.2 SDKs; do not
-  use SDK 27 APIs.
+  watchOS 11. The background extension alone targets iOS 26. CI builds with
+  Xcode 26.2, so do not use SDK 27 APIs even when a newer Xcode is installed.
 - Guard newer platform APIs with the appropriate availability checks and keep
   substantial platform-specific implementations in separate files rather than
   large conditional-compilation blocks.
@@ -448,11 +489,9 @@ protocols are for meaningful seams and alternate implementations.
 ## Build and validation
 
 Release versions come from `MARKETING_VERSION` in `Project.json` (`YYYY.M`).
-Keep the app and Watch aligned and update both when starting a new month's release.
-Generated Info.plists, upload metadata, and CI must use that same configured value;
-never rewrite `CFBundleShortVersionString` during a build. CI validates the version
-with `.github/scripts/app_version.rb` and freezes matching `SURE_APP_VERSION` for
-build-number lookup and archiving. Build numbers remain independent.
+Keep the app, the Watch app, and the FinanceKit extension aligned, and never
+rewrite `CFBundleShortVersionString` during a build. Build numbers remain
+independent. `Docs/Releasing.md` has the rest, with the CI jobs and TestFlight.
 
 Generate the project after changing `Project.json` or source layout:
 
@@ -504,7 +543,9 @@ Validate in proportion to the change:
 - Comments should explain an invariant, compatibility constraint, privacy
   boundary, or non-obvious tradeoff—not restate the code.
 - Update `README.md` and this file when build steps, supported platforms,
-  architectural boundaries, or upstream contract policy changes.
+  architectural boundaries, or upstream contract policy changes. Keep each
+  subject in one document under `Docs/` and link to it instead of restating
+  it; add new documents to `Docs/README.md`.
 
 ## Incremental migration rule
 

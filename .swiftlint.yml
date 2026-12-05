@@ -9,9 +9,11 @@ only_rules:
   - unused_optional_binding
 included:
   - App
+  - FinanceKitBackground
   - Shared
   - Watch
   - Tests
 excluded:
   - App/Info.plist
   - Watch/Info.plist
+  - FinanceKitBackground/Info.plist

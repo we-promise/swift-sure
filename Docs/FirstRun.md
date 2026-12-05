@@ -1,23 +1,27 @@
 # First run
 
-On a fresh iPhone install with no configured Sure connection, the app opens
-full screen before the tabs. It keeps the "Lake + chart" look from the Claude
-Design handoff (`First Run.html`): a calm lake photo with a tilted stack of
-glossy chart cards. It has two steps.
+On a fresh iPhone or iPad install with no configured Sure connection, the app
+opens full screen before the tabs. First run is the first two screens: it asks
+one question and hands the answer to setup, which does the rest
+([SetupFlow.md](SetupFlow.md)). Both share one full-screen cover in
+`ContentView`.
 
-1. **Intro.** One headline ("See where your money went this month."), one
-   button ("See my spending") and a footnote. Nothing is asked for here.
+1. **Intro.** A calm lake photo with a tilted stack of glossy chart cards, one
+   headline ("See where your money went this month."), one button ("See my
+   spending"). Nothing is asked for here.
 2. **Where's your money?** Three rows, always in this order. A back button
    returns to the intro.
 
-| Row | Costs | What it opens |
+| Row | Tag | What it starts |
 | --- | --- | --- |
-| Apple Wallet | Free | The system FinanceKit sheet, through `AppleCardConnectionStore.connect()`. Granting access closes first run on Overview, where the local Wallet spending comparison is the reveal. |
-| My Sure server | Subscription | Closes first run and opens sign-in. Without an entitlement, sign-in shows the subscription screen first; with one, it asks for the server. |
-| Just looking | Free | Closes first run and opens sign-in on `https://demo.sure.am` with the demo account filled in. |
+| Apple Wallet only | Free, or "Soon" while held back | The system FinanceKit sheet, through `AppleCardConnectionStore.connect()`. Granting access starts setup's Wallet path. |
+| My Sure server | The price, a free trial, or "Included" | Setup's server path: subscribe, server address, sign in, Wallet, alerts, importing. |
+| Just looking | Demo | Setup's demo path on `https://demo.sure.am`, with sample data. |
 
 Details that are easy to get wrong:
 
+- **Wallet without a Sure server is held back.** See the last section. The row
+  is tagged "Soon" and cannot be chosen unless `WalletOnlyAccess` is open.
 - **Declining Wallet** ("Don't Share") keeps the person on the choices. The
   Wallet row then says it was not shared and can be allowed in Settings; the
   other two rows stay open.
@@ -31,13 +35,14 @@ Details that are easy to get wrong:
 - **The demo needs no entitlement.** Authentication and reads still go through
   `BackendAccessGate`, which limits free backend traffic to the canonical HTTPS
   demo host.
-- Completion is stored as `sureFirstRunCompleted` when a choice finishes, so
-  first run appears once. Closing the subscription or sign-in screen afterwards
-  leaves the person in the app, not back in first run.
+- **First run is complete only when setup ends.** `sureFirstRunCompleted` is
+  stored at "Open Sure" (or on leaving for the API key screen), so quitting
+  part-way brings first run back on the next launch. Backing out of setup's
+  first step returns to the choices.
 
 `FirstRunStore` owns the step, the three outcomes and the Wallet request.
-`ContentView.routeAfterFirstRun()` turns an outcome into a destination once the
-cover has dismissed.
+`ContentView.beginSetup(after:)` turns an outcome into a `SetupStore` for that
+path.
 
 ## Copy
 
@@ -81,10 +86,8 @@ heavier shade behind the choices.
 
 ## Not yet implemented
 
-- A Wallet "importing" screen between granting access and Home.
-- A paywall inside first run. The server row hands off to the existing
-  sign-in sheet, which shows the subscription screen.
 - Analytics for which row is chosen.
+- A localized market: every region still shows the US content.
 
 ## Wallet without a Sure server is held back
 
