@@ -12,7 +12,7 @@ struct OverviewView: View {
   var refreshWalletAccess: () async -> Void
   var notificationManager: any InsightNotificationControlling
   var transactionHistoryStoreFactory: TransactionHistoryStoreFactory
-  /// Accounts has no tab of its own; Home is one of the two ways in.
+  /// Accounts has no tab of its own. Home opens it only from the Wallet notice.
   var accounts: AccountsView
   /// Wallet worked once and does not now.
   var walletProblem: WalletAccessCheck.Problem? = nil
@@ -105,12 +105,11 @@ struct OverviewView: View {
     }
   }
 
-  /// What Home can still show with no Sure data: Wallet spending and the way
-  /// in to Accounts, then how to get Sure back.
+  /// What Home can still show with no Sure data: Wallet spending, then how
+  /// to get Sure back.
   @ViewBuilder
   private func withoutSure(@ViewBuilder _ sure: () -> some View) -> some View {
     if spendingComparison.source == .wallet { SpendingComparisonCard(store: spendingComparison) }
-    accountsLink
     sure()
   }
 
@@ -121,7 +120,6 @@ struct OverviewView: View {
       Notice("Some data couldn’t be refreshed. Showing the last loaded values.", kind: .warning)
     }
     NetWorthCard(sheet: data.balanceSheet, isStale: data.balanceSheetError != nil)
-    accountsLink
     SpendingComparisonCard(store: spendingComparison)
     MonthSummaryCard(data: data)
     latestTransactions
@@ -134,16 +132,6 @@ struct OverviewView: View {
       acknowledgmentError: data.insightAcknowledgmentError,
       acknowledge: { insight in Task { await data.acknowledgeInsight(insight) } }
     )
-  }
-
-  private var accountsLink: some View {
-    NavigationLink {
-      accounts
-    } label: {
-      DestinationRow(title: "Accounts", detail: "Balances and Apple Wallet", systemImage: "building.columns")
-    }
-    .buttonStyle(RowButtonStyle())
-    .rowGroup()
   }
 
   /// The newest few transactions of the last week, and the way in to the rest.

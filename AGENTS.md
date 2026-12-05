@@ -385,7 +385,8 @@ protocols are for meaningful seams and alternate implementations.
   holds the money you have, Activity every transaction, Plan what is coming
   (the budget for now), Chat the assistant.
 - A screen without a tab goes in `MoreView` as a `DestinationRow`, grouped
-  under a `MoreSection`. Accounts is reached from Home and from More.
+  under a `MoreSection`. Accounts is reached from More. Home has no Accounts row; it opens
+  Accounts only from the Wallet notice.
 - Chat opens on the list of chats. A chat is pushed with the tab bar hidden.
   A chat stays with whoever answered first: Sure when a server is connected
   (the person can pick the device instead before the first message), the
@@ -414,6 +415,9 @@ protocols are for meaningful seams and alternate implementations.
   system names. To add one: an SVG on a 24 grid, a template imageset, and a
   line in `SureSymbol.assets`. Chevrons, ticks, search, refresh, warnings,
   the Apple logo and passkey marks stay system symbols.
+- Chat is the one screen with the wordmark's green on a control:
+  `SureTheme.chat` for what the person says and for Send, `chatReply` for
+  replies. A reply on its way is a small three-dot bubble.
 - Chat opens on a chat, not on the list: a new one, or the open one if it
   was used in the last ten minutes (`AssistantStore.resumeWindow`, checked
   each time the tab or the app comes forward). "Chats" in the top bar is

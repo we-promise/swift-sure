@@ -161,7 +161,7 @@ struct AssistantConversationView: View {
       } label: {
         Label("Send", image: "IconSend")
       }
-      .buttonStyle(IconButtonStyle(isProminent: true))
+      .buttonStyle(IconButtonStyle(isProminent: true, fill: SureTheme.chat, ink: SureTheme.onChat))
       .disabled(!canStart || store.draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
     }
     .frame(maxWidth: 760)

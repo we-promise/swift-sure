@@ -29,6 +29,12 @@ enum SureTheme {
   static let track = Color(light: 0xDDE1E6, dark: 0x2B2B2B)
   static let text = Color(light: 0x1B1D1F, dark: 0xFFFFFF)
   static let muted = Color(light: 0x5C6064, dark: 0xB4B4B4)
+  /// What the person says in Chat, and its Send button: the wordmark's green,
+  /// deep in light mode and bright in dark, with ink that reads on each.
+  static let chat = Color(light: 0x2C5420, dark: 0x74C455)
+  static let onChat = Color(light: 0xFFFFFF, dark: 0x10200B)
+  /// A reply in Chat: the faintest wash of that green over the page.
+  static let chatReply = Color(light: 0xEAF4E4, dark: 0x16210F)
   /// The fill of the one prominent control on a screen, and what sits on it.
   static let primary = Color(light: 0x1B1D1F, dark: 0xFFFFFF)
   static let onPrimary = Color(light: 0xFFFFFF, dark: 0x000000)

@@ -15,11 +15,11 @@ struct AssistantBubble: View {
         Spacer(minLength: 48)
         Text(text)
           .font(SureTheme.body)
-          .foregroundStyle(SureTheme.onPrimary)
+          .foregroundStyle(SureTheme.onChat)
           .textSelection(.enabled)
           .padding(.horizontal, 16)
           .padding(.vertical, 12)
-          .background(SureTheme.primary, in: .rect(cornerRadius: SureTheme.cardRadius))
+          .background(SureTheme.chat, in: .rect(cornerRadius: SureTheme.cardRadius))
       }
       .accessibilityElement(children: .combine)
       .accessibilityLabel("You: \(fullText)")
@@ -27,7 +27,7 @@ struct AssistantBubble: View {
       MarkdownText(source: text)
         .textSelection(.enabled)
         .padding(SureTheme.cardPadding)
-        .background(SureTheme.surface, in: .rect(cornerRadius: SureTheme.cardRadius))
+        .background(SureTheme.chatReply, in: .rect(cornerRadius: SureTheme.cardRadius))
         .accessibilityElement(children: .combine)
         .accessibilityLabel("Sure Assistant: \(spoken)")
     }
