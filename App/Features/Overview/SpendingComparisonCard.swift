@@ -33,7 +33,12 @@ struct SpendingComparisonCard: View {
 
       switch store.state {
       case .idle, .loading:
-        LoadingLines(count: 4, label: "Loading spending comparison…")
+        if let last = store.lastLoaded {
+          SpendingComparisonChart(comparison: last, isWallet: store.source == .wallet)
+            .id(last.month)
+        } else {
+          LoadingLines(count: 4, label: "Loading spending comparison…")
+        }
       case .unavailable:
         note(store.source == .wallet
           ? "Wallet spending is unavailable. Check Wallet access in Accounts."
@@ -73,6 +78,11 @@ struct SpendingComparisonCard: View {
     .frame(maxWidth: .infinity, alignment: .leading)
     .cardSurface()
     .task(id: store.accessIdentity) { await store.refreshIfNeeded() }
+    // A load that was dropped leaves the store idle with nobody asking.
+    // This asks again, in a task that outlives the card's own.
+    .onChange(of: store.state == .idle) { _, isIdle in
+      if isIdle { Task { await store.refreshIfNeeded() } }
+    }
   }
 
   private func note(_ text: LocalizedStringKey) -> some View {

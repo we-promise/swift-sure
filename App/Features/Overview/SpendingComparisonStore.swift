@@ -13,6 +13,13 @@ final class SpendingComparisonStore {
   var accessIdentity: AccessIdentity {
     AccessIdentity(previewAllowed: connection.allowsWalletPreview, wallet: connection.allowsWalletPreview ? walletAccess?.walletSpendingAccess : nil, serverConfigured: connection.isConfigured, serverGeneration: connection.sessionGeneration)
   }
+  /// The last comparison that loaded, kept on screen while the same month
+  /// loads again so a refresh never swaps real numbers for a ghost.
+  var lastLoaded: SpendingComparison? {
+    guard activeAccess == accessIdentity, let loaded, loaded.month == selectedMonth else { return nil }
+    return loaded
+  }
+  private var loaded: SpendingComparison?
   private(set) var months: [SpendingMonth] = []
   private(set) var selectedMonth: SpendingMonth?
 
@@ -73,6 +80,7 @@ final class SpendingComparisonStore {
       refreshWaiters.removeValue(forKey: requestGeneration)?.forEach { $0.resume() }
     }
     let requestAccess = accessIdentity
+    if activeAccess != requestAccess { loaded = nil }
     activeAccess = requestAccess
     let requestSource = source
     guard (requestSource == .wallet || connection.isConfigured), let month = selectedMonth else {
@@ -97,12 +105,21 @@ final class SpendingComparisonStore {
       }
       metadata = info
       failure = info?.failure
+      loaded = comparison
       storedState = .loaded(comparison)
     } catch {
       guard generation == requestGeneration, accessIdentity == requestAccess else { return }
       failure = DataFailure(error)
       if failure == .cancelled || error is CancellationError || (error as? URLError)?.code == .cancelled || Task.isCancelled {
-        storedState = .idle
+        // Our own task was dropped (the card left the screen, a pull to
+        // refresh was let go): go back to what was there, or to idle so the
+        // card asks again. A cancel from below with our task still alive
+        // would otherwise leave the card loading for good.
+        if let previous = loaded, previous.month == month {
+          storedState = .loaded(previous)
+        } else {
+          storedState = Task.isCancelled ? .idle : .failed
+        }
       } else if (error as? SpendingComparisonServiceError) == .unavailable || failure == .unavailable {
         storedState = .unavailable
       } else if let error = error as? WalletSpendingComparisonBuilder.Failure {
@@ -122,6 +139,7 @@ final class SpendingComparisonStore {
   func invalidate() {
     generation += 1
     storedState = .idle
+    loaded = nil
     metadata = nil
     failure = nil
     loadingMonth = nil

@@ -61,7 +61,7 @@ struct SpendingComparisonStoreTests {
     #expect(store.state == .idle)
   }
 
-  @Test("Failures remain failures and cancellation returns to idle")
+  @Test("A failure, or a cancel from below with our task alive, ends in a retry and never in loading")
   func failuresAndCancellation() async throws {
     for cancelled in [false, true] {
       let client = ControlledSpendingClient()
@@ -72,8 +72,41 @@ struct SpendingComparisonStoreTests {
       let error: any Error = cancelled ? CancellationError() : URLError(.badServerResponse)
       await client.complete(month, result: .failure(error))
       await task.value
-      #expect(store.state == (cancelled ? .idle : .failed))
+      #expect(store.state == .failed)
     }
+  }
+
+  @Test("A dropped load goes back to idle so the card asks again")
+  func droppedLoad() async throws {
+    let client = ControlledSpendingClient()
+    let store = makeStore(client: client)
+    var events = client.requests.makeAsyncIterator()
+    let task = Task { await store.refresh() }
+    let month = try #require(await events.next())
+    task.cancel()
+    await client.complete(month, result: .failure(CancellationError()))
+    await task.value
+    #expect(store.state == .idle)
+  }
+
+  @Test("A refresh keeps the loaded numbers while it runs and when it is dropped")
+  func refreshKeepsNumbers() async throws {
+    let client = ControlledSpendingClient()
+    let store = makeStore(client: client)
+    var events = client.requests.makeAsyncIterator()
+    let first = Task { await store.refresh() }
+    let month = try #require(await events.next())
+    let loaded = try comparison(month)
+    await client.complete(month, result: .success(loaded))
+    await first.value
+    let second = Task { await store.refresh() }
+    _ = await events.next()
+    #expect(store.state == .loading)
+    #expect(store.lastLoaded == loaded)
+    second.cancel()
+    await client.complete(month, result: .failure(CancellationError()))
+    await second.value
+    #expect(store.state == .loaded(loaded))
   }
 
   @Test("A response for the wrong month is rejected")
