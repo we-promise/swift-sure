@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// A step's main button: white, full width, with a spinner while it works.
+/// A step's main button: solid ink, full width, with a spinner while it works.
 struct SetupPrimaryButton: View {
   @Environment(\.isEnabled) private var isEnabled
   var title: LocalizedStringKey
@@ -11,16 +11,29 @@ struct SetupPrimaryButton: View {
     Button(action: action) {
       ZStack {
         Text(title).opacity(isBusy ? 0 : 1)
-        if isBusy { ProgressView().tint(FirstRunPalette.chartInk) }
+        if isBusy { ProgressView().tint(SetupPalette.onInk) }
       }
       .font(SureTheme.bodyStrong)
       .frame(maxWidth: .infinity, minHeight: 56)
       .contentShape(.rect)
     }
-    .buttonStyle(FirstRunPrimaryButtonStyle())
+    .buttonStyle(SetupPrimaryButtonStyle())
     // Busy keeps its full colour; only a button that cannot be used fades.
     .opacity(isEnabled || isBusy ? 1 : 0.4)
     .accessibilityValue(isBusy ? Text("Working") : Text(""))
+  }
+}
+
+private struct SetupPrimaryButtonStyle: ButtonStyle {
+  func makeBody(configuration: Configuration) -> some View {
+    configuration.label
+      .foregroundStyle(SetupPalette.onInk)
+      .background(
+        SetupPalette.ink.opacity(configuration.isPressed ? 0.88 : 1),
+        in: RoundedRectangle(cornerRadius: 14, style: .continuous)
+      )
+      .scaleEffect(configuration.isPressed ? 0.98 : 1)
+      .animation(.spring(duration: 0.2), value: configuration.isPressed)
   }
 }
 
@@ -33,7 +46,7 @@ struct SetupQuietButton: View {
     Button(action: action) {
       Text(title)
         .font(SureTheme.body)
-        .foregroundStyle(.white.opacity(0.7))
+        .foregroundStyle(SetupPalette.ink.opacity(0.7))
         .frame(maxWidth: .infinity, minHeight: 48)
         .contentShape(.rect)
     }
@@ -48,10 +61,10 @@ struct SetupGlassButtonStyle: ButtonStyle {
   func makeBody(configuration: Configuration) -> some View {
     configuration.label
       .font(SureTheme.bodyStrong)
-      .foregroundStyle(.white)
+      .foregroundStyle(SetupPalette.ink)
       .frame(maxWidth: .infinity, minHeight: 52)
-      .background(.white.opacity(configuration.isPressed ? 0.16 : 0.08), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-      .overlay { RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(.white.opacity(0.12)) }
+      .background(SetupPalette.ink.opacity(configuration.isPressed ? 0.16 : 0.08), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+      .overlay { RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(SetupPalette.ink.opacity(0.12)) }
       .opacity(isEnabled ? 1 : 0.45)
       .contentShape(.rect)
   }
@@ -64,14 +77,14 @@ private struct SetupFieldModifier: ViewModifier {
     content
       .textFieldStyle(.plain)
       .font(SureTheme.body)
-      .foregroundStyle(.white)
-      .tint(FirstRunPalette.bright)
+      .foregroundStyle(SetupPalette.ink)
+      .tint(SetupPalette.accent)
       .padding(.horizontal, 16)
       .frame(minHeight: 56)
-      .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+      .background(SetupPalette.ink.opacity(0.08), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
       .overlay {
         RoundedRectangle(cornerRadius: 14, style: .continuous)
-          .strokeBorder(isFocused ? FirstRunPalette.bright : .white.opacity(0.12), lineWidth: isFocused ? 1.5 : 1)
+          .strokeBorder(isFocused ? SetupPalette.accent : SetupPalette.ink.opacity(0.12), lineWidth: isFocused ? 1.5 : 1)
       }
   }
 }
@@ -88,7 +101,7 @@ struct SetupProblem: View {
   var body: some View {
     Label(message, systemImage: "exclamationmark.circle.fill")
       .font(SureTheme.small)
-      .foregroundStyle(Color(red: 1, green: 0.55, blue: 0.5))
+      .foregroundStyle(SetupPalette.problem)
       .fixedSize(horizontal: false, vertical: true)
       .frame(maxWidth: .infinity, alignment: .leading)
   }

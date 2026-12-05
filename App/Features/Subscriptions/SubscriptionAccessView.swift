@@ -11,7 +11,7 @@ struct SubscriptionAccessView: View {
     Group {
       if access.isChecking {
         ProgressView("Checking subscription…")
-          .tint(.white)
+          .tint(SetupPalette.ink)
           .font(SureTheme.body)
       } else if access.hasAccess {
         SubscriptionActiveView(access: access)
@@ -19,9 +19,22 @@ struct SubscriptionAccessView: View {
         SubscriptionOfferView(access: access)
       }
     }
-    .foregroundStyle(.white)
+    .foregroundStyle(SetupPalette.ink)
     .frame(maxWidth: .infinity, maxHeight: .infinity)
-    .background { if let sky { SetupCanvas(sky: sky) } }
-    .lakeBackground(isDimmed: true)
+    .modifier(Backdrop(sky: sky))
+  }
+
+  /// The lake is a dark photo and keeps the screen dark; a sky follows the
+  /// device's appearance.
+  private struct Backdrop: ViewModifier {
+    var sky: SureSky?
+
+    func body(content: Content) -> some View {
+      if let sky {
+        content.background { SetupCanvas(sky: sky) }
+      } else {
+        content.lakeBackground(isDimmed: true)
+      }
+    }
   }
 }

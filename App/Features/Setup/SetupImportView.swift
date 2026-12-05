@@ -26,7 +26,7 @@ struct SetupImportView: View {
       if let problem {
         Text(problem)
           .font(SureTheme.body)
-          .foregroundStyle(.white.opacity(0.75))
+          .foregroundStyle(SetupPalette.ink.opacity(0.75))
           .multilineTextAlignment(.center)
           .fixedSize(horizontal: false, vertical: true)
           .padding(.top, 10)
@@ -47,13 +47,12 @@ struct SetupImportView: View {
         .buttonStyle(SetupProceedButtonStyle(isProminent: isDone))
       }
     }
-    .foregroundStyle(.white)
+    .foregroundStyle(SetupPalette.ink)
     .frame(maxWidth: 520)
     .padding(.horizontal, 24)
     .padding(.bottom, 20)
     .frame(maxWidth: .infinity, maxHeight: .infinity)
     .background { SetupCanvas(sky: isDone ? .mint : sky) }
-    .environment(\.colorScheme, .dark)
   }
 
   private var isDone: Bool { items.isFinished && problem == nil }
@@ -65,7 +64,7 @@ struct SetupImportView: View {
 
   private var ring: some View {
     ZStack {
-      Circle().stroke(.white.opacity(0.1), lineWidth: 10)
+      Circle().stroke(SetupPalette.ink.opacity(0.1), lineWidth: 10)
       Circle()
         .trim(from: 0, to: items.fractionSettled)
         .stroke(FirstRunPalette.bright, style: StrokeStyle(lineWidth: 10, lineCap: .round))
@@ -87,14 +86,14 @@ struct SetupImportView: View {
     VStack(spacing: 0) {
       ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
         if index > 0 {
-          Rectangle().fill(.white.opacity(0.08)).frame(height: 1).padding(.leading, 60)
+          Rectangle().fill(SetupPalette.ink.opacity(0.08)).frame(height: 1).padding(.leading, 60)
         }
         SetupImportRow(item: item)
       }
     }
-    .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+    .background(SetupPalette.ink.opacity(0.06), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
     .overlay {
-      RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(.white.opacity(0.1))
+      RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(SetupPalette.ink.opacity(0.1))
     }
   }
 }
@@ -104,7 +103,7 @@ private struct SetupProceedButtonStyle: ButtonStyle {
 
   func makeBody(configuration: Configuration) -> some View {
     configuration.label
-      .foregroundStyle(isProminent ? FirstRunPalette.chartInk : .white.opacity(0.75))
+      .foregroundStyle(isProminent ? FirstRunPalette.chartInk : SetupPalette.ink.opacity(0.75))
       .background(
         isProminent ? FirstRunPalette.bright : .clear,
         in: RoundedRectangle(cornerRadius: 14, style: .continuous)

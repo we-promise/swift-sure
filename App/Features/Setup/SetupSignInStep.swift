@@ -24,7 +24,7 @@ struct SetupSignInStep: View {
       leading: leading,
       content: {
         VStack(spacing: 12) {
-          TextField("Email", text: $connection.email, prompt: Text("Email").foregroundStyle(.white.opacity(0.4)))
+          TextField("Email", text: $connection.email, prompt: Text("Email").foregroundStyle(SetupPalette.ink.opacity(0.4)))
             .textContentType(.username)
             .focused($focus, equals: .email)
             .submitLabel(.next)
@@ -35,7 +35,7 @@ struct SetupSignInStep: View {
             .autocorrectionDisabled()
             #endif
             .setupField(isFocused: focus == .email)
-          SecureField("Password", text: $connection.password, prompt: Text("Password").foregroundStyle(.white.opacity(0.4)))
+          SecureField("Password", text: $connection.password, prompt: Text("Password").foregroundStyle(SetupPalette.ink.opacity(0.4)))
             .textContentType(.password)
             .focused($focus, equals: .password)
             .submitLabel(.go)
@@ -61,9 +61,9 @@ struct SetupSignInStep: View {
   private var otherWays: some View {
     VStack(spacing: 10) {
       HStack(spacing: 12) {
-        Rectangle().fill(.white.opacity(0.12)).frame(height: 1)
-        Text("or").font(SureTheme.small).foregroundStyle(.white.opacity(0.5))
-        Rectangle().fill(.white.opacity(0.12)).frame(height: 1)
+        Rectangle().fill(SetupPalette.ink.opacity(0.12)).frame(height: 1)
+        Text("or").font(SureTheme.small).foregroundStyle(SetupPalette.ink.opacity(0.5))
+        Rectangle().fill(SetupPalette.ink.opacity(0.12)).frame(height: 1)
       }
       .padding(.bottom, 6)
       .accessibilityHidden(true)
@@ -110,7 +110,7 @@ struct SetupSecondFactorStep: View {
       content: {
         VStack(spacing: 12) {
           TextField("Authentication code", text: $connection.secondFactorCode,
-            prompt: Text(verbatim: "000000").foregroundStyle(.white.opacity(0.3)))
+            prompt: Text(verbatim: "000000").foregroundStyle(SetupPalette.ink.opacity(0.3)))
             .textContentType(.oneTimeCode)
             .focused($isFocused)
             .onSubmit(submit)

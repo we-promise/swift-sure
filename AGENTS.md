@@ -322,15 +322,17 @@ protocols are for meaningful seams and alternate implementations.
   when there is more than one plan, and the purchase button pinned to the
   bottom with the price and the legal links under it. `SubscriptionCopy`
   writes the price line. On the paywall the purchase button is the only green: ticks, the
-  selected plan and its badge are white, and the sky behind is nearly night.
+  selected plan and its badge are ink, and the sky behind is nearly plain.
   Buying and having bought are the one place a button
   is Sure green: `FirstRunBrandButtonStyle` and `FirstRunPalette.bright`.
 - Setup (`App/Features/Setup`, see `Docs/SetupFlow.md`) is one full-screen
   flow on iPhone and iPad. A plain step is a `SetupStepScaffold`: one
-  headline, one line, its controls, a white `SetupPrimaryButton` pinned to
+  headline, one line, its controls, a solid-ink `SetupPrimaryButton` pinned to
   the bottom and at most one `SetupQuietButton` under it. The moving
   `SureSky` is for the paywall, Importing and Ready only; every other step is
-  plain night. No entrance animations; steps slide.
+  the plain ground. No entrance animations; steps slide. Setup follows the
+  device's appearance: use `SetupPalette` (`ink`, `ground`), never `.white`
+  or `.black`, and give every new sky `lightColors`.
 - Colour belongs on data, not on buttons and bars. Surfaces are flat with one
   large corner radius. Red is kept for what is over or wrong.
 - `SureTheme.canvas`, `ink`, `highlight` and `sureCard()` belong to the earlier

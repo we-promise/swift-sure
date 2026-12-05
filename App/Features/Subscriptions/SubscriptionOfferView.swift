@@ -18,13 +18,13 @@ struct SubscriptionOfferView: View {
             Text("Connect your own Sure server.")
               .font(SureTheme.font(34, .medium, relativeTo: .largeTitle))
               .tracking(-0.8)
-              .shadow(color: .black.opacity(0.3), radius: 10, y: 2)
+              .shadow(color: SetupPalette.ground.opacity(0.4), radius: 10, y: 2)
               .accessibilityAddTraits(.isHeader)
             // Why it costs anything: the app is free to read and build, and
             // the subscription is what pays for it.
             Text("This app is free and open source. Your subscription pays for its development.")
               .font(SureTheme.body)
-              .foregroundStyle(.white.opacity(0.78))
+              .foregroundStyle(SetupPalette.ink.opacity(0.78))
           }
           .fixedSize(horizontal: false, vertical: true)
 
@@ -66,13 +66,13 @@ struct SubscriptionOfferView: View {
     HStack(alignment: .firstTextBaseline, spacing: 12) {
       Image(systemName: "checkmark")
         .font(.system(size: 13, weight: .bold))
-        .foregroundStyle(.white.opacity(0.85))
+        .foregroundStyle(SetupPalette.ink.opacity(0.85))
         .accessibilityHidden(true)
       Text(text)
         .font(SureTheme.body)
         .fixedSize(horizontal: false, vertical: true)
     }
-    .foregroundStyle(.white.opacity(0.92))
+    .foregroundStyle(SetupPalette.ink.opacity(0.92))
   }
 
   private var purchaseBar: some View {
@@ -82,7 +82,7 @@ struct SubscriptionOfferView: View {
           .font(SureTheme.small)
           .frame(maxWidth: .infinity, alignment: .leading)
           .padding(12)
-          .background(.black.opacity(0.55), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+          .background(SetupPalette.ground.opacity(0.7), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
       }
       if let plan = selectedPlan {
         Button {
@@ -104,7 +104,7 @@ struct SubscriptionOfferView: View {
         .disabled(access.isBusy)
         Text(SubscriptionCopy.terms(for: plan))
           .font(SureTheme.small)
-          .foregroundStyle(.white.opacity(0.7))
+          .foregroundStyle(SetupPalette.ink.opacity(0.7))
           .multilineTextAlignment(.center)
           .fixedSize(horizontal: false, vertical: true)
       } else {
@@ -126,14 +126,14 @@ struct SubscriptionOfferView: View {
         VStack(spacing: 0) { smallPrint }
       }
       .font(SureTheme.smallStrong)
-      .tint(.white.opacity(0.85))
+      .tint(SetupPalette.ink.opacity(0.85))
     }
     .frame(maxWidth: 560)
     .padding(.horizontal, 24)
     .padding(.top, 12)
     .frame(maxWidth: .infinity)
     .background {
-      LinearGradient(colors: [.clear, .black.opacity(0.6)], startPoint: .top, endPoint: .bottom)
+      LinearGradient(colors: [.clear, SetupPalette.ground.opacity(0.6)], startPoint: .top, endPoint: .bottom)
         .ignoresSafeArea()
     }
   }

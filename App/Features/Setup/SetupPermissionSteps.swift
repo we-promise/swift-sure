@@ -69,7 +69,7 @@ struct SetupWalletCheckStep: View {
           VStack(spacing: 0) {
             ForEach(Array(accounts.enumerated()), id: \.offset) { index, name in
               if index > 0 {
-                Rectangle().fill(.white.opacity(0.08)).frame(height: 1).padding(.leading, 60)
+                Rectangle().fill(SetupPalette.ink.opacity(0.08)).frame(height: 1).padding(.leading, 60)
               }
               HStack(spacing: 14) {
                 Image(systemName: "checkmark")
@@ -85,8 +85,8 @@ struct SetupWalletCheckStep: View {
               .frame(minHeight: 60)
             }
           }
-          .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-          .overlay { RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(.white.opacity(0.1)) }
+          .background(SetupPalette.ink.opacity(0.06), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+          .overlay { RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(SetupPalette.ink.opacity(0.1)) }
         },
         actions: { SetupPrimaryButton(title: "Continue", action: store.confirmWallet) }
       )
@@ -146,7 +146,7 @@ struct SetupWalletArtwork: View {
       .fill(LinearGradient(colors: colors, startPoint: .topLeading, endPoint: .bottomTrailing))
       .overlay { RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(.white.opacity(0.14)) }
       .frame(width: 200, height: 126)
-      .shadow(color: .black.opacity(0.45), radius: 18, y: 10)
+      .shadow(color: .black.opacity(0.3), radius: 18, y: 10)
   }
 }
 
@@ -165,18 +165,18 @@ struct SetupNotificationArtwork: View {
           HStack {
             Text(verbatim: "Sure").font(SureTheme.smallStrong)
             Spacer()
-            Text("now").font(SureTheme.small).foregroundStyle(.white.opacity(0.5))
+            Text("now").font(SureTheme.small).foregroundStyle(SetupPalette.ink.opacity(0.5))
           }
           Text("Your internet bill is up $18 this month.")
             .font(SureTheme.small)
-            .foregroundStyle(.white.opacity(0.85))
+            .foregroundStyle(SetupPalette.ink.opacity(0.85))
         }
       }
       .padding(14)
-      .background(.white.opacity(0.1), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-      .overlay { RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(.white.opacity(0.14)) }
+      .background(SetupPalette.ink.opacity(0.1), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+      .overlay { RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(SetupPalette.ink.opacity(0.14)) }
     }
-    .foregroundStyle(.white)
+    .foregroundStyle(SetupPalette.ink)
     .frame(maxWidth: 340)
     .frame(height: 210, alignment: .bottom)
     .accessibilityHidden(true)
@@ -184,7 +184,7 @@ struct SetupNotificationArtwork: View {
 
   private func banner(opacity: Double) -> some View {
     RoundedRectangle(cornerRadius: 22, style: .continuous)
-      .fill(.white.opacity(opacity))
+      .fill(SetupPalette.ink.opacity(opacity))
       .frame(height: 56)
   }
 }

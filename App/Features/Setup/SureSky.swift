@@ -3,8 +3,10 @@ import Foundation
 /// A slow field of colour for the setup screens: spots that drift, warp and
 /// swirl under film grain. Each step gets its own, all in Sure's greens.
 struct SureSky: Equatable, Sendable {
-  /// sRGB colours, 2 to 10. Dark ones keep white text readable.
+  /// sRGB colours for dark mode, 2 to 10. Dark ones keep white text readable.
   var colors: [UInt32]
+  /// The same sky for light mode: pale, so near-black text stays readable.
+  var lightColors: [UInt32]
   /// Organic warp of the spots, 0 to 1.
   var distortion: Float = 0.9
   /// Vortex around the centre, 0 to 1.
@@ -19,14 +21,26 @@ struct SureSky: Equatable, Sendable {
   var start: Double = 0
 
   // Every colour comes from the logo: its leaf green 0x60A944, its mint
-  // 0xD1FADF, and that green taken darker. No other greens.
+  // 0xD1FADF, and that green taken darker for night or paler for day. No
+  // other greens.
 
   /// Night with the logo's green coming through.
-  static let forest = SureSky(colors: [0x0B0B0B, 0x0A1407, 0x2C5420, 0x60A944, 0x0B0B0B])
+  static let forest = SureSky(colors: [0x0B0B0B, 0x0A1407, 0x2C5420, 0x60A944, 0x0B0B0B], lightColors: [0xF6FAF3, 0xE4F5DC, 0xD1FADF, 0xA9D898, 0xF6FAF3])
   /// Brighter: green up to the logo's mint, for the moments that are good news.
-  static let mint = SureSky(colors: [0x0B0B0B, 0x3E7A2B, 0x60A944, 0xD1FADF, 0x2C5420], swirl: 0.7, start: 40)
+  static let mint = SureSky(colors: [0x0B0B0B, 0x3E7A2B, 0x60A944, 0xD1FADF, 0x2C5420], lightColors: [0xF6FAF3, 0xD1FADF, 0x9BD184, 0xFFFFFF, 0xBFE8B4], swirl: 0.7, start: 40)
   /// More green than night, for while something is happening.
-  static let lagoon = SureSky(colors: [0x0A1208, 0x2C5420, 0x60A944, 0x1C3A14, 0x0B0B0B], distortion: 1, start: 90)
+  static let lagoon = SureSky(colors: [0x0A1208, 0x2C5420, 0x60A944, 0x1C3A14, 0x0B0B0B], lightColors: [0xEAF6E4, 0xD1FADF, 0x9BD184, 0xF6FAF3, 0xC4E8B8], distortion: 1, start: 90)
   /// Mostly night, one ember of green: where text comes first.
-  static let dusk = SureSky(colors: [0x0B0B0B, 0x0B0B0B, 0x1C3A14, 0x0B0B0B, 0x2C5420], swirl: 0.3, start: 140)
+  static let dusk = SureSky(colors: [0x0B0B0B, 0x0B0B0B, 0x1C3A14, 0x0B0B0B, 0x2C5420], lightColors: [0xF6FAF3, 0xF6FAF3, 0xD1FADF, 0xF6FAF3, 0xE4F5DC], swirl: 0.3, start: 140)
+
+  /// This sky with the colours for one appearance in `colors`.
+  func resolved(isLight: Bool) -> SureSky {
+    guard isLight else { return self }
+    var sky = self
+    sky.colors = lightColors
+    // Grain mixes toward black as well as white, which reads as dirt on pale colours.
+    sky.grainOverlay = grainOverlay * 0.35
+    sky.grainMixer = grainMixer * 0.6
+    return sky
+  }
 }

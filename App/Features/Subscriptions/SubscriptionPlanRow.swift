@@ -16,15 +16,15 @@ struct SubscriptionPlanRow: View {
             if let savings = plan.savingsPercent {
               Text("Save \(savings)%")
                 .font(SureTheme.smallStrong)
-                .foregroundStyle(.white)
+                .foregroundStyle(SetupPalette.ink)
                 .padding(.horizontal, 8)
                 .padding(.vertical, 3)
-                .background(.white.opacity(0.16), in: Capsule())
+                .background(SetupPalette.ink.opacity(0.16), in: Capsule())
             }
           }
           Text(SubscriptionCopy.detail(for: plan))
             .font(SureTheme.small)
-            .foregroundStyle(.white.opacity(0.7))
+            .foregroundStyle(SetupPalette.ink.opacity(0.7))
         }
         Spacer(minLength: 8)
         Text(plan.price)
@@ -33,12 +33,12 @@ struct SubscriptionPlanRow: View {
       .padding(.horizontal, 16)
       .frame(maxWidth: .infinity, minHeight: 64, alignment: .leading)
       .background(
-        .white.opacity(isSelected ? 0.18 : 0.08),
+        SetupPalette.ink.opacity(isSelected ? 0.18 : 0.08),
         in: RoundedRectangle(cornerRadius: 16, style: .continuous)
       )
       .overlay {
         RoundedRectangle(cornerRadius: 16, style: .continuous)
-          .strokeBorder(.white.opacity(isSelected ? 0.9 : 0.18), lineWidth: isSelected ? 1.5 : 1)
+          .strokeBorder(SetupPalette.ink.opacity(isSelected ? 0.9 : 0.18), lineWidth: isSelected ? 1.5 : 1)
       }
       .contentShape(.rect)
     }

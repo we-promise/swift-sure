@@ -17,6 +17,7 @@ struct FirstRunView: View {
           configuration: store.configuration,
           start: { withAnimation(stepAnimation) { store.showChoices() } }
         )
+        .environment(\.colorScheme, .dark)
         .transition(transition(from: .leading))
       case .choosing:
         FirstRunChooserPage(
@@ -44,10 +45,22 @@ struct FirstRunView: View {
       .ignoresSafeArea()
     }
     .background(FirstRunPalette.night)
-    .preferredColorScheme(.dark)
+    // The lake is a dark photo; the choice follows the device.
+    .preferredColorScheme(store.step == .intro ? .dark : deviceScheme)
     .sensoryFeedback(.selection, trigger: store.step)
     #if DEBUG
     .overlay(alignment: .topTrailing) { FirstRunDesignMenu(store: store) }
+    #endif
+  }
+
+  /// The device's own appearance. Handing back `nil` after `.dark` leaves the
+  /// cover dark, so the choice names the scheme it wants.
+  private var deviceScheme: ColorScheme? {
+    #if os(iOS)
+    let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
+    return scene?.screen.traitCollection.userInterfaceStyle == .light ? .light : .dark
+    #else
+    return nil
     #endif
   }
 

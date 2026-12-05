@@ -3,13 +3,14 @@ import SwiftUI
 /// A `SureSky` filling its space. It drifts slowly, and holds still under
 /// Reduce Motion or Low Power Mode. Without Metal it is a still gradient.
 struct SureSkyView: View {
+  @Environment(\.colorScheme) private var colorScheme
   var sky: SureSky
 
   var body: some View {
     Group {
       #if os(iOS)
       if SureSkyRenderer.shared != nil {
-        SureSkyMetal(sky: sky)
+        SureSkyMetal(sky: sky.resolved(isLight: colorScheme == .light))
       } else {
         fallback
       }
@@ -22,13 +23,13 @@ struct SureSkyView: View {
 
   private var fallback: some View {
     ZStack {
-      FirstRunPalette.night
+      SetupPalette.ground
       RadialGradient(
         colors: [FirstRunPalette.logoGreen.opacity(0.34), .clear],
         center: UnitPoint(x: 0.9, y: 0.05), startRadius: 0, endRadius: 420
       )
       RadialGradient(
-        colors: [FirstRunPalette.logoGreenDark.opacity(0.9), .clear],
+        colors: [SetupPalette.glow.opacity(0.9), .clear],
         center: UnitPoint(x: 0.05, y: 0.95), startRadius: 0, endRadius: 460
       )
     }

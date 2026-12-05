@@ -19,9 +19,8 @@ struct SetupView: View {
       removal: .move(edge: .leading).combined(with: .opacity)
     )) }
     .frame(maxWidth: .infinity, maxHeight: .infinity)
-    .background(FirstRunPalette.night.ignoresSafeArea())
+    .background(SetupPalette.ground.ignoresSafeArea())
     .animation(reduceMotion ? .easeOut(duration: 0.2) : .spring(duration: 0.45, bounce: 0), value: store.step)
-    .preferredColorScheme(.dark)
     .onChange(of: subscriptionAccess.hasAccess) { store.accessChanged() }
     .onChange(of: connection.requiresSecondFactor) { _, required in store.secondFactorRequired(required) }
     .onChange(of: connection.status) { _, status in

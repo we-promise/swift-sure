@@ -20,14 +20,14 @@ struct FirstRunChoiceRow: View {
     Button(action: action) {
       HStack(spacing: 6) {
         Text(choice.title).fontWeight(.semibold)
-        Text(choice.detail).foregroundStyle(.white.opacity(0.6))
+        Text(choice.detail).foregroundStyle(SetupPalette.ink.opacity(0.6))
         Image(systemName: "chevron.right")
           .font(.caption2.weight(.semibold))
-          .foregroundStyle(.white.opacity(0.5))
+          .foregroundStyle(SetupPalette.ink.opacity(0.5))
           .accessibilityHidden(true)
       }
       .font(.footnote)
-      .foregroundStyle(.white.opacity(0.85))
+      .foregroundStyle(SetupPalette.ink.opacity(0.85))
       .multilineTextAlignment(.center)
       .frame(maxWidth: .infinity, minHeight: 44)
       .contentShape(.rect)
@@ -51,15 +51,15 @@ struct FirstRunChoiceRow: View {
           if let note = choice.note { Text(note) }
         }
         .font(.subheadline)
-        .foregroundStyle(.white.opacity(0.72))
+        .foregroundStyle(SetupPalette.ink.opacity(0.72))
         .multilineTextAlignment(.leading)
         Spacer(minLength: 8)
         if isBusy {
-          ProgressView().tint(.white)
+          ProgressView().tint(SetupPalette.ink)
         } else if choice.isEnabled {
           Image(systemName: "chevron.right")
             .font(.footnote.weight(.semibold))
-            .foregroundStyle(.white.opacity(0.5))
+            .foregroundStyle(SetupPalette.ink.opacity(0.5))
             .accessibilityHidden(true)
         }
       }
@@ -68,7 +68,7 @@ struct FirstRunChoiceRow: View {
       .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
       .overlay {
         RoundedRectangle(cornerRadius: 18, style: .continuous)
-          .stroke(.white.opacity(0.14))
+          .stroke(SetupPalette.ink.opacity(0.14))
       }
       .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
     }
@@ -83,7 +83,7 @@ struct FirstRunChoiceRow: View {
   private var title: some View {
     Text(choice.title)
       .font(.headline)
-      .foregroundStyle(.white)
+      .foregroundStyle(SetupPalette.ink)
   }
 
   private var badge: some View {
@@ -92,10 +92,10 @@ struct FirstRunChoiceRow: View {
       .font(.caption2.weight(.bold))
       .textCase(.uppercase)
       .tracking(0.4)
-      .foregroundStyle(.white)
+      .foregroundStyle(isFree ? Color.white : SetupPalette.ink)
       .padding(.horizontal, 7)
       .padding(.vertical, 3)
-      .background(isFree ? AnyShapeStyle(FirstRunPalette.green) : AnyShapeStyle(.white.opacity(0.16)), in: Capsule())
+      .background(isFree ? AnyShapeStyle(FirstRunPalette.green) : AnyShapeStyle(SetupPalette.ink.opacity(0.16)), in: Capsule())
       .fixedSize()
   }
 

@@ -31,7 +31,11 @@ where they happen, with a retry.
 
 - The sky is not on every screen (Jason, 2026-12-05). Use it for the moments:
   Importing and Ready, and at most one more. Forms (server address, sign in,
-  2FA) and the permission steps sit on plain night so the sky stays special.
+  2FA) and the permission steps sit on the plain ground so the sky stays special.
+  Everything after Welcome follows the device's appearance: night with white
+  ink in dark mode, pale mint with near-black ink in light mode
+  (`SetupPalette`, and each `SureSky`'s `lightColors`). Welcome is a dark
+  photo and stays dark.
 - Welcome keeps the lake. The sky screens sit on `SetupCanvas`: a `SureSky`,
   a slowly drifting grainy field of Sure greens drawn with Metal. Four skies
   (`forest`, `mint`, `lagoon`, `dusk`) so steps differ; `mint` is for good

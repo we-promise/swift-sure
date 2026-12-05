@@ -27,7 +27,7 @@ struct FirstRunChooserPage: View {
 
         Text(copy.chooserBody)
           .font(.callout)
-          .foregroundStyle(.white.opacity(0.78))
+          .foregroundStyle(SetupPalette.ink.opacity(0.78))
           .padding(.bottom, 10)
           .firstRunRise(risen, delay: 0.06, reduceMotion: reduceMotion)
 
@@ -47,7 +47,7 @@ struct FirstRunChooserPage: View {
           }
         }
       }
-      .foregroundStyle(.white)
+      .foregroundStyle(SetupPalette.ink)
       .frame(maxWidth: 520, alignment: .leading)
       .padding(.horizontal, 24)
       .padding(.top, 72)
@@ -64,7 +64,7 @@ struct FirstRunChooserPage: View {
     Button(action: back) {
       Image(systemName: "chevron.left")
         .font(.body.weight(.semibold))
-        .foregroundStyle(.white)
+        .foregroundStyle(SetupPalette.ink)
         .frame(width: 44, height: 44)
         .background(.ultraThinMaterial, in: Circle())
         .contentShape(Circle())

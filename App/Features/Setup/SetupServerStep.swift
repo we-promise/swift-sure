@@ -16,7 +16,7 @@ struct SetupServerStep: View {
       content: {
         VStack(spacing: 12) {
           TextField("Server address", text: $connection.serverURL,
-            prompt: Text(verbatim: "https://sure.example.com").foregroundStyle(.white.opacity(0.4)))
+            prompt: Text(verbatim: "https://sure.example.com").foregroundStyle(SetupPalette.ink.opacity(0.4)))
             .textContentType(.URL)
             .focused($isFocused)
             .submitLabel(.continue)

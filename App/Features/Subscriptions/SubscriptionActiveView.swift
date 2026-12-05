@@ -17,7 +17,7 @@ struct SubscriptionActiveView: View {
       Text("You’re subscribed.")
         .font(SureTheme.font(34, .medium, relativeTo: .largeTitle))
         .tracking(-0.8)
-        .shadow(color: .black.opacity(0.3), radius: 10, y: 2)
+        .shadow(color: SetupPalette.ground.opacity(0.4), radius: 10, y: 2)
         .accessibilityAddTraits(.isHeader)
       Group {
         if access.renewalCancelled, let end = access.accessEnd {
@@ -27,7 +27,7 @@ struct SubscriptionActiveView: View {
         }
       }
       .font(SureTheme.body)
-      .foregroundStyle(.white.opacity(0.78))
+      .foregroundStyle(SetupPalette.ink.opacity(0.78))
       .fixedSize(horizontal: false, vertical: true)
       .padding(.bottom, 10)
 

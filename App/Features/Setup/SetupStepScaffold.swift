@@ -2,7 +2,7 @@ import SwiftUI
 
 /// The frame every plain setup step shares: a way back, optional artwork, one
 /// headline, one line under it, the step's own controls, and its buttons
-/// pinned to the bottom. Plain night, so the moving sky stays for the moments.
+/// pinned to the bottom. Plain ground, so the moving sky stays for the moments.
 enum SetupLeading {
   case back(() -> Void)
   case close(() -> Void)
@@ -31,13 +31,13 @@ struct SetupStepScaffold<Artwork: View, Content: View, Actions: View>: View {
         if let detail {
           Text(detail)
             .font(SureTheme.body)
-            .foregroundStyle(.white.opacity(0.7))
+            .foregroundStyle(SetupPalette.ink.opacity(0.7))
             .fixedSize(horizontal: false, vertical: true)
             .padding(.top, 10)
         }
         content.padding(.top, 28)
       }
-      .foregroundStyle(.white)
+      .foregroundStyle(SetupPalette.ink)
       .frame(maxWidth: 520, alignment: .leading)
       .padding(.horizontal, 24)
       .padding(.top, 76)
@@ -56,7 +56,6 @@ struct SetupStepScaffold<Artwork: View, Content: View, Actions: View>: View {
     }
     .overlay(alignment: .topLeading) { leadingButton }
     .background { SetupPlainBackground() }
-    .environment(\.colorScheme, .dark)
   }
 
   @ViewBuilder private var leadingButton: some View {
@@ -77,13 +76,13 @@ extension SetupStepScaffold where Artwork == EmptyView {
   }
 }
 
-/// Near black with one still breath of green in a corner.
+/// The ground with one still breath of green in a corner.
 struct SetupPlainBackground: View {
   var body: some View {
     ZStack {
-      FirstRunPalette.night
+      SetupPalette.ground
       RadialGradient(
-        colors: [FirstRunPalette.logoGreenDark.opacity(0.6), .clear],
+        colors: [SetupPalette.glow.opacity(0.6), .clear],
         center: UnitPoint(x: 1, y: 0), startRadius: 0, endRadius: 380
       )
     }
@@ -101,9 +100,9 @@ struct SetupNavigationButton: View {
     Button(action: action) {
       Image(systemName: symbol)
         .font(.body.weight(.semibold))
-        .foregroundStyle(.white)
+        .foregroundStyle(SetupPalette.ink)
         .frame(width: 44, height: 44)
-        .background(.white.opacity(0.1), in: Circle())
+        .background(SetupPalette.ink.opacity(0.1), in: Circle())
         .contentShape(Circle())
     }
     .buttonStyle(.plain)
