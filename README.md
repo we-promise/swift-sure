@@ -62,7 +62,7 @@ CI, versions and TestFlight uploads are in
 
 ## What it does
 
-![Home, Activity and Plan on an iPhone, and Home on a folded iPhone Duo, all showing Sure's demo data.](Docs/Images/readme-screens.png)
+![Sure on an iPhone and on a folded iPhone Duo, showing the demo server's data.](Docs/Images/readme-screens.png)
 
 Three ways to start, chosen on first run:
 
