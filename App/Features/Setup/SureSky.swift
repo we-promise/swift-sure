@@ -28,5 +28,5 @@ struct SureSky: Equatable, Sendable {
   /// More green than night, for while something is happening.
   static let lagoon = SureSky(colors: [0x0A1208, 0x2C5420, 0x60A944, 0x1C3A14, 0x0B0B0B], distortion: 1, start: 90)
   /// Mostly night, one ember of green: where text comes first.
-  static let dusk = SureSky(colors: [0x0B0B0B, 0x0B0B0B, 0x2C5420, 0x0B0B0B, 0x60A944], swirl: 0.3, start: 140)
+  static let dusk = SureSky(colors: [0x0B0B0B, 0x0B0B0B, 0x1C3A14, 0x0B0B0B, 0x2C5420], swirl: 0.3, start: 140)
 }

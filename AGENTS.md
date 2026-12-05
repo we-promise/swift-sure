@@ -321,7 +321,9 @@ protocols are for meaningful seams and alternate implementations.
   at most three one-line benefits, `SubscriptionPlanRow`s only
   when there is more than one plan, and the purchase button pinned to the
   bottom with the price and the legal links under it. `SubscriptionCopy`
-  writes the price line. Buying and having bought are the one place a button
+  writes the price line. On the paywall the purchase button is the only green: ticks, the
+  selected plan and its badge are white, and the sky behind is nearly night.
+  Buying and having bought are the one place a button
   is Sure green: `FirstRunBrandButtonStyle` and `FirstRunPalette.bright`.
 - Setup (`App/Features/Setup`, see `Docs/SetupFlow.md`) is one full-screen
   flow on iPhone and iPad. A plain step is a `SetupStepScaffold`: one

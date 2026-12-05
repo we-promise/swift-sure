@@ -66,7 +66,7 @@ struct SubscriptionOfferView: View {
     HStack(alignment: .firstTextBaseline, spacing: 12) {
       Image(systemName: "checkmark")
         .font(.system(size: 13, weight: .bold))
-        .foregroundStyle(FirstRunPalette.bright)
+        .foregroundStyle(.white.opacity(0.85))
         .accessibilityHidden(true)
       Text(text)
         .font(SureTheme.body)
