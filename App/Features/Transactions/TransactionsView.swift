@@ -104,11 +104,14 @@ struct TransactionsView: View {
 
   private var heading: some View {
     HStack(alignment: .firstTextBaseline) {
-      Text("Transactions")
-        .font(SureTheme.section)
-        .foregroundStyle(SureTheme.text)
-        .accessibilityAddTraits(.isHeader)
-      Spacer()
+      // The Activity tab is already named; a second heading says it twice.
+      if !isRoot {
+        Text("Transactions")
+          .font(SureTheme.section)
+          .foregroundStyle(SureTheme.text)
+          .accessibilityAddTraits(.isHeader)
+        Spacer()
+      }
       Text(store.state == .loaded ? "\(store.scope.periodLabel) · \(filteredTransactions.count)" : store.scope.periodLabel)
         .font(SureTheme.small)
         .monospacedDigit()
@@ -118,14 +121,14 @@ struct TransactionsView: View {
           : store.scope.periodLabel)
     }
     .padding(.horizontal, 4)
-    .padding(.top, 8)
+    .padding(.top, isRoot ? 0 : 8)
   }
 
   @ViewBuilder
   private var content: some View {
     switch store.state {
     case .idle, .loading:
-      LoadingLines(count: 5, label: "Loading transactions…")
+      LoadingLines(count: 6, label: "Loading transactions…", style: .rows)
         .cardSurface()
     case .failed(let message):
       Notice(message, retry: { await store.load() })

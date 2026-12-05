@@ -79,7 +79,7 @@ struct AssistantView: View {
   private var chats: some View {
     let local = store.localConversations.map(\.conversation)
     if !local.isEmpty {
-      section("On this device", chats: local) { conversation in
+      section(bothSources ? "On this device" : nil, chats: local) { conversation in
         guard let detail = store.localConversations.first(where: { $0.conversation.id == conversation.id }) else {
           return
         }
@@ -94,7 +94,7 @@ struct AssistantView: View {
       })
     }
     if !store.conversations.isEmpty {
-      section("Sure", chats: store.conversations) { conversation in
+      section(bothSources ? "On your Sure server" : nil, chats: store.conversations) { conversation in
         // Clears the last chat first, so it never shows under this one's title.
         store.startNewConversation()
         openedSureChat = conversation
@@ -107,7 +107,7 @@ struct AssistantView: View {
     }
     if local.isEmpty, store.conversations.isEmpty {
       if store.isLoadingConversations || store.isLoadingLocalConversations {
-        LoadingLines(count: 4, label: "Loading chats…")
+        LoadingLines(count: 4, label: "Loading chats…", style: .rows)
           .cardSurface()
       } else if !store.localHistoryLoadFailed, store.historyErrorMessage == nil {
         Text("No chats yet. Start one to ask about your spending, accounts or budget.")
@@ -120,17 +120,19 @@ struct AssistantView: View {
   }
 
   private func section(
-    _ title: LocalizedStringKey,
+    _ title: LocalizedStringKey?,
     chats: [AssistantConversation],
     open: @escaping (AssistantConversation) -> Void
   ) -> some View {
     VStack(alignment: .leading, spacing: 8) {
-      Text(title)
-        .font(SureTheme.section)
-        .foregroundStyle(SureTheme.text)
-        .padding(.horizontal, 4)
-        .padding(.top, 8)
-        .accessibilityAddTraits(.isHeader)
+      if let title {
+        Text(title)
+          .font(SureTheme.section)
+          .foregroundStyle(SureTheme.text)
+          .padding(.horizontal, 4)
+          .padding(.top, 8)
+          .accessibilityAddTraits(.isHeader)
+      }
       VStack(spacing: 0) {
         ForEach(Array(chats.enumerated()), id: \.element.id) { index, conversation in
           if index > 0 { RowRule(inset: .text) }
@@ -146,6 +148,11 @@ struct AssistantView: View {
       }
       .rowGroup()
     }
+  }
+
+  /// Chats are only labelled by where they live when there are both kinds.
+  private var bothSources: Bool {
+    !store.localConversations.isEmpty && !store.conversations.isEmpty
   }
 
   /// A reply on its way belongs to the open chat, so no other can be opened.

@@ -4,6 +4,12 @@ import SwiftUI
 struct AppDefinition: App {
   private let root = ApplicationRoot()
 
+  init() {
+    #if os(iOS)
+    SureTheme.applyBarFonts()
+    #endif
+  }
+
   #if os(iOS)
   @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
   #endif

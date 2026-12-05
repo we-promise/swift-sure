@@ -21,14 +21,9 @@ struct MoreView: View {
               DestinationRow(title: "Accounts", detail: "Balances and Apple Wallet", systemImage: "building.columns")
             }
           }
-          MoreSection(title: "Sure") {
-            if connection.isConfigured {
-              Button {
-                showConnectionSettings()
-              } label: {
-                DestinationRow(title: "Sure server", detail: "Connected. Change or sign out.", systemImage: "server.rack")
-              }
-            } else {
+          // A connected server is managed in Settings; only the way in is here.
+          if !connection.isConfigured {
+            MoreSection(title: "Sure") {
               Button {
                 showSignIn()
               } label: {
@@ -47,7 +42,7 @@ struct MoreView: View {
             Button {
               showConnectionSettings()
             } label: {
-              DestinationRow(title: "Settings", detail: "Subscription, privacy and diagnostics", systemImage: "gearshape")
+              DestinationRow(title: "Settings", detail: "Sure server, subscription and privacy", systemImage: "gearshape")
             }
           }
         }

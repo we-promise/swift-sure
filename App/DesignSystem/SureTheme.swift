@@ -75,3 +75,21 @@ enum SureTheme {
     }
   }
 }
+
+#if os(iOS)
+import UIKit
+
+extension SureTheme {
+  /// Pushed screens and sheets keep the system's bar, with the title in
+  /// Manrope like the rest of the app. Call once at launch.
+  @MainActor
+  static func applyBarFonts() {
+    let descriptor = UIFontDescriptor(fontAttributes: [
+      .family: fontName,
+      .traits: [UIFontDescriptor.TraitKey.weight: UIFont.Weight.semibold]
+    ])
+    let title = UIFontMetrics(forTextStyle: .headline).scaledFont(for: UIFont(descriptor: descriptor, size: 17))
+    UINavigationBar.appearance().titleTextAttributes = [.font: title]
+  }
+}
+#endif

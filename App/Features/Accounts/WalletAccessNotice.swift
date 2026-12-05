@@ -4,10 +4,11 @@ import SwiftUI
 /// up, with the one place to put it right.
 struct WalletAccessNotice: View {
   @Environment(\.openURL) private var openURL
-  @Environment(\.showConnectionSettings) private var showConnectionSettings
   var problem: WalletAccessCheck.Problem
   /// The person no longer wants Wallet in Sure; stop warning about it.
   var stopUsingWallet: () -> Void
+  /// Opens Accounts, where Wallet sync is.
+  var reviewSync: () -> Void = {}
 
   var body: some View {
     VStack(alignment: .leading, spacing: 12) {
@@ -52,7 +53,7 @@ struct WalletAccessNotice: View {
 
   private func fix() {
     if problem == .syncStopped {
-      showConnectionSettings()
+      reviewSync()
       return
     }
     #if os(iOS)

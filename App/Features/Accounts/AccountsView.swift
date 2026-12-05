@@ -8,6 +8,8 @@ struct AccountsView: View {
   var appleCardConnection: AppleCardConnectionStore
   var transactionHistoryStoreFactory: TransactionHistoryStoreFactory
   var localTransactionHistoryStoreFactory: TransactionHistoryStoreFactory
+  /// Sends Wallet's accounts to the Sure server; nil where that is not built.
+  var walletSync: FinanceKitSyncStore? = nil
 
   private var listing: AccountsListing {
     AccountsListing(
@@ -48,6 +50,7 @@ struct AccountsView: View {
       sectionView(section)
     }
     if showsWalletRow { walletRow }
+    walletSyncRow
     status(isEmpty: listing.sections.isEmpty)
   }
 
@@ -80,7 +83,7 @@ struct AccountsView: View {
       }
       .rowGroup()
       if section.kind == .onDevice {
-        Text("From Apple Wallet. Stays on this iPhone unless you turn on Wallet sync to Sure.")
+        Text("From Apple Wallet. Stays on this iPhone unless you turn on Wallet sync below.")
           .font(SureTheme.small)
           .foregroundStyle(SureTheme.muted)
           .padding(.horizontal, 4)
@@ -117,6 +120,26 @@ struct AccountsView: View {
   private var showsWalletRow: Bool {
     guard appleCardConnection.isAvailable else { return false }
     return appleCardConnection.state != .authorized || appleCardConnection.accounts.isEmpty
+  }
+
+  /// Wallet sync lives with the accounts it sends.
+  @ViewBuilder
+  private var walletSyncRow: some View {
+    #if os(iOS) && FINANCEKIT_ENABLED
+    if let walletSync, hasSyncAccess, appleCardConnection.state == .authorized {
+      NavigationLink {
+        FinanceKitSyncView(sync: walletSync, wallet: appleCardConnection)
+      } label: {
+        DestinationRow(
+          title: "Wallet sync",
+          detail: "Send Apple Wallet accounts to your Sure server",
+          systemImage: "arrow.triangle.2.circlepath"
+        )
+      }
+      .buttonStyle(RowButtonStyle())
+      .rowGroup()
+    }
+    #endif
   }
 
   private var walletRow: some View {
@@ -203,7 +226,7 @@ struct AccountsView: View {
   private func status(isEmpty: Bool) -> some View {
     switch data.state {
     case .idle, .loading:
-      LoadingLines(count: 4, label: "Loading accounts…")
+      LoadingLines(count: 4, label: "Loading accounts…", style: .rows)
         .cardSurface()
     case .failed where !hasSyncAccess:
       SureServerRow(hasSyncAccess: hasSyncAccess)

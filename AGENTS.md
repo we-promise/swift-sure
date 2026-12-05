@@ -366,6 +366,16 @@ protocols are for meaningful seams and alternate implementations.
   above the content. Do not use `.searchable` directly; its bar is always on
   screen and it pulls the other actions out of the Duo's side strip.
 - Settings has one way in, the row in More. No gear on the tab screens.
+  Settings is drawn in the app's look (`MoreSection`, `DestinationRow`), not
+  a `Form`: Sure server (status, address, API key closed until asked for),
+  Subscription, Privacy, Log Out. Wallet sync is in Accounts, with the
+  accounts it sends.
+- Content that is on its way is a ghost: `LoadingLines` (`.lines` for a
+  card, `.rows` for a list), which carries `shimmer()`. No spinners in the
+  page.
+- "Updated …" is `UpdatedLabel`: "Updated now" for ten seconds, then how
+  long ago. On Home it sits left of Refresh in the top bar on a narrow
+  iPhone and under the title on wide screens.
 - A transaction row opens `TransactionDetailView`. Lists of transactions are
   `TransactionRows`, which makes each row a link; do not place a bare
   `TransactionRow` in a list. What the detail screen can say comes from

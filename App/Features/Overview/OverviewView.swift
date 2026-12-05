@@ -4,6 +4,8 @@ import SwiftUI
 /// transactions and what Sure has flagged.
 struct OverviewView: View {
   @Environment(\.scenePhase) private var scenePhase
+  @Environment(\.horizontalSizeClass) private var sizeClass
+  @State private var showsAccounts = false
   var data: FinanceDataStore
   var hasSyncAccess: Bool
   var spendingComparison: SpendingComparisonStore
@@ -22,7 +24,10 @@ struct OverviewView: View {
         VStack(alignment: .leading, spacing: SureTheme.gap) {
           header
           if let walletProblem {
-            WalletAccessNotice(problem: walletProblem, stopUsingWallet: stopUsingWallet)
+            WalletAccessNotice(
+              problem: walletProblem, stopUsingWallet: stopUsingWallet,
+              reviewSync: { showsAccounts = true }
+            )
           }
           content
         }
@@ -34,6 +39,10 @@ struct OverviewView: View {
       .screenBackground()
       .titleInPage("Home")
       .toolbar {
+        // Beside Refresh where the bar holds it; under the title elsewhere.
+        if PageTitle.isInBar(sizeClass), let lastUpdated = data.lastUpdated {
+          PlainToolbarItem(placement: .primaryAction) { UpdatedLabel(date: lastUpdated) }
+        }
         ToolbarItem(placement: .primaryAction) {
           Button("Refresh", systemImage: "arrow.clockwise") {
             Task { await refresh() }
@@ -41,6 +50,7 @@ struct OverviewView: View {
           .disabled(data.state == .loading)
         }
       }
+      .navigationDestination(isPresented: $showsAccounts) { accounts }
       .task {
         await refreshWalletAccess()
         await data.refreshIfNeeded()
@@ -67,10 +77,8 @@ struct OverviewView: View {
   private var header: some View {
     VStack(alignment: .leading, spacing: 2) {
       PageTitle("Home")
-      if let lastUpdated = data.lastUpdated {
-        Text("Updated \(lastUpdated, format: .relative(presentation: .named))")
-          .font(SureTheme.small)
-          .foregroundStyle(SureTheme.muted)
+      if !PageTitle.isInBar(sizeClass), let lastUpdated = data.lastUpdated {
+        UpdatedLabel(date: lastUpdated)
       }
     }
   }

@@ -153,6 +153,7 @@ struct AssistantConversationView: View {
         .padding(.horizontal, 16)
         .padding(.vertical, 12)
         .background(SureTheme.surface, in: .rect(cornerRadius: 22))
+        .overlay { RoundedRectangle(cornerRadius: 22).strokeBorder(SureTheme.track) }
         .onSubmit { send() }
       Button("Send", systemImage: "arrow.up") {
         send()

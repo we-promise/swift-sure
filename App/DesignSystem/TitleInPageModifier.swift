@@ -21,13 +21,7 @@ struct TitleInPageModifier: ViewModifier {
       .toolbar(.visible, for: .navigationBar)
       .toolbar {
         if let title, PageTitle.isInBar(sizeClass) {
-          // Words, not a control: no glass behind them.
-          if #available(iOS 26.0, *) {
-            ToolbarItem(placement: .topBarLeading) { barTitle(title) }
-              .sharedBackgroundVisibility(.hidden)
-          } else {
-            ToolbarItem(placement: .topBarLeading) { barTitle(title) }
-          }
+          PlainToolbarItem(placement: .topBarLeading) { barTitle(title) }
         }
       }
       #endif

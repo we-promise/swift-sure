@@ -49,7 +49,7 @@ struct ContentView: View {
       presentation: $connectionPresentation,
       subscriptionAccess: subscriptionAccess, connection: connection, analytics: analytics,
       telemetryBuildDetails: telemetryBuildDetails, diagnostics: diagnostics,
-      financeKitSync: financeKitSync, wallet: appleCardConnection, startSetup: startSetup
+      wallet: appleCardConnection, startSetup: startSetup
     ))
     #if os(iOS)
     .fullScreenCover(isPresented: .constant(coverIsUp), onDismiss: presentAfterSetup) { cover }
@@ -229,7 +229,8 @@ struct ContentView: View {
       hasSyncAccess: hasBackendAccess,
       appleCardConnection: appleCardConnection,
       transactionHistoryStoreFactory: transactionHistoryStoreFactory,
-      localTransactionHistoryStoreFactory: localTransactionHistoryStoreFactory
+      localTransactionHistoryStoreFactory: localTransactionHistoryStoreFactory,
+      walletSync: financeKitSync
     )
   }
 
