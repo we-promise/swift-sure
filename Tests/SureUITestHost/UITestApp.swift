@@ -457,7 +457,7 @@ private struct FixtureSetup: View {
     self.connection = connection
     let steps: [String: SetupStore.Step] = [
       "subscribe": .subscribe, "server": .server, "sign-in": .signIn, "code": .secondFactor,
-      "wallet": .wallet, "alerts": .notifications
+      "wallet": .wallet, "wallet-check": .walletCheck, "alerts": .notifications
     ]
     _store = State(initialValue: SetupStore(path: .server, environment: .init(
       hasAccess: { true }, isSignedIn: { false },
@@ -465,6 +465,7 @@ private struct FixtureSetup: View {
         [SSOProvider(rawValue: "authentik", label: "Sign in with Authentik", strategy: "openid_connect")]
       },
       walletCanBeAsked: { true },
+      walletAccounts: { ["Apple Card", "Apple Cash", "Savings"] },
       connectWallet: { true }, allowNotifications: { true }, signInToDemo: { true },
       runImport: { _, _ in try? await Task.sleep(for: .seconds(2)) },
       counts: { .init(accounts: 4, transactions: 86, budgets: 9, wallet: 2) }

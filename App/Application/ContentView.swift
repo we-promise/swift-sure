@@ -25,6 +25,7 @@ struct ContentView: View {
   @State private var selection: AppSection = .home
   @State private var connectionPresentation: ConnectionPresentation?
   @State private var setup: SetupStore?
+  @AppStorage(WalletAccessCheck.storageKey) private var walletWasWorking = false
   /// What to present once the setup cover has come down.
   @State private var afterSetup: ConnectionPresentation?
 
@@ -36,6 +37,10 @@ struct ContentView: View {
       } else if status == .connected && connectionPresentation == .signIn {
         connectionPresentation = nil
       }
+    }
+    .onChange(of: appleCardConnection.state, initial: true) { _, state in
+      // Remember Wallet working, so losing it later can be noticed.
+      if state == .authorized, !appleCardConnection.accounts.isEmpty { walletWasWorking = true }
     }
     .onChange(of: visibleScreen, initial: true) { _, screen in
       analytics.capture(.screenViewed(screen))
@@ -50,6 +55,14 @@ struct ContentView: View {
     .fullScreenCover(isPresented: .constant(coverIsUp), onDismiss: presentAfterSetup) { cover }
     .onChange(of: firstRun?.outcome) { _, outcome in beginSetup(after: outcome) }
     #endif
+  }
+
+  private var walletProblem: WalletAccessCheck.Problem? {
+    WalletAccessCheck.problem(
+      wasWorking: walletWasWorking, wallet: appleCardConnection.state,
+      accountCount: appleCardConnection.accounts.count,
+      sync: connection.connectedServerURL == nil ? .idle : financeKitSync.state
+    )
   }
 
   /// First run and setup share one cover, so choosing a way to start leads
@@ -153,7 +166,9 @@ struct ContentView: View {
           refreshWalletAccess: { await appleCardConnection.refresh() },
           notificationManager: notificationManager,
           transactionHistoryStoreFactory: transactionHistoryStoreFactory,
-          accounts: accountsView
+          accounts: accountsView,
+          walletProblem: walletProblem,
+          stopUsingWallet: { walletWasWorking = false }
         )
         .id(connection.sessionGeneration)
       }

@@ -77,6 +77,14 @@ Done (2026-12-05), iPhone and iPad only:
   request), not the week the app loads; if that total cannot be read the row
   shows a tick without a number. The budgets row counts this month's budget
   categories and says so.
+- After the Wallet step comes a check (`SetupWalletCheckStep`): the accounts
+  Sure can read, by name, or why it did not connect with another go. The
+  Wallet step itself says when iOS will not ask again (already allowed) or
+  when access is off in Settings.
+- After setup, `WalletAccessCheck` remembers that Wallet worked and Home
+  shows `WalletAccessNotice` if access is later turned off, every account
+  is unshared, Wallet cannot be read, or sync to the server stops. The app
+  can only notice this while it is open; iOS sends no signal.
 - Allowing Wallet in setup is the consent for syncing it to the server; the
   step's text says what is shared and with whom.
 - UI host scenarios `setup-step-subscribe|server|sign-in|code|wallet|alerts`,

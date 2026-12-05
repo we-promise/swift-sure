@@ -17,7 +17,7 @@ final class SetupStore {
   }
 
   enum Step: Equatable, Sendable {
-    case subscribe, server, signIn, secondFactor, wallet, notifications, importing
+    case subscribe, server, signIn, secondFactor, wallet, walletCheck, notifications, importing
   }
 
   /// Where iOS stands on Wallet for this app. It only ever asks once: after
@@ -60,6 +60,8 @@ final class SetupStore {
     /// False where this device cannot share Wallet accounts.
     var walletCanBeAsked: () -> Bool
     var walletAccess: () -> WalletAccess = { .notAsked }
+    /// The Wallet accounts this app can read right now, by name.
+    var walletAccounts: () -> [String] = { [] }
     /// Shows the system Wallet sheet; true when accounts were shared.
     var connectWallet: () async -> Bool
     var allowNotifications: () async -> Bool
@@ -212,7 +214,25 @@ final class SetupStore {
     isBusy = false
     // Refused: stay, so the step can say where to turn it on.
     if !includesWallet, environment.walletAccess() == .off { return }
+    // Otherwise show what came of it before moving on.
+    step = .walletCheck
+  }
+
+  /// The accounts the check step lists; empty when Wallet did not connect.
+  var walletAccounts: [String] { includesWallet ? environment.walletAccounts() : [] }
+
+  /// On from the check: with Wallet when it connected, without when not.
+  func confirmWallet() {
+    guard step == .walletCheck else { return }
+    includesWallet = includesWallet && !environment.walletAccounts().isEmpty
     step = .notifications
+  }
+
+  /// Back from a check that failed for another go.
+  func retryWallet() {
+    guard step == .walletCheck else { return }
+    includesWallet = false
+    step = .wallet
   }
 
   func skipWallet() {

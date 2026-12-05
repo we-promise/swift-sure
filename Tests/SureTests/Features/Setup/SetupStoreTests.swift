@@ -102,6 +102,9 @@ struct SetupStoreTests {
     #expect(store.step == .wallet)
     #expect(!store.canGoBack)
     await store.allowWallet()
+    #expect(store.step == .walletCheck)
+    #expect(store.walletAccounts == ["Apple Card"])
+    store.confirmWallet()
     #expect(store.step == .notifications)
     await store.allowNotifications()
     #expect(store.step == .importing)
@@ -123,11 +126,17 @@ struct SetupStoreTests {
     #expect(store.items.map(\.kind) == [.accounts, .transactions, .budgets])
   }
 
-  @Test func aDeclinedWalletSheetStillMovesOn() async {
+  @Test func aDeclinedWalletSheetIsReportedAndCanBeRetriedOrLeft() async {
     let store = makeStore(connectWallet: { false })
     await store.submitServer("https://sure.example")
     store.signedIn()
     await store.allowWallet()
+    #expect(store.step == .walletCheck)
+    #expect(store.walletAccounts.isEmpty)
+    store.retryWallet()
+    #expect(store.step == .wallet)
+    await store.allowWallet()
+    store.confirmWallet()
     #expect(store.step == .notifications)
     #expect(!store.includesWallet)
   }
@@ -142,7 +151,7 @@ struct SetupStoreTests {
     #expect(store.walletAccess == .off)
     access = .allowed
     await store.allowWallet()
-    #expect(store.step == .notifications)
+    #expect(store.step == .walletCheck)
     #expect(store.includesWallet)
   }
 
@@ -209,7 +218,7 @@ struct SetupStoreTests {
   ) -> SetupStore {
     SetupStore(path: path, environment: .init(
       hasAccess: hasAccess, isSignedIn: isSignedIn, serverProviders: serverProviders,
-      walletCanBeAsked: walletCanBeAsked, walletAccess: walletAccess, connectWallet: connectWallet,
+      walletCanBeAsked: walletCanBeAsked, walletAccess: walletAccess, walletAccounts: { ["Apple Card"] }, connectWallet: connectWallet,
       allowNotifications: { true }, signInToDemo: signInToDemo, runImport: runImport, counts: counts
     ))
   }

@@ -12,12 +12,18 @@ struct OverviewView: View {
   var transactionHistoryStoreFactory: TransactionHistoryStoreFactory
   /// Accounts has no tab of its own; Home is one of the two ways in.
   var accounts: AccountsView
+  /// Wallet worked once and does not now.
+  var walletProblem: WalletAccessCheck.Problem? = nil
+  var stopUsingWallet: () -> Void = {}
 
   var body: some View {
     NavigationStack {
       ScrollView {
         VStack(alignment: .leading, spacing: SureTheme.gap) {
           header
+          if let walletProblem {
+            WalletAccessNotice(problem: walletProblem, stopUsingWallet: stopUsingWallet)
+          }
           content
         }
         .frame(maxWidth: 640, alignment: .leading)

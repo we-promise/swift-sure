@@ -24,6 +24,7 @@ extension ContentView {
         default: .notAsked
         }
       },
+      walletAccounts: { wallet.state == .authorized ? wallet.accounts.map(\.name) : [] },
       connectWallet: {
         await wallet.connect()
         guard wallet.state == .authorized, !wallet.accounts.isEmpty else { return false }

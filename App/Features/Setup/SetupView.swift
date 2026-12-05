@@ -53,6 +53,8 @@ struct SetupView: View {
       SetupSecondFactorStep(connection: connection)
     case .wallet:
       SetupWalletStep(store: store)
+    case .walletCheck:
+      SetupWalletCheckStep(store: store)
     case .notifications:
       SetupNotificationsStep(store: store)
     case .importing:
