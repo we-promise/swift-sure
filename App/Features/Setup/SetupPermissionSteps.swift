@@ -1,22 +1,45 @@
 import SwiftUI
 
 /// Apple Wallet with a server: allowing it here means its accounts and
-/// transactions are sent to Sure. One step, one decision.
+/// transactions are sent to Sure. One step, one decision. iOS asks only the
+/// first time, so the step says so when the answer already exists.
 struct SetupWalletStep: View {
+  @Environment(\.openURL) private var openURL
   var store: SetupStore
 
   var body: some View {
     SetupStepScaffold(
       title: "Bring in Apple Wallet.",
-      detail: "Apple Card, Cash and Savings sync to your Sure server, where your Sure family can see them.",
+      detail: detail,
       artwork: { SetupWalletArtwork() },
       content: { EmptyView() },
       actions: {
-        SetupPrimaryButton(title: "Sync Apple Wallet", isBusy: store.isBusy) { Task { await store.allowWallet() } }
-          .disabled(store.isBusy)
+        if store.walletAccess == .off {
+          SetupPrimaryButton(title: "Open Settings", action: openSettings)
+        } else {
+          SetupPrimaryButton(title: "Sync Apple Wallet", isBusy: store.isBusy) { Task { await store.allowWallet() } }
+            .disabled(store.isBusy)
+        }
         SetupQuietButton(title: "Not now", action: store.skipWallet).disabled(store.isBusy)
       }
     )
+  }
+
+  private var detail: LocalizedStringKey {
+    switch store.walletAccess {
+    case .notAsked:
+      "Apple Card, Cash and Savings sync to your Sure server, where your Sure family can see them."
+    case .allowed:
+      "Apple Card, Cash and Savings sync to your Sure server, where your Sure family can see them. This iPhone already lets Sure read Wallet, so Apple won’t ask again."
+    case .off:
+      "Wallet access is turned off for Sure on this iPhone. Apple only asks once, so turn it on in Settings, then come back."
+    }
+  }
+
+  private func openSettings() {
+    #if os(iOS)
+    if let settings = URL(string: UIApplication.openSettingsURLString) { openURL(settings) }
+    #endif
   }
 }
 

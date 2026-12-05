@@ -17,6 +17,13 @@ extension ContentView {
       isSignedIn: { connection.status == .connected },
       serverProviders: serverProviders,
       walletCanBeAsked: { Self.walletSyncIsBuilt && wallet.isAvailable },
+      walletAccess: {
+        switch wallet.state {
+        case .authorized: .allowed
+        case .denied: .off
+        default: .notAsked
+        }
+      },
       connectWallet: {
         await wallet.connect()
         guard wallet.state == .authorized, !wallet.accounts.isEmpty else { return false }

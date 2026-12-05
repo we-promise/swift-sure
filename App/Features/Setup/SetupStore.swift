@@ -20,6 +20,10 @@ final class SetupStore {
     case subscribe, server, signIn, secondFactor, wallet, notifications, importing
   }
 
+  /// Where iOS stands on Wallet for this app. It only ever asks once: after
+  /// that the answer is kept, and can be changed in Settings alone.
+  enum WalletAccess: Equatable, Sendable { case notAsked, allowed, off }
+
   enum ImportPhase: Equatable, Sendable {
     case idle, running, finished
     /// The import could not start, e.g. the demo did not answer.
@@ -55,6 +59,7 @@ final class SetupStore {
     var serverProviders: (String) async -> [SSOProvider]?
     /// False where this device cannot share Wallet accounts.
     var walletCanBeAsked: () -> Bool
+    var walletAccess: () -> WalletAccess = { .notAsked }
     /// Shows the system Wallet sheet; true when accounts were shared.
     var connectWallet: () async -> Bool
     var allowNotifications: () async -> Bool
@@ -94,6 +99,8 @@ final class SetupStore {
     if self.step == .wallet, !environment.walletCanBeAsked() { self.step = .notifications }
     if self.step == .importing { startImport() }
   }
+
+  var walletAccess: WalletAccess { environment.walletAccess() }
 
   var canGoBack: Bool {
     guard !isBusy, step != firstStep else { return false }
@@ -203,6 +210,8 @@ final class SetupStore {
     isBusy = true
     includesWallet = await environment.connectWallet()
     isBusy = false
+    // Refused: stay, so the step can say where to turn it on.
+    if !includesWallet, environment.walletAccess() == .off { return }
     step = .notifications
   }
 

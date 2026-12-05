@@ -132,6 +132,20 @@ struct SetupStoreTests {
     #expect(!store.includesWallet)
   }
 
+  @Test func walletTurnedOffInSettingsKeepsTheStepUpToSaySo() async {
+    var access = SetupStore.WalletAccess.off
+    let store = makeStore(connectWallet: { access == .allowed }, walletAccess: { access })
+    await store.submitServer("https://sure.example")
+    store.signedIn()
+    await store.allowWallet()
+    #expect(store.step == .wallet)
+    #expect(store.walletAccess == .off)
+    access = .allowed
+    await store.allowWallet()
+    #expect(store.step == .notifications)
+    #expect(store.includesWallet)
+  }
+
   @Test func theWalletStepIsSkippedWhereWalletCannotBeAsked() async {
     let store = makeStore(walletCanBeAsked: { false })
     await store.submitServer("https://sure.example")
@@ -188,13 +202,14 @@ struct SetupStoreTests {
     serverProviders: @escaping (String) async -> [SSOProvider]? = { _ in [] },
     walletCanBeAsked: @escaping () -> Bool = { true },
     connectWallet: @escaping () async -> Bool = { true },
+    walletAccess: @escaping () -> SetupStore.WalletAccess = { .notAsked },
     signInToDemo: @escaping () async -> Bool = { true },
     runImport: @escaping (SetupStore.Path, Bool) async -> Void = { _, _ in },
     counts: @escaping () -> SetupStore.Counts = { .init(accounts: 4, transactions: 86, budgets: 9, wallet: 2) }
   ) -> SetupStore {
     SetupStore(path: path, environment: .init(
       hasAccess: hasAccess, isSignedIn: isSignedIn, serverProviders: serverProviders,
-      walletCanBeAsked: walletCanBeAsked, connectWallet: connectWallet,
+      walletCanBeAsked: walletCanBeAsked, walletAccess: walletAccess, connectWallet: connectWallet,
       allowNotifications: { true }, signInToDemo: signInToDemo, runImport: runImport, counts: counts
     ))
   }
