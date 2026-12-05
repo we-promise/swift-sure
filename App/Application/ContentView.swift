@@ -18,9 +18,13 @@ struct ContentView: View {
   var localTransactionHistoryStoreFactory: TransactionHistoryStoreFactory
   var makeAssistantMessageID: () -> UUID
   var now: () -> Date
+  var serverAnswers: (String) async -> Bool = { _ in true }
 
   @State private var selection: AppSection = .home
   @State private var connectionPresentation: ConnectionPresentation?
+  @State private var setup: SetupStore?
+  /// What to present once the setup cover has come down.
+  @State private var afterSetup: ConnectionPresentation?
 
   var body: some View {
     appTabs
@@ -38,31 +42,74 @@ struct ContentView: View {
       presentation: $connectionPresentation,
       subscriptionAccess: subscriptionAccess, connection: connection, analytics: analytics,
       telemetryBuildDetails: telemetryBuildDetails, diagnostics: diagnostics,
-      financeKitSync: financeKitSync, wallet: appleCardConnection
+      financeKitSync: financeKitSync, wallet: appleCardConnection, startSetup: startSetup
     ))
     #if os(iOS)
-    .fullScreenCover(isPresented: .constant(firstRun?.isFinished == false), onDismiss: routeAfterFirstRun) {
-      if let firstRun { FirstRunView(store: firstRun) }
-    }
+    .fullScreenCover(isPresented: .constant(coverIsUp), onDismiss: presentAfterSetup) { cover }
+    .onChange(of: firstRun?.outcome) { _, outcome in beginSetup(after: outcome) }
     #endif
   }
 
-  // Routes once the cover has dismissed, so a follow-up sheet can present.
-  private func routeAfterFirstRun() {
-    switch firstRun?.outcome {
-    case .walletConnected:
-      // Home shows the local Wallet spending comparison: the "wow" moment.
-      selection = .home
-    case .connectServer:
-      // Sign-in shows the subscription first when there is no entitlement.
-      connection.prepareServerSignIn()
-      connectionPresentation = .signIn
-    case .exploreDemo:
-      connection.prepareDemoSignIn()
-      connectionPresentation = .signIn
-    case nil:
-      break
+  /// First run and setup share one cover, so choosing a way to start leads
+  /// straight into its steps without the app showing in between.
+  private var coverIsUp: Bool {
+    setup != nil || firstRun?.isClosed == false
+  }
+
+  @ViewBuilder private var cover: some View {
+    if let setup {
+      SetupView(
+        store: setup, subscriptionAccess: subscriptionAccess, connection: connection,
+        close: closeSetup, finish: finishSetup, showOtherWays: {
+          afterSetup = .settings
+          finishSetup()
+        }
+      )
+    } else if let firstRun {
+      FirstRunView(store: firstRun)
     }
+  }
+
+  /// Nil off iOS, where sign-in stays a sheet.
+  private var startSetup: (() -> Void)? {
+    #if os(iOS)
+    return {
+      connection.prepareServerSignIn()
+      setup = makeSetup(.server)
+    }
+    #else
+    return nil
+    #endif
+  }
+
+  private func beginSetup(after outcome: FirstRunStore.Outcome?) {
+    guard let outcome, setup == nil else { return }
+    switch outcome {
+    case .walletConnected: setup = makeSetup(.wallet)
+    case .exploreDemo: setup = makeSetup(.demo)
+    case .connectServer:
+      connection.prepareServerSignIn()
+      setup = makeSetup(.server)
+    }
+  }
+
+  /// Out of setup before the end: back to the choice when first run is still
+  /// behind it, otherwise back to the app.
+  private func closeSetup() {
+    connection.cancelAuthentication()
+    setup = nil
+    firstRun?.reopen()
+  }
+
+  private func finishSetup() {
+    setup = nil
+    firstRun?.close()
+    selection = .home
+  }
+
+  private func presentAfterSetup() {
+    connectionPresentation = afterSetup
+    afterSetup = nil
   }
 
   private var visibleScreen: UsageScreen {
@@ -71,6 +118,7 @@ struct ContentView: View {
     case .signIn: return .signIn
     case nil: break
     }
+    if setup != nil { return .signIn }
     switch selection {
     case .home: return .overview
     case .activity: return .activity

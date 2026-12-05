@@ -54,19 +54,28 @@ is charged.
 
 ## State
 
-Done:
-- `App/Features/Setup`: `SetupCanvas`, `SetupImportItem`, `SetupImportRow`,
-  `SetupImportView`, `SureSky`, `SureSkyRenderer`, `SureSkyView`. This is a sample of the look, shown with fixed data in
-  the UI host scenarios `setup-import`, `setup-import-done` and
-  `setup-sky-forest|mint|lagoon|dusk`. It is not
-  wired into the app. On a phone: More, Settings, Diagnostics, "Preview setup
-  screen" plays it with made-up numbers.
+Done (2026-12-05), iPhone and iPad only:
+- First run and setup share one full-screen cover in `ContentView`. Choosing
+  on the chooser starts a `SetupStore` for that path; "Open Sure" brings the
+  cover down. Closing the first setup step goes back to the chooser.
+- Signing in from More, Plan, Chat or a server row starts the same setup
+  (`ConnectionPresentationModifier.startSetup`).
+- Screens: Subscribe (the paywall on the `dusk` sky), Server address (checked
+  with `ServerProbe`), Sign in, Code, Apple Wallet, Alerts, Importing and
+  Ready (`SetupImportView`, with real counts from the stores).
+- Allowing Wallet in setup is the consent for syncing it to the server; the
+  step's text says what is shared and with whom.
+- UI host scenarios `setup-step-subscribe|server|sign-in|code|wallet|alerts`,
+  `setup-import`, `setup-import-done`, `setup-sky-*`. `SetupStoreTests`.
 
 Left:
-- Jason to approve the look from the sample.
-- The flow itself (a store with the steps above), then screens 1 to 7 and 9
-  in the new look, then real import progress, then routing sign-in from More
-  and Plan through it, then removing the old first-run cover and sign-in
-  sheet.
-
-Next step: build the flow store and the Choose and Server address screens.
+- The Mac still signs in through the old `SignInView` sheet, and the UI host's
+  sign-in tests still cover that sheet. Remove it once the Mac has setup.
+- An account that must finish SSO onboarding still sees the old
+  `SSOOnboardingHandoffView` inside setup.
+- "Transactions" counts the recent ones the app loads, not the server's total.
+- No UI tests drive the new screens yet. Setup's text is English only.
+- Not tried with a real purchase, a real server sign-in, 2FA or real Wallet
+  data: the simulator cannot buy, so setup past the paywall was checked with
+  fixed data only.
+- TestFlight "you won't be charged" line: waiting on Jason.

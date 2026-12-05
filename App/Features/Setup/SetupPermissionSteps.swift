@@ -1,0 +1,108 @@
+import SwiftUI
+
+/// Apple Wallet with a server: allowing it here means its accounts and
+/// transactions are sent to Sure. One step, one decision.
+struct SetupWalletStep: View {
+  var store: SetupStore
+
+  var body: some View {
+    SetupStepScaffold(
+      title: "Bring in Apple Wallet.",
+      detail: "Apple Card, Cash and Savings sync to your Sure server, where your Sure family can see them.",
+      artwork: { SetupWalletArtwork() },
+      content: { EmptyView() },
+      actions: {
+        SetupPrimaryButton(title: "Sync Apple Wallet", isBusy: store.isBusy) { Task { await store.allowWallet() } }
+          .disabled(store.isBusy)
+        SetupQuietButton(title: "Not now", action: store.skipWallet).disabled(store.isBusy)
+      }
+    )
+  }
+}
+
+/// Alerts for the insights that cannot wait.
+struct SetupNotificationsStep: View {
+  var store: SetupStore
+
+  var body: some View {
+    SetupStepScaffold(
+      title: "Hear about what matters.",
+      detail: "Sure alerts you to urgent insights only, like a bill that jumped.",
+      artwork: { SetupNotificationArtwork() },
+      content: { EmptyView() },
+      actions: {
+        SetupPrimaryButton(title: "Turn on alerts", isBusy: store.isBusy) { Task { await store.allowNotifications() } }
+          .disabled(store.isBusy)
+        SetupQuietButton(title: "Not now", action: store.skipNotifications).disabled(store.isBusy)
+      }
+    )
+  }
+}
+
+/// Three cards fanned like a wallet, in Sure's greens.
+struct SetupWalletArtwork: View {
+  var body: some View {
+    ZStack {
+      card([Color(white: 0.2), Color(white: 0.11)]).rotationEffect(.degrees(-13)).offset(x: -34, y: 10)
+      card([FirstRunPalette.glow, Color(white: 0.08)]).rotationEffect(.degrees(-3)).offset(y: -4)
+      card([FirstRunPalette.bright, FirstRunPalette.greenDark])
+        .overlay(alignment: .topLeading) {
+          Image(systemName: "wallet.bifold.fill")
+            .font(.system(size: 20, weight: .semibold))
+            .foregroundStyle(.white.opacity(0.92))
+            .padding(16)
+        }
+        .rotationEffect(.degrees(8))
+        .offset(x: 34, y: 14)
+    }
+    .frame(height: 210)
+    .accessibilityHidden(true)
+  }
+
+  private func card(_ colors: [Color]) -> some View {
+    RoundedRectangle(cornerRadius: 18, style: .continuous)
+      .fill(LinearGradient(colors: colors, startPoint: .topLeading, endPoint: .bottomTrailing))
+      .overlay { RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(.white.opacity(0.14)) }
+      .frame(width: 200, height: 126)
+      .shadow(color: .black.opacity(0.45), radius: 18, y: 10)
+  }
+}
+
+/// A sample alert as it would land on the lock screen.
+struct SetupNotificationArtwork: View {
+  var body: some View {
+    VStack(spacing: 10) {
+      banner(opacity: 0.05).scaleEffect(0.9).offset(y: 22)
+      HStack(alignment: .top, spacing: 12) {
+        Image("SureLogo")
+          .resizable()
+          .scaledToFit()
+          .frame(width: 38, height: 38)
+          .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+        VStack(alignment: .leading, spacing: 2) {
+          HStack {
+            Text(verbatim: "Sure").font(SureTheme.smallStrong)
+            Spacer()
+            Text("now").font(SureTheme.small).foregroundStyle(.white.opacity(0.5))
+          }
+          Text("Your internet bill is up $18 this month.")
+            .font(SureTheme.small)
+            .foregroundStyle(.white.opacity(0.85))
+        }
+      }
+      .padding(14)
+      .background(.white.opacity(0.1), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+      .overlay { RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(.white.opacity(0.14)) }
+    }
+    .foregroundStyle(.white)
+    .frame(maxWidth: 340)
+    .frame(height: 210, alignment: .bottom)
+    .accessibilityHidden(true)
+  }
+
+  private func banner(opacity: Double) -> some View {
+    RoundedRectangle(cornerRadius: 22, style: .continuous)
+      .fill(.white.opacity(opacity))
+      .frame(height: 56)
+  }
+}

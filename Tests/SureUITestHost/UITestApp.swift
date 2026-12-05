@@ -81,6 +81,23 @@ struct UITestApp: App {
             Text("Chat fixture")
           }
         }
+      } else if scenario.hasPrefix("setup-step-") {
+        let steps: [String: SetupStore.Step] = [
+          "subscribe": .subscribe, "server": .server, "sign-in": .signIn, "code": .secondFactor,
+          "wallet": .wallet, "alerts": .notifications
+        ]
+        SetupView(
+          store: SetupStore(path: .server, environment: .init(
+            hasAccess: { true }, isSignedIn: { false },
+            serverAnswers: { $0.contains("sure") }, walletCanBeAsked: { true },
+            connectWallet: { true }, allowNotifications: { true }, signInToDemo: { true },
+            runImport: { _, _ in try? await Task.sleep(for: .seconds(2)) },
+            counts: { .init(accounts: 4, transactions: 86, budgets: 9, wallet: 2) }
+          ), startingAt: steps[String(scenario.dropFirst("setup-step-".count))] ?? .server),
+          subscriptionAccess: subscriptionAccess, connection: sureConnection,
+          close: {}, finish: {}, showOtherWays: {}
+        )
+        .task { await subscriptionAccess.refresh() }
       } else if scenario.hasPrefix("setup-sky-") {
         SetupCanvas(sky: ["forest": SureSky.forest, "mint": .mint, "lagoon": .lagoon, "dusk": .dusk][
           String(scenario.dropFirst("setup-sky-".count))] ?? .forest)

@@ -6,13 +6,16 @@ struct SetupImportView: View {
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   var items: [SetupImportItem]
   var sky: SureSky = .lagoon
+  /// Nothing came in; shown in place of the headline, with another go.
+  var problem: String? = nil
+  var retry: () -> Void = {}
   var proceed: () -> Void
 
   var body: some View {
     VStack(spacing: 0) {
       Spacer(minLength: 24)
       ring
-      Text(items.isFinished ? "You’re all set." : "Bringing in your money.")
+      Text(headline)
         .font(SureTheme.font(30, .medium, relativeTo: .largeTitle))
         .tracking(-0.6)
         .multilineTextAlignment(.center)
@@ -21,21 +24,33 @@ struct SetupImportView: View {
       Spacer(minLength: 24)
       rows
       Spacer(minLength: 24)
-      Button(action: proceed) {
-        Text(items.isFinished ? "Open Sure" : "Continue in the background")
-          .font(SureTheme.bodyStrong)
-          .frame(maxWidth: .infinity, minHeight: 56)
-          .contentShape(.rect)
+      if problem != nil {
+        SetupPrimaryButton(title: "Try again", action: retry)
+        SetupQuietButton(title: "Open Sure anyway", action: proceed)
+      } else {
+        Button(action: proceed) {
+          Text(isDone ? "Open Sure" : "Continue in the background")
+            .font(SureTheme.bodyStrong)
+            .frame(maxWidth: .infinity, minHeight: 56)
+            .contentShape(.rect)
+        }
+        .buttonStyle(SetupProceedButtonStyle(isProminent: isDone))
       }
-      .buttonStyle(SetupProceedButtonStyle(isProminent: items.isFinished))
     }
     .foregroundStyle(.white)
     .frame(maxWidth: 520)
     .padding(.horizontal, 24)
     .padding(.bottom, 20)
     .frame(maxWidth: .infinity, maxHeight: .infinity)
-    .background { SetupCanvas(sky: items.isFinished ? .mint : sky) }
+    .background { SetupCanvas(sky: isDone ? .mint : sky) }
     .environment(\.colorScheme, .dark)
+  }
+
+  private var isDone: Bool { items.isFinished && problem == nil }
+
+  private var headline: String {
+    if let problem { return problem }
+    return isDone ? String(localized: "You’re all set.") : String(localized: "Bringing in your money.")
   }
 
   private var ring: some View {

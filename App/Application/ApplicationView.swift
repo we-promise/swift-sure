@@ -36,7 +36,8 @@ struct ApplicationView: View {
       transactionHistoryStoreFactory: finance.transactionHistoryStoreFactory,
       localTransactionHistoryStoreFactory: finance.localTransactionHistoryStoreFactory,
       makeAssistantMessageID: { UUID() },
-      now: { .now }
+      now: { .now },
+      serverAnswers: { await services.serverProbe.answers($0) }
     )
     .environment(\.startOver) {
       await assembly.startOver()

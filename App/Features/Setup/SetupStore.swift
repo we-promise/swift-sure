@@ -1,0 +1,207 @@
+import Foundation
+import Observation
+
+/// Setup after the first choice: which step is showing and what moves it on.
+/// The screens send intents here; the work itself is injected.
+@MainActor
+@Observable
+final class SetupStore {
+  enum Path: Equatable, Sendable {
+    /// The person's own Sure server: subscribe, address, sign in, Wallet,
+    /// alerts, import.
+    case server
+    /// Sure's public demo: straight to the import.
+    case demo
+    /// Apple Wallet without a server; Wallet access was given on the chooser.
+    case wallet
+  }
+
+  enum Step: Equatable, Sendable {
+    case subscribe, server, signIn, secondFactor, wallet, notifications, importing
+  }
+
+  enum ImportPhase: Equatable, Sendable {
+    case idle, running, finished
+    /// The import could not start, e.g. the demo did not answer.
+    case failed
+  }
+
+  /// What the import has brought in so far, read while rendering.
+  struct Counts: Equatable, Sendable {
+    var accounts = 0
+    var transactions = 0
+    var budgets = 0
+    var wallet = 0
+    var failed: Set<SetupImportItem.Kind> = []
+
+    subscript(kind: SetupImportItem.Kind) -> Int {
+      switch kind {
+      case .accounts: accounts
+      case .transactions: transactions
+      case .budgets: budgets
+      case .wallet: wallet
+      }
+    }
+  }
+
+  struct Environment {
+    var hasAccess: () -> Bool
+    var isSignedIn: () -> Bool
+    /// Whether a Sure server answers at this address.
+    var serverAnswers: (String) async -> Bool
+    /// False where this device cannot share Wallet accounts.
+    var walletCanBeAsked: () -> Bool
+    /// Shows the system Wallet sheet; true when accounts were shared.
+    var connectWallet: () async -> Bool
+    var allowNotifications: () async -> Bool
+    /// Signs in to the demo; false when it did not work.
+    var signInToDemo: () async -> Bool
+    /// Loads everything; `includesWallet` also sends Wallet to the server.
+    var runImport: (_ path: Path, _ includesWallet: Bool) async -> Void
+    var counts: () -> Counts
+  }
+
+  let path: Path
+  private(set) var step: Step
+  /// True while a step's own work runs: checking the server, a system sheet.
+  private(set) var isBusy = false
+  private(set) var serverProblem: String?
+  private(set) var importPhase = ImportPhase.idle
+  private(set) var includesWallet: Bool
+  /// The step setup opened on; there is nothing before it to go back to.
+  private let firstStep: Step
+  private let environment: Environment
+  private var importTask: Task<Void, Never>?
+
+  init(path: Path, environment: Environment, startingAt step: Step? = nil) {
+    self.path = path
+    self.environment = environment
+    includesWallet = path == .wallet
+    let first: Step = switch path {
+    case .demo, .wallet: .importing
+    case .server:
+      if !environment.hasAccess() { .subscribe } else if environment.isSignedIn() { .wallet } else { .server }
+    }
+    firstStep = step ?? first
+    self.step = step ?? first
+    if self.step == .wallet, !environment.walletCanBeAsked() { self.step = .notifications }
+    if self.step == .importing { startImport() }
+  }
+
+  var canGoBack: Bool {
+    guard !isBusy, step != firstStep else { return false }
+    return step == .server || step == .signIn || step == .secondFactor
+  }
+
+  var items: [SetupImportItem] {
+    let counts = environment.counts()
+    var kinds: [SetupImportItem.Kind] = path == .wallet ? [] : [.accounts, .transactions, .budgets]
+    if includesWallet { kinds.append(.wallet) }
+    return kinds.map { kind in
+      let state: SetupImportItem.State = switch importPhase {
+      case .idle: .waiting
+      case .failed: .failed
+      case .running: counts[kind] > 0 ? .done(count: counts[kind]) : .working
+      case .finished: counts.failed.contains(kind) ? .failed : .done(count: counts[kind])
+      }
+      return SetupImportItem(kind: kind, state: state)
+    }
+  }
+
+  /// Nothing came in at all: say so and offer another go.
+  var importFailed: Bool {
+    guard importPhase != .failed else { return true }
+    guard importPhase == .finished else { return false }
+    let items = items
+    return !items.isEmpty && items.allSatisfy { $0.state == .failed }
+  }
+
+  /// The subscription became active while its step was showing.
+  func accessChanged() {
+    guard step == .subscribe, environment.hasAccess() else { return }
+    step = .server
+  }
+
+  func submitServer(_ address: String) async {
+    guard step == .server, !isBusy else { return }
+    isBusy = true
+    serverProblem = nil
+    let answers = await environment.serverAnswers(address)
+    isBusy = false
+    guard step == .server else { return }
+    if answers {
+      step = .signIn
+    } else {
+      serverProblem = String(localized: "No Sure server answered at that address.")
+    }
+  }
+
+  func serverAddressChanged() { serverProblem = nil }
+
+  /// Sign-in asked for, or stopped asking for, a second factor.
+  func secondFactorRequired(_ required: Bool) {
+    if required, step == .signIn { step = .secondFactor }
+    if !required, step == .secondFactor { step = .signIn }
+  }
+
+  func signedIn() {
+    guard step == .signIn || step == .secondFactor || step == .server else { return }
+    step = environment.walletCanBeAsked() ? .wallet : .notifications
+  }
+
+  func back() {
+    guard canGoBack else { return }
+    switch step {
+    case .signIn: step = .server
+    case .secondFactor: step = .signIn
+    case .server: step = .subscribe
+    default: break
+    }
+  }
+
+  func allowWallet() async {
+    guard step == .wallet, !isBusy else { return }
+    isBusy = true
+    includesWallet = await environment.connectWallet()
+    isBusy = false
+    step = .notifications
+  }
+
+  func skipWallet() {
+    guard step == .wallet, !isBusy else { return }
+    step = .notifications
+  }
+
+  func allowNotifications() async {
+    guard step == .notifications, !isBusy else { return }
+    isBusy = true
+    _ = await environment.allowNotifications()
+    isBusy = false
+    startImport()
+  }
+
+  func skipNotifications() {
+    guard step == .notifications, !isBusy else { return }
+    startImport()
+  }
+
+  func retryImport() {
+    guard step == .importing, importFailed else { return }
+    startImport()
+  }
+
+  private func startImport() {
+    step = .importing
+    importPhase = .running
+    importTask?.cancel()
+    importTask = Task { [weak self] in
+      guard let self else { return }
+      if path == .demo, !(await environment.signInToDemo()) {
+        if !Task.isCancelled { importPhase = .failed }
+        return
+      }
+      await environment.runImport(path, includesWallet)
+      if !Task.isCancelled { importPhase = .finished }
+    }
+  }
+}

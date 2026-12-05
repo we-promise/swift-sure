@@ -33,6 +33,8 @@ final class FirstRunStore {
   private(set) var phase = Phase.idle
   /// The system Wallet sheet was dismissed without sharing.
   private(set) var walletDeclined = false
+  /// Setup after the choice is over too; the cover can come down.
+  private(set) var isClosed = false
   /// Wallet without a Sure server is held back; its row is tagged "Soon".
   private(set) var walletComingSoon: Bool
 
@@ -113,6 +115,14 @@ final class FirstRunStore {
       }
     }
   }
+
+  /// Back from setup to the choice, as if nothing had been picked.
+  func reopen() {
+    guard isFinished, !isClosed else { return }
+    phase = .idle
+  }
+
+  func close() { isClosed = true }
 
   /// The hidden way in for testing: opens Wallet without a Sure server on
   /// this device from now on.

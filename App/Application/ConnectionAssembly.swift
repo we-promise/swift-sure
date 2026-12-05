@@ -12,6 +12,7 @@ struct ConnectionAssembly {
   let lifecycle: ApplicationConnectionLifecycle
   let connection: SureConnection
   let transport: SureAPITransport
+  let serverProbe: ServerProbe
   let apiClient: SureAPIClient
 
   init() {
@@ -101,5 +102,6 @@ struct ConnectionAssembly {
     self.connection = connection
     self.transport = transport
     self.apiClient = apiClient
+    serverProbe = ServerProbe(dataTransport: dataTransport)
   }
 }

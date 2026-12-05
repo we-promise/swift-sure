@@ -1,0 +1,132 @@
+import SwiftUI
+
+/// Signing in to the server: email and password first, then Apple, Google or
+/// a passkey.
+struct SetupSignInStep: View {
+  @Bindable var connection: SureConnection
+  var leading: SetupLeading
+  var showOtherWays: () -> Void
+  @FocusState private var focus: Field?
+
+  private enum Field { case email, password }
+  private var isConnecting: Bool { connection.status == .connecting }
+  private var providersEnabled: Bool { connection.canSignInWithPasskey && !isConnecting }
+
+  var body: some View {
+    SetupStepScaffold(
+      title: "Sign in.",
+      detail: "To \(connection.serverDisplayName)",
+      leading: leading,
+      content: {
+        VStack(spacing: 12) {
+          TextField("Email", text: $connection.email, prompt: Text("Email").foregroundStyle(.white.opacity(0.4)))
+            .textContentType(.username)
+            .focused($focus, equals: .email)
+            .submitLabel(.next)
+            .onSubmit { focus = .password }
+            #if os(iOS)
+            .keyboardType(.emailAddress)
+            .textInputAutocapitalization(.never)
+            .autocorrectionDisabled()
+            #endif
+            .setupField(isFocused: focus == .email)
+          SecureField("Password", text: $connection.password, prompt: Text("Password").foregroundStyle(.white.opacity(0.4)))
+            .textContentType(.password)
+            .focused($focus, equals: .password)
+            .submitLabel(.go)
+            .onSubmit(signIn)
+            .setupField(isFocused: focus == .password)
+          if case .failed(let message) = connection.status { SetupProblem(message: message) }
+          SetupPrimaryButton(title: "Continue", isBusy: isConnecting, action: signIn)
+            .disabled(!connection.canSignInWithPassword || isConnecting)
+            .padding(.top, 4)
+          if isConnecting {
+            SetupQuietButton(title: "Cancel", action: connection.cancelAuthentication)
+          }
+          providers.padding(.top, 16)
+        }
+      },
+      actions: { SetupQuietButton(title: "Use an API key", action: showOtherWays) }
+    )
+  }
+
+  private var providers: some View {
+    VStack(spacing: 10) {
+      HStack(spacing: 12) {
+        Rectangle().fill(.white.opacity(0.12)).frame(height: 1)
+        Text("or").font(SureTheme.small).foregroundStyle(.white.opacity(0.5))
+        Rectangle().fill(.white.opacity(0.12)).frame(height: 1)
+      }
+      .padding(.bottom, 6)
+      .accessibilityHidden(true)
+      Button { Task { await connection.signIn(with: .apple) } } label: {
+        Label("Continue with Apple", systemImage: "apple.logo")
+      }
+      .accessibilityHint("Opens Apple’s secure sign-in page")
+      Button { Task { await connection.signIn(with: .google) } } label: {
+        HStack(spacing: 8) {
+          Image("GoogleLogo").resizable().scaledToFit().frame(width: 18, height: 18).accessibilityHidden(true)
+          Text("Continue with Google")
+        }
+      }
+      .accessibilityHint("Opens Google’s secure sign-in page")
+      Button { Task { await connection.signInWithPasskey() } } label: {
+        Label("Continue with Passkey", systemImage: "person.badge.key.fill")
+      }
+      .accessibilityHint("Opens Sure’s secure passkey sign-in page")
+    }
+    .buttonStyle(SetupGlassButtonStyle())
+    .disabled(!providersEnabled)
+  }
+
+  private func signIn() {
+    guard connection.canSignInWithPassword, !isConnecting else { return }
+    Task { await connection.signInWithPassword() }
+  }
+}
+
+/// The code from an authenticator app, on a screen of its own.
+struct SetupSecondFactorStep: View {
+  @Bindable var connection: SureConnection
+  @FocusState private var isFocused: Bool
+
+  private var isConnecting: Bool { connection.status == .connecting }
+
+  var body: some View {
+    SetupStepScaffold(
+      title: "Enter your code.",
+      detail: "From your authenticator app.",
+      leading: .back(connection.cancelSecondFactor),
+      content: {
+        VStack(spacing: 12) {
+          TextField("Authentication code", text: $connection.secondFactorCode,
+            prompt: Text(verbatim: "000000").foregroundStyle(.white.opacity(0.3)))
+            .textContentType(.oneTimeCode)
+            .focused($isFocused)
+            .onSubmit(submit)
+            #if os(iOS)
+            .keyboardType(.numberPad)
+            #endif
+            .font(SureTheme.font(24, .medium, relativeTo: .title2).monospacedDigit())
+            .setupField(isFocused: isFocused)
+            .privacySensitive()
+          if connection.secondFactorRejected {
+            SetupProblem(message: String(localized: "That code wasn’t accepted. Enter a new code."))
+          } else if case .failed(let message) = connection.status {
+            SetupProblem(message: message)
+          }
+        }
+      },
+      actions: {
+        SetupPrimaryButton(title: "Continue", isBusy: isConnecting, action: submit)
+          .disabled(!connection.canSignInWithPassword || isConnecting)
+      }
+    )
+    .task { isFocused = true }
+  }
+
+  private func submit() {
+    guard connection.canSignInWithPassword, !isConnecting else { return }
+    Task { await connection.signInWithPassword() }
+  }
+}
