@@ -1,4 +1,4 @@
-![Sure: your Sure server, native on Apple. An iPhone shows the Home tab with net worth and this month's spending.](Docs/Images/readme-hero.jpg)
+![Sure: your Sure server, native on Apple. An iPhone shows the Plan tab and a folded iPhone Duo shows Home, both on Sure's demo data.](Docs/Images/readme-banner.jpg)
 
 # Sure for Apple platforms
 
@@ -6,8 +6,6 @@ A native Swift client for your self-hosted
 [Sure](https://github.com/we-promise/sure) server, the open source personal
 finance app. It runs on iPhone, iPad and Mac, with a companion Apple Watch
 app, and talks straight to your server with no relay in between.
-
-![Sure on an iPhone and on a folded iPhone Duo, showing the demo server's data.](Docs/Images/readme-devices.png)
 
 ## Install
 
