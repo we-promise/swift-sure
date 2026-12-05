@@ -156,8 +156,10 @@ struct AssistantConversationView: View {
         .background(SureTheme.surface, in: .rect(cornerRadius: 22))
         .overlay { RoundedRectangle(cornerRadius: 22).strokeBorder(SureTheme.track) }
         .onSubmit { send() }
-      Button("Send", systemImage: "arrow.up") {
+      Button {
         send()
+      } label: {
+        Label("Send", image: "IconSend")
       }
       .buttonStyle(IconButtonStyle(isProminent: true))
       .disabled(!canStart || store.draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
