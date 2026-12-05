@@ -38,6 +38,18 @@ struct TransactionsAPIClient {
     }
   }
 
+  /// How many transactions the server holds in all, from one small page.
+  func totalCount() async throws -> Int {
+    let request = APIRequest<TransactionCollectionDTO>(
+      method: .get,
+      pathComponents: ["api", "v1", "transactions"],
+      queryItems: TransactionQuery().queryItems(page: 1, perPage: 1)
+    )
+    let response = try await transport.send(request)
+    try validate(response, requestedPage: 1, expectedTotalCount: nil, expectedTotalPages: nil)
+    return response.pagination.totalCount
+  }
+
   private func validate(
     _ collection: TransactionCollectionDTO,
     requestedPage: Int,

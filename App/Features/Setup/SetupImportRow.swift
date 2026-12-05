@@ -56,7 +56,7 @@ struct SetupImportRow: View {
     switch item.kind {
     case .accounts: "Accounts"
     case .transactions: "Transactions"
-    case .budgets: "Budgets"
+    case .budgets: "Budget categories"
     case .wallet: "Apple Wallet"
     }
   }

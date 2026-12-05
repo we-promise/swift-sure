@@ -1,4 +1,5 @@
 import Foundation
+import Observation
 
 extension ContentView {
   /// Setup's steps, wired to the stores that do the work.
@@ -9,6 +10,8 @@ extension ContentView {
     let finance = financeData
     let access = subscriptionAccess
     let notifications = notificationManager
+    let transactionTotal = transactionTotal
+    let totals = SetupTotals()
     return SetupStore(path: path, environment: .init(
       hasAccess: { access.hasAccess },
       isSignedIn: { connection.status == .connected },
@@ -32,7 +35,10 @@ extension ContentView {
           await wallet.refresh()
           return
         }
+        async let total = transactionTotal()
         await finance.refresh()
+        totals.transactions = await total
+        totals.isSettled = true
         guard includesWallet else { return }
         await sync.enroll(accounts: wallet.accounts)
         await sync.sync()
@@ -50,7 +56,9 @@ extension ContentView {
           }
         }
         return .init(
-          accounts: finance.accounts.count, transactions: finance.transactions.count,
+          accounts: finance.accounts.count,
+          // The app only loads the last week; the row waits for the server's total.
+          transactions: totals.transactions,
           budgets: finance.budgets.count, wallet: wallet.accounts.count, failed: failed
         )
       }
@@ -64,4 +72,12 @@ extension ContentView {
     false
     #endif
   }
+}
+
+/// What setup asked the server for itself, beyond what the stores hold.
+@MainActor
+@Observable
+private final class SetupTotals {
+  var transactions: Int?
+  var isSettled = false
 }

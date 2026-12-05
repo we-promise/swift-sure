@@ -19,6 +19,8 @@ struct ContentView: View {
   var makeAssistantMessageID: () -> UUID
   var now: () -> Date
   var serverProviders: (String) async -> [SSOProvider]? = { _ in [] }
+  /// Every transaction on the server, not only the recent ones the app loads.
+  var transactionTotal: () async -> Int? = { nil }
 
   @State private var selection: AppSection = .home
   @State private var connectionPresentation: ConnectionPresentation?

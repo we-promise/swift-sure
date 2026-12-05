@@ -28,13 +28,14 @@ final class SetupStore {
 
   /// What the import has brought in so far, read while rendering.
   struct Counts: Equatable, Sendable {
-    var accounts = 0
-    var transactions = 0
-    var budgets = 0
-    var wallet = 0
+    var accounts: Int? = 0
+    /// Nil until the server's own total is known; never a partial count.
+    var transactions: Int? = 0
+    var budgets: Int? = 0
+    var wallet: Int? = 0
     var failed: Set<SetupImportItem.Kind> = []
 
-    subscript(kind: SetupImportItem.Kind) -> Int {
+    subscript(kind: SetupImportItem.Kind) -> Int? {
       switch kind {
       case .accounts: accounts
       case .transactions: transactions
@@ -104,7 +105,7 @@ final class SetupStore {
       let state: SetupImportItem.State = switch importPhase {
       case .idle: .waiting
       case .failed: .failed
-      case .running: counts[kind] > 0 ? .done(count: counts[kind]) : .working
+      case .running: (counts[kind] ?? 0) > 0 ? .done(count: counts[kind]) : .working
       case .finished: counts.failed.contains(kind) ? .failed : .done(count: counts[kind])
       }
       return SetupImportItem(kind: kind, state: state)

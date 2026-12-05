@@ -73,6 +73,10 @@ Done (2026-12-05), iPhone and iPad only:
   is checked), under the server's own labels. No Apple or Google button
   unless the server has them. A server too old to list them shows none;
   passkey and API key are always there.
+- Importing counts transactions from the server's own total (one small
+  request), not the week the app loads; if that total cannot be read the row
+  shows a tick without a number. The budgets row counts this month's budget
+  categories and says so.
 - Allowing Wallet in setup is the consent for syncing it to the server; the
   step's text says what is shared and with whom.
 - UI host scenarios `setup-step-subscribe|server|sign-in|code|wallet|alerts`,
@@ -88,7 +92,6 @@ Left:
   sign-in tests still cover that sheet. Remove it once the Mac has setup.
 - An account that must finish SSO onboarding still sees the old
   `SSOOnboardingHandoffView` inside setup.
-- "Transactions" counts the recent ones the app loads, not the server's total.
 - No UI tests drive the new screens yet. Setup's text is English only.
 - Not tried with a real purchase, a real server sign-in, 2FA or real Wallet
   data: the simulator cannot buy, so setup past the paywall was checked with

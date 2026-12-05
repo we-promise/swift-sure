@@ -37,7 +37,8 @@ struct ApplicationView: View {
       localTransactionHistoryStoreFactory: finance.localTransactionHistoryStoreFactory,
       makeAssistantMessageID: { UUID() },
       now: { .now },
-      serverProviders: { await services.serverProbe.providers(at: $0) }
+      serverProviders: { await services.serverProbe.providers(at: $0) },
+      transactionTotal: { try? await TransactionsAPIClient(transport: services.transport).totalCount() }
     )
     .environment(\.startOver) {
       await assembly.startOver()
