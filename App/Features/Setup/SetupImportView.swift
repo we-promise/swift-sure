@@ -5,6 +5,7 @@ import SwiftUI
 struct SetupImportView: View {
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   var items: [SetupImportItem]
+  var sky: SureSky = .lagoon
   var proceed: () -> Void
 
   var body: some View {
@@ -33,7 +34,7 @@ struct SetupImportView: View {
     .padding(.horizontal, 24)
     .padding(.bottom, 20)
     .frame(maxWidth: .infinity, maxHeight: .infinity)
-    .background { SetupCanvas() }
+    .background { SetupCanvas(sky: items.isFinished ? .mint : sky) }
     .environment(\.colorScheme, .dark)
   }
 

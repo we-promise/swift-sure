@@ -29,8 +29,14 @@ where they happen, with a retry.
 
 ## Look
 
-- Welcome keeps the lake. Every other step sits on `SetupCanvas` (near black,
-  lit in Sure green) with its own artwork. No repeated photo.
+- Welcome keeps the lake. Every other step sits on `SetupCanvas`: a `SureSky`,
+  a slowly drifting grainy field of Sure greens drawn with Metal. Four skies
+  (`forest`, `mint`, `lagoon`, `dusk`) so steps differ; `mint` is for good
+  news. It holds still under Reduce Motion and Low Power Mode, and is a still
+  gradient on macOS or without Metal. No repeated photo.
+- The sky's shader is Paper Shaders' Mesh Gradient (Apache-2.0), ported to
+  Metal for Mailussi and reused; the credit is in `SureSkyRenderer` and
+  `Docs/ThirdPartyNotices.md`.
 - Little text: one headline per screen. No entrance animations; movement only
   where it reports progress.
 - Sure green (`FirstRunPalette.bright`) for the main button and for what is
@@ -47,8 +53,9 @@ is charged.
 
 Done:
 - `App/Features/Setup`: `SetupCanvas`, `SetupImportItem`, `SetupImportRow`,
-  `SetupImportView`. This is a sample of the look, shown with fixed data in
-  the UI host scenarios `setup-import` and `setup-import-done`. It is not
+  `SetupImportView`, `SureSky`, `SureSkyRenderer`, `SureSkyView`. This is a sample of the look, shown with fixed data in
+  the UI host scenarios `setup-import`, `setup-import-done` and
+  `setup-sky-forest|mint|lagoon|dusk`. It is not
   wired into the app.
 
 Left:

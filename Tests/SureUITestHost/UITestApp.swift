@@ -81,6 +81,9 @@ struct UITestApp: App {
             Text("Chat fixture")
           }
         }
+      } else if scenario.hasPrefix("setup-sky-") {
+        SetupCanvas(sky: ["forest": SureSky.forest, "mint": .mint, "lagoon": .lagoon, "dusk": .dusk][
+          String(scenario.dropFirst("setup-sky-".count))] ?? .forest)
       } else if scenario.hasPrefix("setup-import") {
         SetupImportView(
           items: scenario == "setup-import-done"
