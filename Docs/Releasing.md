@@ -12,7 +12,7 @@ release.
 Generated Info.plists, Bitrig upload metadata and CI all read the configured
 version. Never rewrite `CFBundleShortVersionString` in a build phase: the
 upload request and the bundle must agree.
-`.github/scripts/app_version.rb` checks that the three targets match and hands
+`Scripts/app_version.rb` checks that the three targets match and hands
 the version to CI, where `SURE_APP_VERSION` must equal it.
 
 ## Continuous integration

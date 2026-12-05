@@ -100,6 +100,7 @@ Tests/SureTests/      Unit and contract tests mirroring production areas
 Tests/SureWatchTests/ Watch-owned state tests
 Tests/SureUITestHost/ The app that renders production views on in-memory fixtures
 Tests/SureUITests/    UI tests that drive that host
+Scripts/              Version, build-number and symbol-upload scripts, with their tests
 Config/               Build settings; `*.local.xcconfig` files are ignored by git
 Docs/                 How the app works and how to ship it
 appStoreConnect/      App Store listing and subscription products, not app code

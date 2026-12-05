@@ -35,7 +35,7 @@ class AppVersionTest < Minitest::Test
   end
 
   def test_project_plists_and_ci_use_the_same_marketing_version
-    configuration = JSON.parse(File.read(File.expand_path("../../Project.json", __dir__)))
+    configuration = JSON.parse(File.read(File.expand_path("../Project.json", __dir__)))
     version = AppVersion.for_build(project: configuration)
     assert_match(/\A[1-9][0-9]*\.([1-9]|1[0-2])\z/, version)
     ["Sure", "Sure Watch", "Sure FinanceKit Background"].each do |name|
@@ -55,7 +55,7 @@ class AppVersionTest < Minitest::Test
     shared_keychain_group = "$(AppIdentifierPrefix)am.sure.insights.financekit"
     assert_equal shared_keychain_group, extension.fetch("info").fetch("properties").fetch("SureFinanceKitKeychainAccessGroup")
     assert_equal shared_keychain_group, configuration.fetch("targets").fetch("Sure").fetch("info").fetch("properties").fetch("SureFinanceKitKeychainAccessGroup")
-    entitlements = File.read(File.expand_path("../../FinanceKitBackground/FinanceKitBackground.entitlements", __dir__))
+    entitlements = File.read(File.expand_path("../FinanceKitBackground/FinanceKitBackground.entitlements", __dir__))
     assert_includes entitlements, "com.apple.developer.financekit"
     assert_includes entitlements, "group.am.sure.insights.financekit"
     assert_includes entitlements, "$(AppIdentifierPrefix)am.sure.insights.financekit"

@@ -107,7 +107,7 @@ symbol step is skipped.
 archive's dSYMs and upload them with `sentry-cli debug-files upload`.
 
 **Debug build on a physical device.** The generated `Sure` scheme has a
-post-build action, `.github/scripts/upload_local_sentry_symbols.sh`.
+post-build action, `Scripts/upload_local_sentry_symbols.sh`.
 
 1. `brew install getsentry/tools/sentry-cli`
 2. Provide a token through `SENTRY_AUTH_TOKEN` in the build environment, or an

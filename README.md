@@ -178,6 +178,7 @@ Shared/               Value types compiled into both the app and the Watch app
 Watch/                The Watch app
 FinanceKitBackground/ The extension iOS runs to sync Wallet while the app is closed
 Tests/                Unit, Watch and UI tests, and the UI test host app
+Scripts/              Version, build-number and symbol-upload scripts used by CI and Xcode
 Config/               Build settings; local overrides are ignored by git
 Docs/                 How the app works and how to ship it
 appStoreConnect/      App Store listing and subscription products

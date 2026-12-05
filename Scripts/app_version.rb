@@ -4,7 +4,7 @@ require "json"
 
 module AppVersion
   def self.for_build(project: nil, override: nil)
-    project ||= JSON.parse(File.read(File.expand_path("../../Project.json", __dir__)))
+    project ||= JSON.parse(File.read(File.expand_path("../Project.json", __dir__)))
     targets = ["Sure", "Sure Watch", "Sure FinanceKit Background"]
     versions = targets.map do |target|
       project.fetch("targets").fetch(target).fetch("settings").fetch("base").fetch("MARKETING_VERSION")

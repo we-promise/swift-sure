@@ -95,7 +95,7 @@
         "postActions" : [
           {
             "name" : "Upload local iOS Debug symbols to Sentry",
-            "script" : "\"${PROJECT_DIR}/.github/scripts/upload_local_sentry_symbols.sh\"",
+            "script" : "\"${PROJECT_DIR}/Scripts/upload_local_sentry_symbols.sh\"",
             "settingsTarget" : "Sure"
           }
         ],
