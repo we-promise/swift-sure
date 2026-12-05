@@ -167,7 +167,7 @@ struct ContentView: View {
 
   private var tabs: some View {
     TabView(selection: $selection) {
-      Tab("Home", systemImage: "house", value: .home) {
+      Tab("Home", image: "TabHome", value: .home) {
         OverviewView(
           data: financeData,
           hasSyncAccess: hasBackendAccess,
@@ -182,7 +182,7 @@ struct ContentView: View {
         .id(connection.sessionGeneration)
       }
 
-      Tab("Activity", systemImage: "arrow.left.arrow.right", value: .activity) {
+      Tab("Activity", image: "TabActivity", value: .activity) {
         ActivityView(storeFactory: activityStoreFactory, accounts: accountsView)
           .id(ActivityIdentity(
             session: connection.sessionGeneration,
@@ -191,7 +191,7 @@ struct ContentView: View {
           ))
       }
 
-      Tab("Plan", systemImage: "calendar", value: .plan) {
+      Tab("Plan", image: "TabPlan", value: .plan) {
         PlanView(
           data: financeData, hasSyncAccess: hasBackendAccess,
           serverOffer: FirstRunServerOffer.resolve(
@@ -201,7 +201,7 @@ struct ContentView: View {
           .id(connection.sessionGeneration)
       }
 
-      Tab("Chat", systemImage: "bubble.left.and.bubble.right", value: .chat) {
+      Tab("Chat", image: "TabChat", value: .chat) {
         AssistantView(
           connection: connection,
           remoteAssistant: remoteAssistant,
@@ -213,7 +213,7 @@ struct ContentView: View {
         .id(connection.sessionGeneration)
       }
 
-      Tab("More", systemImage: "ellipsis.circle", value: .more) {
+      Tab("More", image: "TabMore", value: .more) {
         MoreView(connection: connection, hasSyncAccess: hasBackendAccess, accounts: accountsView)
           .id(connection.sessionGeneration)
       }

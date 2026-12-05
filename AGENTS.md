@@ -404,6 +404,10 @@ protocols are for meaningful seams and alternate implementations.
 - Search is `searchButton(text:prompt:)`: a toolbar button that opens a field
   above the content. Do not use `.searchable` directly; its bar is always on
   screen and it pulls the other actions out of the Duo's side strip.
+- Tab icons are our own, not SF Symbols: `TabHome`, `TabActivity`,
+  `TabPlan`, `TabChat`, `TabMore` in the asset catalog. Solid, heavy shapes
+  with round corners and one straight cut, after the wordmark. Drawn on a
+  24 grid, template images, so the bar tints them.
 - Chat opens on a chat, not on the list: a new one, or the open one if it
   was used in the last ten minutes (`AssistantStore.resumeWindow`, checked
   each time the tab or the app comes forward). "Chats" in the top bar is
