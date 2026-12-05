@@ -1,4 +1,4 @@
-![Sure: your Sure server, native on Apple. An iPhone shows the Plan tab and a folded iPhone Duo shows Home, both on Sure's demo data.](Docs/Images/readme-banner.jpg)
+![Your finances, in your pocket. A blazing fast Swift app for your self-hosted Sure server, on iPhone, iPad and Mac, with Apple Wallet sync. An iPhone shows the Plan tab and a folded iPhone Duo shows Home.](Docs/Images/banner.jpg)
 
 # Sure for Apple platforms
 
