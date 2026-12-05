@@ -50,6 +50,7 @@ jobs:
         run: |
           ruby .github/scripts/next_testflight_build_number_test.rb
           ruby .github/scripts/app_version_test.rb
+          ruby .github/scripts/prepare_testflight_signing_test.rb
           sh .github/scripts/upload_local_sentry_symbols_test.sh
 
       - name: Install XcodeGen and SwiftLint
@@ -267,9 +268,6 @@ jobs:
       - name: Install XcodeGen
         run: brew install xcodegen
 
-      - name: Generate Xcode project
-        run: xcodegen generate --spec Project.json
-
       - name: Install signing credentials
         env:
           APPLE_DISTRIBUTION_CERTIFICATE_BASE64: ${{ secrets.APPLE_DISTRIBUTION_CERTIFICATE_BASE64 }}
@@ -298,6 +296,14 @@ jobs:
             "$keychain_path"
           security list-keychains -d user -s "$keychain_path"
 
+          fingerprint="$(security find-identity -v -p codesigning "$keychain_path" |
+            awk '/"Apple Distribution:|"iPhone Distribution:/ { print $2 }')"
+          if [[ ! "$fingerprint" =~ ^[0-9A-F]{40}$ ]]; then
+            echo "::error::The .p12 must contain one valid Apple Distribution identity with its private key."
+            exit 1
+          fi
+          printf 'DISTRIBUTION_CERTIFICATE_SHA1=%s\n' "$fingerprint" >> "$GITHUB_ENV"
+
       - name: Determine next TestFlight build number
         env:
           APP_BUNDLE_ID: am.sure.insights
@@ -312,6 +318,21 @@ jobs:
           echo "BUILD_NUMBER=$build_number" >> "$GITHUB_ENV"
           echo "Using TestFlight build number $build_number for version $marketing_version."
 
+      - name: Prepare App Store signing and generate Xcode project
+        env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          APP_STORE_CONNECT_PRIVATE_KEY_PATH: ${{ runner.temp }}/AuthKey_${{ secrets.APP_STORE_CONNECT_KEY_ID }}.p8
+        run: |
+          release_entitlements="$RUNNER_TEMP/TestFlight.entitlements"
+          release_project="$RUNNER_TEMP/TestFlightProject.json"
+          export_json="$RUNNER_TEMP/TestFlightExportOptions.json"
+          plutil -replace aps-environment -string production -o "$release_entitlements" App/iOS.entitlements
+          ruby .github/scripts/prepare_testflight_signing.rb "$release_project" "$export_json" "$release_entitlements"
+          plutil -convert xml1 -o "$RUNNER_TEMP/ExportOptions.plist" "$export_json"
+          xcodegen generate --spec "$release_project" --project-root . --project .
+
       - name: Set build number
         run: |
           /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $BUILD_NUMBER" App/Info.plist
@@ -319,9 +340,6 @@ jobs:
 
       - name: Archive app
         env:
-          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
-          APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
           # Optional on purpose: an unset telemetry credential makes that SDK a
           # no-op rather than failing the release, so neither is in the
           # required-credentials check above.
@@ -341,11 +359,6 @@ jobs:
             -destination 'generic/platform=iOS' \
             -archivePath "$RUNNER_TEMP/Sure.xcarchive" \
             -derivedDataPath "$RUNNER_TEMP/DerivedData-testflight" \
-            -allowProvisioningUpdates \
-            -authenticationKeyPath "$RUNNER_TEMP/AuthKey_${APP_STORE_CONNECT_KEY_ID}.p8" \
-            -authenticationKeyID "$APP_STORE_CONNECT_KEY_ID" \
-            -authenticationKeyIssuerID "$APP_STORE_CONNECT_ISSUER_ID" \
-            DEVELOPMENT_TEAM="$APPLE_TEAM_ID" \
             CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
             SURE_APP_VERSION="$SURE_APP_VERSION" \
             SURE_SENTRY_DSN="$SURE_SENTRY_DSN" \
@@ -378,24 +391,14 @@ jobs:
 
       - name: Upload archive to App Store Connect
         env:
-          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
           APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
           APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
         run: |
-          export_options_path="$RUNNER_TEMP/ExportOptions.plist"
-          plutil -create xml1 "$export_options_path"
-          /usr/libexec/PlistBuddy -c "Add :method string app-store-connect" "$export_options_path"
-          /usr/libexec/PlistBuddy -c "Add :destination string upload" "$export_options_path"
-          /usr/libexec/PlistBuddy -c "Add :signingStyle string automatic" "$export_options_path"
-          /usr/libexec/PlistBuddy -c "Add :teamID string $APPLE_TEAM_ID" "$export_options_path"
-          /usr/libexec/PlistBuddy -c "Add :manageAppVersionAndBuildNumber bool false" "$export_options_path"
-          /usr/libexec/PlistBuddy -c "Add :uploadSymbols bool true" "$export_options_path"
-
           xcodebuild \
             -exportArchive \
             -archivePath "$RUNNER_TEMP/Sure.xcarchive" \
             -exportPath "$RUNNER_TEMP/TestFlightExport" \
-            -exportOptionsPlist "$export_options_path" \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" \
             -allowProvisioningUpdates \
             -authenticationKeyPath "$RUNNER_TEMP/AuthKey_${APP_STORE_CONNECT_KEY_ID}.p8" \
             -authenticationKeyID "$APP_STORE_CONNECT_KEY_ID" \

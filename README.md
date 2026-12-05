@@ -152,8 +152,11 @@ Configure these GitHub Actions secrets before merging the deployment workflow:
   `.p8` private key
 
 The API key must be able to manage signing assets and upload builds for bundle
-ID `am.sure.insights`. The workflow imports credentials only into an ephemeral
-runner keychain and removes them after the deployment job.
+ID `am.sure.insights`. The workflow imports the distribution identity into an
+ephemeral runner keychain. It uses the API key to find or create App Store
+provisioning profiles for the app, Watch app, and FinanceKit extension with
+that certificate. The GitHub archive and export use those explicit profiles.
+The deployment job removes the temporary keychain and private key files.
 
 ## iOS usage analytics
 
