@@ -23,7 +23,7 @@ struct UITestApp: App {
     let scenario = ProcessInfo.processInfo.environment["SURE_SCENARIO"]
       ?? UserDefaults.standard.string(forKey: "SURE_SCENARIO") ?? "onboarding"
     self.scenario = scenario
-    let connection = FixtureConnection(preview: scenario == "onboarding")
+    let connection = FixtureConnection(preview: scenario == "onboarding" || scenario == "plan-setup")
     let client = FixtureClient(failFirst: scenario == "failure", syncedWallet: scenario == "wallet-synced")
     let wallet = AppleCardConnectionStore(connector: FixtureWallet())
     client.insightDismissalFailure = scenario.contains("failure")
@@ -78,6 +78,14 @@ struct UITestApp: App {
           Tab("Chat", systemImage: "bubble.left.and.bubble.right") {
             Text("Chat fixture")
           }
+        }
+      } else if scenario == "plan-setup" {
+        TabView {
+          Tab("Plan", systemImage: "calendar") {
+            PlanView(data: finance, hasSyncAccess: false,
+              serverOffer: .subscription(monthlyPrice: "$0.99", trial: "7 days"))
+          }
+          Tab("Chat", systemImage: "bubble.left.and.bubble.right") { Text("Chat fixture") }
         }
       } else if scenario == "home" || scenario == "plan" {
         let accounts = AccountsView(data: finance,

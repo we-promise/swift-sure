@@ -4,29 +4,48 @@ import SwiftUI
 struct PlanView: View {
   var data: FinanceDataStore
   var hasSyncAccess: Bool
+  /// What connecting a Sure server costs, for the screen shown without one.
+  var serverOffer: FirstRunServerOffer = .unknown
+
+  /// With no Sure server there is no budget to show, so the tab sells one.
+  private var needsServer: Bool {
+    switch data.state {
+    case .needsConnection: true
+    case .failed: !hasSyncAccess
+    case .idle, .loading, .loaded: false
+    }
+  }
 
   var body: some View {
     NavigationStack {
-      ScrollView {
-        VStack(alignment: .leading, spacing: SureTheme.gap) {
-          Text("Plan")
-            .font(SureTheme.title)
-            .foregroundStyle(SureTheme.text)
-            .accessibilityAddTraits(.isHeader)
-          content
-        }
-        .frame(maxWidth: 640, alignment: .leading)
-        .frame(maxWidth: .infinity)
-        .padding(.horizontal, SureTheme.margin)
-        .padding(.bottom, SureTheme.gap)
-      }
-      .screenBackground()
-      .titleInPage()
-      .refreshable { await data.refresh() }
-      .task {
-        if data.state == .idle { await data.refresh() }
+      if needsServer {
+        PlanSetupView(hasSyncAccess: hasSyncAccess, offer: serverOffer)
+      } else {
+        budget
       }
     }
+    .task {
+      if data.state == .idle { await data.refresh() }
+    }
+  }
+
+  private var budget: some View {
+    ScrollView {
+      VStack(alignment: .leading, spacing: SureTheme.gap) {
+        Text("Plan")
+          .font(SureTheme.title)
+          .foregroundStyle(SureTheme.text)
+          .accessibilityAddTraits(.isHeader)
+        content
+      }
+      .frame(maxWidth: 640, alignment: .leading)
+      .frame(maxWidth: .infinity)
+      .padding(.horizontal, SureTheme.margin)
+      .padding(.bottom, SureTheme.gap)
+    }
+    .screenBackground()
+    .titleInPage()
+    .refreshable { await data.refresh() }
   }
 
   @ViewBuilder
@@ -35,10 +54,9 @@ struct PlanView: View {
     case .idle, .loading:
       LoadingLines(count: 4, label: "Loading budget…")
         .cardSurface()
-    case .failed where !hasSyncAccess:
-      SureServerRow(hasSyncAccess: false)
     case .needsConnection:
-      SureServerRow(hasSyncAccess: hasSyncAccess, signedOutDetail: "Sign in to see your budget.")
+      // Shown by `PlanSetupView`; kept so the switch stays exhaustive.
+      EmptyView()
     case .failed(let message):
       Notice(message, retry: { await data.refresh() })
     case .loaded:

@@ -37,4 +37,15 @@ final class HomeAndPlanUITests: XCTestCase {
     XCTAssertTrue(app.staticTexts["Transport, $164.80, $44.80 over the $120.00 budget"].exists)
     XCTAssertTrue(app.staticTexts["Groceries, $312.40, $287.60 left of $600.00"].exists)
   }
+
+  func testPlanWithoutAServerOffersToSetOneUp() {
+    let app = launch("plan-setup")
+
+    XCTAssertTrue(app.staticTexts["Plan"].waitForExistence(timeout: 10))
+    XCTAssertTrue(app.staticTexts["Know what’s left before you spend it."].waitForExistence(timeout: 10))
+    XCTAssertTrue(app.otherElements["Illustration of a monthly budget with three categories"].exists)
+    XCTAssertTrue(app.buttons["Set up my Sure server"].isHittable)
+    XCTAssertTrue(app.buttons["Look around the demo first"].isHittable)
+    XCTAssertTrue(app.staticTexts["7 days free, then $0.99 a month. Apple Wallet stays free."].exists)
+  }
 }

@@ -118,7 +118,12 @@ struct ContentView: View {
       }
 
       Tab("Plan", systemImage: "calendar", value: .plan) {
-        PlanView(data: financeData, hasSyncAccess: hasBackendAccess)
+        PlanView(
+          data: financeData, hasSyncAccess: hasBackendAccess,
+          serverOffer: FirstRunServerOffer.resolve(
+            hasAccess: subscriptionAccess.hasAccess, plans: subscriptionAccess.plans
+          )
+        )
           .id(connection.sessionGeneration)
       }
 

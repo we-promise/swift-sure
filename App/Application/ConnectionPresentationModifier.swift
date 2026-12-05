@@ -12,7 +12,14 @@ struct ConnectionPresentationModifier: ViewModifier {
 
   func body(content: Content) -> some View {
     content
-      .environment(\.showSignIn) { presentation = .signIn }
+      .environment(\.showSignIn) {
+        connection.prepareServerSignIn()
+        presentation = .signIn
+      }
+      .environment(\.showDemoSignIn) {
+        connection.prepareDemoSignIn()
+        presentation = .signIn
+      }
       .environment(\.showConnectionSettings) { presentation = .settings }
       .sheet(item: $presentation) { destination in
         switch destination {
