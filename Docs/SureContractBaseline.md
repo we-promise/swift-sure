@@ -33,11 +33,10 @@ is deliberate, not an older-server fallback.
 ## Current client policy
 
 - Sure remains the system of record for financial data and calculations.
-- Financial records are read-only except for two things the person does on
-  purpose: transactions (`POST /api/v1/transactions`, `PATCH` and `DELETE
-  /api/v1/transactions/:id`) and whether a repeating payment is tracked as a
-  bill (`POST /api/v1/recurring_transactions`, and `PATCH
-  /api/v1/recurring_transactions/:id` with `status`).
+- The client may use every write the pinned OpenAPI document offers (product
+  decision, 2026-12-05). Each area's section below says which operations it
+  sends and which it leaves out. Records the document gives no write for
+  (accounts, budgets, rules, transfers, holdings) stay read-only.
   Authentication/session and APNs subscription lifecycle operations may
   write infrastructure state.
 - Keep endpoint clients independent of credential storage and mutable UI state.
@@ -360,7 +359,8 @@ holdings and trades still show.
 - All of it is read live, never cached. A 403 on a write means the
   credential can only read.
 - Inline sanitized fixtures in `InvestmentsAPIClientTests` cover these.
-### Bill edits, rules and the budget overview
+
+## Bill edits, rules and the budget overview
 
 Checked against the OpenAPI document on 2026-12-05. All three are live reads
 and writes through `CachedFinanceRepository`: nothing here is cached, and

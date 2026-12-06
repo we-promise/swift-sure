@@ -24,13 +24,14 @@ idiomatic Swift and SwiftUI architecture.
   `WalletOnlyAccess` is off by default and first run tags the row "Soon"
   (`Docs/FirstRun.md`). Do not release it, and do not put it behind the
   paywall, without a product decision.
-- On a Sure server the client may add, edit, delete and re-file
-  transactions, add a bill by hand, and start or stop tracking a repeating
-  payment as a bill (product decision, 2026-12-05). Every other financial record stays
-  read-only: do not add account, budget, or valuation mutations without an
-  explicit product decision. The other authorized writes are authentication
-  and token lifecycle, push subscriptions, insight acknowledgment, and the
-  Wallet publisher's uploads.
+- On a Sure server the client may use every write Sure's API documents
+  (product decision, 2026-12-05): transactions with their tags, merchant and
+  category, new categories, tags, bills, trades, recorded account values,
+  imports and exports, turning AI on, and resetting or deleting the account.
+  What the API does not offer stays read-only: accounts themselves, budgets,
+  rules, transfers and holdings. Do not work around a missing operation. The
+  other authorized writes are authentication and token lifecycle, push
+  subscriptions, insight acknowledgment, and the Wallet publisher's uploads.
 - A write goes to the server first and the screen follows its answer. Nothing
   is changed on screen ahead of the server, and nothing is queued for later.
   Apple Wallet's transactions are Wallet's own and cannot be edited.
