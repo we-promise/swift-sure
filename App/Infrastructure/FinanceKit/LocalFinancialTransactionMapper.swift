@@ -11,6 +11,7 @@ struct LocalFinancialTransactionMapper {
     amount: Decimal,
     currencyCode: String,
     isCredit: Bool,
+    isPending: Bool = false,
     calendar: Calendar
   ) throws -> FinanceTransaction {
     let signedAmount = try LocalFinancialBalanceMapper().map(
@@ -30,7 +31,12 @@ struct LocalFinancialTransactionMapper {
       date: try LocalDate(date, in: calendar),
       amount: magnitude,
       kind: kind,
-      accountID: accountID
+      accountID: accountID,
+      detail: TransactionDetail(
+        source: .wallet,
+        statementDescription: merchantName.flatMap { $0 == description ? nil : description },
+        isPending: isPending
+      )
     )
   }
 

@@ -3,10 +3,17 @@ import Foundation
 struct TransactionRecord: Equatable, Sendable {
   var id: UUID
   var accountID: UUID
+  var accountName: String? = nil
   var name: String
+  var categoryID: UUID? = nil
   var categoryName: String?
   var merchantName: String?
   var date: LocalDate
   var signedAmount: Money
   var classification: TransactionClassification
+  var notes: String? = nil
+  var tags: [String] = []
+  var merchantID: UUID? = nil
+  /// One for each of `tags`, in the same order.
+  var tagIDs: [UUID] = []
 }

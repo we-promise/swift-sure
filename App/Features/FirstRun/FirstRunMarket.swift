@@ -2,7 +2,7 @@ import Foundation
 
 /// Region-specific inputs to first-run copy and artwork.
 struct FirstRunMarket: Sendable {
-  /// Wallet sources named in the Wallet pitch, e.g. "Apple Card and Apple Cash".
+  /// Wallet sources named on the Wallet row, e.g. "Apple Card, Apple Cash and Savings".
   var walletSources: String
   /// Wallet products listed when this iPhone has no shareable accounts yet.
   var walletProducts: String

@@ -1,0 +1,47 @@
+import SwiftUI
+
+/// Where the person's Sure server lives. One field; the button checks that a
+/// server answers there before moving on.
+struct SetupServerStep: View {
+  var store: SetupStore
+  @Bindable var connection: SureConnection
+  var leading: SetupLeading
+  @FocusState private var isFocused: Bool
+
+  var body: some View {
+    SetupStepScaffold(
+      title: "Where’s your Sure server?",
+      detail: "The address you open Sure at in a browser.",
+      leading: leading,
+      content: {
+        VStack(spacing: 12) {
+          TextField("Server address", text: $connection.serverURL,
+            prompt: Text(verbatim: "https://sure.example.com").foregroundStyle(SetupPalette.ink.opacity(0.4)))
+            .textContentType(.URL)
+            .focused($isFocused)
+            .submitLabel(.continue)
+            .onSubmit(submit)
+            #if os(iOS)
+            .keyboardType(.URL)
+            .textInputAutocapitalization(.never)
+            .autocorrectionDisabled()
+            #endif
+            .setupField(isFocused: isFocused)
+            .accessibilityHint("The HTTPS address of your Sure server")
+          if let problem = store.serverProblem { SetupProblem(message: problem) }
+        }
+      },
+      actions: {
+        SetupPrimaryButton(title: "Continue", isBusy: store.isBusy, action: submit)
+          .disabled(!connection.canSignInWithPasskey || store.isBusy)
+      }
+    )
+    .onChange(of: connection.serverURL) { store.serverAddressChanged() }
+    .onAppear { if connection.serverURL.isEmpty { isFocused = true } }
+  }
+
+  private func submit() {
+    guard connection.canSignInWithPasskey else { return }
+    Task { await store.submitServer(connection.serverURL) }
+  }
+}

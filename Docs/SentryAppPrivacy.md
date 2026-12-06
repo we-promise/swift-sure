@@ -24,7 +24,7 @@ when transaction history cannot load and no downloaded-data fallback is shown,
 a `budgets.load_failed` issue on a failed budget read, and a `wallet.sync_failed`
 issue on a Wallet sync failure. The cleanup log has one fixed `operation`
 attribute. The transaction issue has only fixed `source` (`sure` or `wallet`),
-`scope` (`account` or `recent_activity`), and failure-category tags.
+`scope` (`account`, `recent_activity` or `all_activity`), and failure-category tags.
 The budget issue has a fixed failure category and downloaded-data availability.
 The Wallet issue has fixed operation and failure categories, with a known
 protocol rejection, validation field, and validation rule when available.
@@ -33,8 +33,8 @@ or response, raw error text, financial value, or transaction. Sentry adds an
 installation-scoped identifier, app/device/OS metadata,
 and, for crashes, stack traces and device state at the time of the crash.
 
-Collection is enabled by default. The persistent opt-out is at Sure connection →
-Diagnostics → Share diagnostics.
+Collection is enabled by default. The persistent opt-out is at More → Settings →
+Privacy → Diagnostics → Share diagnostics.
 
 The app does not identify users to Sentry and sends no Sure IDs, server
 addresses, credentials, financial content, or conversations. `sendDefaultPii` is

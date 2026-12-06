@@ -18,10 +18,10 @@ decorative history metadata, enrollment-scoped source identity, and absence of
 replacement, conflict, and background-delivery workflows should not become the
 shipping contract.
 
-The Apple client does not call PR 3529's draft sync endpoint. The current
-implementation stops at an injected publisher transport until a revised,
-generated OpenAPI contract is merged and pinned in `SureContractBaseline.md`.
-It never falls back to generic account or transaction mutation APIs.
+The Apple client does not call PR 3529's draft sync endpoint. It speaks the
+revised publisher contract (protocol 2), which merged into Sure with PR #3633
+and is held as a supplemental pin in `SureContractBaseline.md`. It never falls
+back to generic account or transaction mutation APIs.
 
 ## Product boundaries
 

@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import Sure
+import SureKit
 
 struct BackendAccessGateTests {
   @Test func cancellationBeforeTaskInstallationIsNotLost() async throws {

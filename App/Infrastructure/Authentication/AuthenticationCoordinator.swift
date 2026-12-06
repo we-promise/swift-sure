@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import SureKit
 
 @MainActor
 @Observable
@@ -62,7 +63,8 @@ final class AuthenticationCoordinator: ConnectionAuthenticating {
         }
         status = stableStatus
       } catch {
-        pendingOnboarding = nil
+        // A failed link or new account can be tried again with the same code.
+        if !method.continuesOnboarding { pendingOnboarding = nil }
         if case .oauth(let oauth)? = candidate { await connection.revoke(oauth) }
         if Self.isCancellation(error) {
           status = stableStatus
@@ -118,6 +120,15 @@ final class AuthenticationCoordinator: ConnectionAuthenticating {
     case .provider(let provider):
       return try mobileSession(try await mobile.signIn(provider: provider,
         serverURL: server.url.absoluteString), server: server)
+    case .signUp(let details):
+      return try mobileSession(try await mobile.signUp(details,
+        serverURL: server.url.absoluteString), server: server)
+    case .linkSSO(let linkingCode, let email, let password):
+      return try mobileSession(try await mobile.linkAccount(linkingCode: linkingCode, email: email,
+        password: password, serverURL: server.url.absoluteString), server: server)
+    case .createSSOAccount(let linkingCode, let firstName, let lastName):
+      return try mobileSession(try await mobile.createAccount(linkingCode: linkingCode, firstName: firstName,
+        lastName: lastName, serverURL: server.url.absoluteString), server: server)
     }
   }
 

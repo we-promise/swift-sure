@@ -1,5 +1,6 @@
 import Foundation
 @testable import Sure
+import SureKit
 
 actor HTTPDataTransportStub: HTTPDataTransport {
   enum Result {

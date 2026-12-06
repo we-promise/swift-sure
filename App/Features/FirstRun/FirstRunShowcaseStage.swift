@@ -1,10 +1,9 @@
 import SwiftUI
 
-/// Floating, tilted stack of glossy chart cards behind a pitch. Laid out on the
-/// design's 402 × 400 pt canvas and scaled to the available width.
+/// Floating, tilted stack of glossy chart cards behind the intro. Laid out on
+/// the design's 402 × 400 pt canvas and scaled to the available width.
 struct FirstRunShowcaseStage: View {
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
-  var kind: FirstRunPitch.Kind
   var showcase: FirstRunShowcase
   var configuration: FirstRunConfiguration
 
@@ -48,9 +47,7 @@ struct FirstRunShowcaseStage: View {
     .frame(height: Self.canvas.height)
     .allowsHitTesting(false)
     .accessibilityElement(children: .ignore)
-    .accessibilityLabel(kind == .wallet
-      ? Text(String(localized: "first_run.accessibility.wallet_artwork", table: "FirstRun"))
-      : Text(String(localized: "first_run.accessibility.demo_artwork", table: "FirstRun")))
+    .accessibilityLabel(Text(String(localized: "first_run.accessibility.artwork", table: "FirstRun")))
     .onAppear(perform: animateIn)
   }
 
@@ -67,91 +64,65 @@ struct FirstRunShowcaseStage: View {
 
   private var cards: some View {
     ZStack(alignment: .topLeading) {
-      switch kind {
-      case .demo:
-        FirstRunGlossCard {
-          VStack(alignment: .leading, spacing: 12) {
-            header(Text(String(localized: "first_run.showcase.cash_flow", table: "FirstRun")),
-              trailing: Text(configuration.previousMonth))
-            FirstRunSankey(showcase: showcase, progress: drawn ? 1 : 0)
-              .frame(width: 278, height: 210)
-          }
+      FirstRunGlossCard {
+        VStack(alignment: .leading, spacing: 2) {
+          header(Text(String(format: String(localized: "first_run.showcase.month_spending", table: "FirstRun"),
+            locale: .current, configuration.currentMonth)),
+            trailing: Text(String(format: String(localized: "first_run.showcase.days", table: "FirstRun"),
+              locale: .current, showcase.curve.elapsedDays)))
+          Text(FinanceFormatters.currency(DecimalMoney(amount: showcase.curve.currentTotal, currency: showcase.currency)))
+            .font(.system(size: 22, weight: .medium).monospacedDigit())
+            .tracking(-0.5)
+            .padding(.bottom, 8)
+          FirstRunCurveChart(curve: showcase.curve, currency: showcase.currency, progress: drawn ? 1 : 0)
+            .frame(height: 150)
         }
-        .frame(width: 306)
-        .offset(x: 40, y: 4)
-
-        FirstRunGlossCard(sheenDelay: 0.6) {
-          VStack(alignment: .leading, spacing: 2) {
-            Text(String(format: String(localized: "first_run.showcase.month_so_far", table: "FirstRun"),
-              locale: .current, configuration.currentMonth))
-              .font(.system(size: 11))
-              .foregroundStyle(FirstRunPalette.chartLabel)
-            Text(FinanceFormatters.currency(DecimalMoney(amount: showcase.demoCurve.currentTotal, currency: showcase.currency)))
-              .font(.system(size: 17, weight: .medium).monospacedDigit())
-              .padding(.bottom, 4)
-            FirstRunCurveChart(curve: showcase.demoCurve, currency: showcase.currency, progress: drawn ? 1 : 0)
-              .frame(height: 70)
-          }
-        }
-        .frame(width: 204)
-        .scaleEffect(1.04)
-        .offset(x: 128, y: 190)
-
-        deltaPill(showcase.demoCurve.delta)
-          .offset(x: 48, y: 262)
-      case .wallet:
-        FirstRunGlossCard {
-          VStack(alignment: .leading, spacing: 2) {
-            header(Text(String(format: String(localized: "first_run.showcase.month_spending", table: "FirstRun"),
-              locale: .current, configuration.currentMonth)),
-              trailing: Text(String(format: String(localized: "first_run.showcase.days", table: "FirstRun"),
-                locale: .current, showcase.walletCurve.elapsedDays)))
-            Text(FinanceFormatters.currency(DecimalMoney(amount: showcase.walletCurve.currentTotal, currency: showcase.currency)))
-              .font(.system(size: 22, weight: .medium).monospacedDigit())
-              .tracking(-0.5)
-              .padding(.bottom, 8)
-            FirstRunCurveChart(curve: showcase.walletCurve, currency: showcase.currency, progress: drawn ? 1 : 0)
-              .frame(height: 150)
-          }
-        }
-        .frame(width: 290)
-        .offset(x: 52, y: 8)
-
-        FirstRunGlossCard(sheenDelay: 0.6) {
-          VStack(alignment: .leading, spacing: 0) {
-            Text(String(localized: "first_run.showcase.accounts", table: "FirstRun"))
-              .font(.system(size: 11))
-              .foregroundStyle(FirstRunPalette.chartLabel)
-              .padding(.bottom, 6)
-            ForEach(Array(showcase.walletAccounts.prefix(2).enumerated()), id: \.offset) { index, name in
-              if index > 0 { Divider().opacity(0.4) }
-              HStack(spacing: 8) {
-                Text(name.prefix(1))
-                  .font(.system(size: 10, weight: .semibold))
-                  .frame(width: 22, height: 22)
-                  .background(index == 0 ? Color.blue.opacity(0.1) : Color.orange.opacity(0.1), in: Circle())
-                  .foregroundStyle(index == 0 ? Color.blue : Color.orange)
-                Text(name)
-                  .font(.system(size: 12, weight: .medium))
-                Spacer(minLength: 0)
-                Image(systemName: "checkmark")
-                  .font(.system(size: 11, weight: .bold))
-                  .foregroundStyle(FirstRunPalette.green)
-              }
-              .padding(.vertical, 5)
-            }
-          }
-        }
-        .frame(width: 200)
-        .scaleEffect(1.04)
-        .offset(x: 18, y: 196)
-
-        deltaPill(showcase.walletCurve.delta)
-          .offset(x: 196, y: 214)
       }
+      .frame(width: 290)
+      .offset(x: 52, y: 8)
+
+      FirstRunGlossCard(sheenDelay: 0.6) {
+        VStack(alignment: .leading, spacing: 7) {
+          Text(String(localized: "first_run.showcase.where_it_went", table: "FirstRun"))
+            .font(.system(size: 11))
+            .foregroundStyle(FirstRunPalette.chartLabel)
+          ForEach(showcase.categories) { category in
+            categoryBar(category)
+          }
+        }
+      }
+      .frame(width: 200)
+      .scaleEffect(1.04)
+      .offset(x: 18, y: 204)
+
+      // Sits on the chart's empty lower corner, clear of the category amounts.
+      deltaPill(showcase.curve.delta)
+        .offset(x: 186, y: 168)
     }
     .foregroundStyle(FirstRunPalette.chartInk)
     .frame(width: Self.canvas.width, height: Self.canvas.height, alignment: .topLeading)
+  }
+
+  private func categoryBar(_ category: FirstRunShowcase.Category) -> some View {
+    let tint = FirstRunPalette.color(category.tint)
+    return VStack(spacing: 4) {
+      HStack(spacing: 6) {
+        Circle().fill(tint).frame(width: 7, height: 7)
+        Text(category.name)
+        Spacer(minLength: 0)
+        Text(money(category.amount)).monospacedDigit()
+      }
+      .font(.system(size: 12, weight: .medium))
+      Capsule()
+        .fill(tint.opacity(0.14))
+        .overlay(alignment: .leading) {
+          Rectangle()
+            .fill(tint)
+            .scaleEffect(x: showcase.share(of: category) * (drawn ? 1 : 0), anchor: .leading)
+        }
+        .clipShape(Capsule())
+        .frame(height: 5)
+    }
   }
 
   private func header(_ title: Text, trailing: Text) -> some View {
@@ -182,11 +153,8 @@ struct FirstRunShowcaseStage: View {
   }
 
   private func deltaLabel(_ delta: Decimal) -> String {
-    if delta >= 0 {
-      return String(format: String(localized: "first_run.showcase.less", table: "FirstRun"),
-        locale: .current, money(delta))
-    }
-    return String(format: String(localized: "first_run.showcase.more", table: "FirstRun"),
-      locale: .current, money(-delta))
+    let key: String.LocalizationValue = delta >= 0 ? "first_run.showcase.less_than" : "first_run.showcase.more_than"
+    return String(format: String(localized: key, table: "FirstRun"),
+      locale: .current, money(abs(delta)), configuration.previousMonth)
   }
 }

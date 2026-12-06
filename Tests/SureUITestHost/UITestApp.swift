@@ -1,5 +1,6 @@
 import SwiftUI
 import Observation
+import SureKit
 
 /// This separate executable uses production views with memory-only fixtures.
 /// It has no production composition root, entitlements, SDK startup, or services.
@@ -16,25 +17,38 @@ struct UITestApp: App {
   private let subscriptionAccess: SubscriptionAccessStore
   private let sureConnection: SureConnection
   private let telemetryBuildDetails: TelemetryBuildDetails
+  private let bankConnections: BankConnectionsStore?
+  @State private var showsSyncDetails = false
 
   init() {
-    let scenario = ProcessInfo.processInfo.environment["SURE_SCENARIO"] ?? "onboarding"
+    #if os(iOS)
+    SureTheme.applyBarFonts()
+    #endif
+    // UI tests set the environment. A launch argument (`-SURE_SCENARIO name`)
+    // does the same for opening a scenario by hand.
+    let scenario = ProcessInfo.processInfo.environment["SURE_SCENARIO"]
+      ?? UserDefaults.standard.string(forKey: "SURE_SCENARIO") ?? "onboarding"
     self.scenario = scenario
-    let connection = FixtureConnection(preview: scenario == "onboarding")
+    let connection = FixtureConnection(preview: scenario == "onboarding" || scenario == "plan-setup")
     let client = FixtureClient(failFirst: scenario == "failure", syncedWallet: scenario == "wallet-synced")
     let wallet = AppleCardConnectionStore(connector: FixtureWallet())
     client.insightDismissalFailure = scenario.contains("failure")
     client.holdsInsightDismissal = scenario.contains("pending")
     client.showInsights = scenario.hasPrefix("insight-dismissal")
+    client.showsActivity = scenario == "activity"
+    client.showsFinances = scenario == "home" || scenario == "plan" || scenario == "home-offline" || scenario == "more"
+    client.showInsights = client.showInsights || client.showsFinances
     self.connection = connection; self.client = client; self.wallet = wallet
     finance = FinanceDataStore(connection: connection, client: client, calendar: .current,
-      now: { FixtureClient.date }, syncInsights: { _ in })
+      now: { FixtureClient.date }, summaries: client.showsFinances ? client : nil, syncInsights: { _ in })
     comparison = SpendingComparisonStore(client: client, connection: connection, calendar: .current,
       now: { FixtureClient.date }, walletClient: client, walletAccess: wallet)
     factory = TransactionHistoryStoreFactory(client: client, calendar: .current, now: { FixtureClient.date })
     analytics = AnalyticsStore(preferences: FixtureAnalyticsPreferences(), client: FixtureAnalyticsClient())
     subscriptionAccess = SubscriptionAccessStore(
-      service: FixtureSubscriptionService(isEntitled: (scenario == "sign-in-no-server" || scenario.hasPrefix("settings-paid"))),
+      service: FixtureSubscriptionService(
+        isEntitled: scenario == "sign-in-no-server" || scenario.hasPrefix("settings-paid") || scenario == "subscription-active",
+        offersChoice: scenario == "subscription-choice" || scenario == "setup-step-subscribe"),
       gate: BackendAccessGate(now: { Date(timeIntervalSince1970: 0) }),
       waitUntil: { _ in throw CancellationError() }
     )
@@ -51,6 +65,8 @@ struct UITestApp: App {
       postHogProjectToken: "phc_ui_fixture",
       sentryDSN: URL(string: "https://publickey@o1.ingest.example/42")
     )
+    bankConnections = scenario == "accounts-connections"
+      ? BankConnectionsStore(client: FixtureBankConnections()) : nil
     if scenario.hasPrefix("sign-in-progress") || scenario.hasPrefix("sign-in-mfa") { sureConnection.prepareDemoSignIn() }
   }
 
@@ -62,6 +78,78 @@ struct UITestApp: App {
         .task { await finance.refresh() }
       } else if scenario == "assistant-history" {
         FixtureAssistantTabs(connection: sureConnection)
+      } else if scenario == "activity" {
+        TabView {
+          Tab("Activity", systemImage: "arrow.left.arrow.right") {
+            ActivityView(storeFactory: factory, accounts: AccountsView(data: finance,
+              hasSyncAccess: connection.isConfigured, appleCardConnection: wallet,
+              transactionHistoryStoreFactory: factory, localTransactionHistoryStoreFactory: factory))
+          }
+          Tab("Chat", systemImage: "bubble.left.and.bubble.right") {
+            Text("Chat fixture")
+          }
+        }
+      } else if scenario.hasPrefix("setup-step-") {
+        FixtureSetup(step: String(scenario.dropFirst("setup-step-".count)),
+          subscriptionAccess: subscriptionAccess, connection: sureConnection)
+      } else if scenario.hasPrefix("setup-sky-") {
+        SetupCanvas(sky: ["forest": SureSky.forest, "mint": .mint, "lagoon": .lagoon, "dusk": .dusk][
+          String(scenario.dropFirst("setup-sky-".count))] ?? .forest)
+      } else if scenario.hasPrefix("setup-import") {
+        SetupImportView(
+          items: scenario.hasPrefix("setup-import-done")
+            ? [SetupImportItem(kind: .accounts, state: .done(count: 4)),
+               SetupImportItem(kind: .transactions, state: .done(count: 1_280)),
+               SetupImportItem(kind: .budgets, state: .done(count: 9)),
+               scenario == "setup-import-done-wallet-failed"
+                 ? SetupImportItem(kind: .wallet, state: .failed,
+                     note: "Your accounts were read, but this test build can’t send Wallet to a server.")
+                 : SetupImportItem(kind: .wallet, state: .done(count: 212))]
+            : [SetupImportItem(kind: .accounts, state: .done(count: 4)),
+               SetupImportItem(kind: .transactions, state: .working),
+               SetupImportItem(kind: .budgets, state: .waiting),
+               SetupImportItem(kind: .wallet, state: .waiting)],
+          proceed: {}
+        )
+      } else if scenario == "plan-setup" {
+        TabView {
+          Tab("Plan", systemImage: "calendar") {
+            PlanView(data: finance, hasSyncAccess: false,
+              serverOffer: .subscription(monthlyPrice: "$0.99", trial: "7 days"))
+          }
+          Tab("Chat", systemImage: "bubble.left.and.bubble.right") { Text("Chat fixture") }
+        }
+      } else if scenario == "home" || scenario == "plan" || scenario == "home-offline" || scenario == "more" {
+        let accounts = AccountsView(data: finance,
+          hasSyncAccess: connection.isConfigured, appleCardConnection: wallet,
+          transactionHistoryStoreFactory: factory, localTransactionHistoryStoreFactory: factory)
+        TabView(selection: .constant(scenario == "plan" ? AppSection.plan : scenario == "more" ? .more : .home)) {
+          Tab("Home", systemImage: "house", value: AppSection.home) {
+            OverviewView(data: finance, hasSyncAccess: connection.isConfigured, spendingComparison: comparison,
+              refreshWalletAccess: {}, notificationManager: FixtureInsightNotifications(),
+              transactionHistoryStoreFactory: factory, accounts: accounts)
+              .syncStatusAccessory(finance.syncStatus, hiddenKind: .constant(nil),
+                retry: { await finance.refresh() }, showDetails: { showsSyncDetails = true })
+          }
+          Tab("Plan", systemImage: "calendar", value: AppSection.plan) {
+            PlanView(data: finance, hasSyncAccess: connection.isConfigured)
+              .syncStatusAccessory(finance.syncStatus, hiddenKind: .constant(nil),
+                retry: { await finance.refresh() }, showDetails: { showsSyncDetails = true })
+          }
+          Tab("More", systemImage: "ellipsis", value: AppSection.more) {
+            MoreView(connection: sureConnection, hasSyncAccess: connection.isConfigured, accounts: accounts)
+          }
+        }
+        .sheet(isPresented: $showsSyncDetails) {
+          SyncStatusSheet(status: finance.syncStatus, retry: { await finance.refresh() }, fix: { _ in })
+        }
+        .task {
+          // Loads once, then loses the server, so the sync capsule shows.
+          guard scenario == "home-offline" else { return }
+          await finance.refresh()
+          client.isOffline = true
+          await finance.refresh()
+        }
       } else if scenario.hasPrefix("connection-routing") {
         FixtureConnectionRouting(subscriptionAccess: subscriptionAccess, connection: sureConnection,
           hasSyncAccess: scenario == "connection-routing")
@@ -76,7 +164,7 @@ struct UITestApp: App {
         NavigationStack {
           AnalyticsSettingsView(analytics: analytics, buildDetails: telemetryBuildDetails)
         }
-      } else if scenario == "subscription-sheet" {
+      } else if scenario.hasPrefix("subscription-") {
         NavigationStack {
           SubscriptionAccessView(access: subscriptionAccess)
         }
@@ -96,9 +184,12 @@ struct UITestApp: App {
       } else {
         TabView {
           Tab("Accounts", systemImage: "building.columns") {
-            AccountsView(data: finance,
-              hasSyncAccess: connection.isConfigured, appleCardConnection: wallet,
-              transactionHistoryStoreFactory: factory, localTransactionHistoryStoreFactory: factory)
+            NavigationStack {
+              AccountsView(data: finance,
+                hasSyncAccess: connection.isConfigured, appleCardConnection: wallet,
+                transactionHistoryStoreFactory: factory, localTransactionHistoryStoreFactory: factory,
+                bankConnections: bankConnections)
+            }
           }
           Tab("Spending", systemImage: "chart.xyaxis.line") {
             ScrollView { SpendingComparisonCard(store: comparison).padding() }
@@ -112,31 +203,31 @@ struct UITestApp: App {
 
 private struct FixtureAssistantTabs: View {
   var connection: SureConnection
-  @State private var selection: AppSection = .assistant
+  @State private var selection: AppSection = .chat
 
   var body: some View {
     TabView(selection: $selection) {
-      Tab("Overview", systemImage: "rectangle.grid.2x2.fill", value: .overview) {
+      Tab("Overview", systemImage: "rectangle.grid.2x2.fill", value: .home) {
         Text("Overview fixture")
       }
-      Tab("Assistant", systemImage: "sparkles", value: .assistant) {
+      Tab("Assistant", systemImage: "sparkles", value: .chat) {
         AssistantView(connection: connection, remoteAssistant: FixtureRemoteAssistant(), localAssistant: FixtureLocalAssistant(),
           localHistory: FixtureAssistantHistory(), makeMessageID: { UUID() }, now: { FixtureClient.date })
       }
     }
     .tabViewStyle(.sidebarAdaptable)
-    .modifier(TabSwipeNavigationModifier { selection = selection.moving(by: $0) })
+    .modifier(TabSwipeNavigationModifier { selection = $0 > 0 ? .chat : .home })
   }
 }
 
 private struct FixtureInsightTabs: View {
   var finance: FinanceDataStore
   var client: FixtureClient
-  @State private var selection: AppSection = .overview
+  @State private var selection: AppSection = .home
 
   var body: some View {
     TabView(selection: $selection) {
-      Tab("Overview", systemImage: "rectangle.grid.2x2.fill", value: .overview) {
+      Tab("Overview", systemImage: "rectangle.grid.2x2.fill", value: .home) {
         ScrollView {
           VStack {
             Text("Overview swipe area")
@@ -145,7 +236,7 @@ private struct FixtureInsightTabs: View {
               .accessibilityIdentifier("tab-swipe-area")
             InsightCard(insights: finance.insights, isLoading: finance.isLoadingInsights,
               errorMessage: finance.insightError, notificationManager: FixtureInsightNotifications(),
-              statusColumnWidth: 56, acknowledgingIDs: finance.acknowledgingInsightIDs,
+              acknowledgingIDs: finance.acknowledgingInsightIDs,
               acknowledgmentError: finance.insightAcknowledgmentError,
               acknowledge: { insight in Task { await finance.acknowledgeInsight(insight) } })
             if client.insightDismissalPending {
@@ -157,12 +248,12 @@ private struct FixtureInsightTabs: View {
           .padding()
         }
       }
-      Tab("Assistant", systemImage: "sparkles", value: .assistant) {
+      Tab("Assistant", systemImage: "sparkles", value: .chat) {
         Text("Assistant fixture").frame(maxWidth: .infinity, maxHeight: .infinity).contentShape(Rectangle())
       }
     }
     .tabViewStyle(.sidebarAdaptable)
-    .modifier(TabSwipeNavigationModifier { selection = selection.moving(by: $0) })
+    .modifier(TabSwipeNavigationModifier { selection = $0 > 0 ? .chat : .home })
   }
 }
 
@@ -213,8 +304,18 @@ private final class FixtureAnalyticsClient: AnalyticsClient {
 @MainActor
 private struct FixtureSubscriptionService: SubscriptionServicing {
   var isEntitled = false
+  var offersChoice = false
   func plans() async throws -> [SubscriptionPlan] {
-    [SubscriptionPlan(id: "monthly", price: "$0.99", isAnnual: false,
+    if offersChoice {
+      return [
+        SubscriptionPlan(id: "annual", price: "$9.99", isAnnual: true, trialDuration: "7 days",
+          title: "Yearly", billingPeriod: "1 year", monthlyEquivalent: "$0.83", savingsPercent: 16,
+          familyShareable: true),
+        SubscriptionPlan(id: "monthly", price: "$0.99", isAnnual: false, trialDuration: "7 days",
+          title: "Monthly", billingPeriod: "1 month", familyShareable: true)
+      ]
+    }
+    return [SubscriptionPlan(id: "monthly", price: "$0.99", isAnnual: false,
       title: "Monthly", billingPeriod: "1 month")]
   }
   func entitlement() async -> SubscriptionEntitlement? {
@@ -289,12 +390,15 @@ private struct FixtureWallet: AppleCardConnecting {
 
 @MainActor
 @Observable
-private final class FixtureClient: FinanceDataClient, TransactionHistoryClient, SpendingComparisonClient, WalletSpendingComparisonProviding {
+private final class FixtureClient: FinanceDataClient, TransactionHistoryClient, SpendingComparisonClient, WalletSpendingComparisonProviding, CashFlowProviding {
   static let date = ISO8601DateFormatter().date(from: "2024-02-15T12:00:00Z")!
   private var failFirst: Bool
   private var syncedWallet: Bool
   init(failFirst: Bool, syncedWallet: Bool = false) { self.failFirst = failFirst; self.syncedWallet = syncedWallet }
+  /// Every read after this fails as if Sure were unreachable.
+  var isOffline = false
   func fetchAccounts() async throws -> [FinanceAccount] {
+    if isOffline { throw DataFailure.offline }
     if syncedWallet {
       return [.init(id: UUID(uuidString: "00000000-0000-4000-8000-000000000002")!, name: "Synchronized Apple Card",
         institution: "Institution unavailable", kind: .credit,
@@ -306,10 +410,24 @@ private final class FixtureClient: FinanceDataClient, TransactionHistoryClient, 
     return [.init(id: UUID(uuidString: "00000000-0000-0000-0000-000000000002")!, name: "Sure Checking",
       institution: "Sure", kind: .cash, balance: Money(minorUnits: 50000, currency: CurrencyCode("USD")!), tintName: "blue")]
   }
-  func fetchBalanceSheet() async throws -> BalanceSheetRecord { throw DataFailure.unavailable }
-  func fetchTransactions(in dateWindow: TransactionDateWindow) async throws -> [FinanceTransaction] { [] }
-  func fetchTransactions(_ request: TransactionHistoryRequest) async throws -> [FinanceTransaction] { [] }
-  func fetchBudgetCategories() async throws -> [BudgetCategory] { [] }
+  /// Home and Plan with every block filled in.
+  var showsFinances = false
+  func fetchBalanceSheet() async throws -> BalanceSheetRecord {
+    guard showsFinances else { throw DataFailure.unavailable }
+    if isOffline { throw DataFailure.offline }
+    return FixtureFinances.balanceSheet
+  }
+  func fetchTransactions(in dateWindow: TransactionDateWindow) async throws -> [FinanceTransaction] {
+    showsFinances ? FixtureActivity.transactions.filter { dateWindow.contains($0.date) } : []
+  }
+  nonisolated func fetchSummary(for month: SpendingMonth) async throws -> CashFlow {
+    try await FixtureFinances.summary(for: month, comparison: fetchComparison(for: month))
+  }
+  var showsActivity = false
+  func fetchTransactions(_ request: TransactionHistoryRequest) async throws -> [FinanceTransaction] {
+    showsActivity ? FixtureActivity.transactions : []
+  }
+  func fetchBudgetCategories() async throws -> [BudgetCategory] { showsFinances ? FixtureFinances.budget : [] }
   var showInsights = false
   var insightDismissalFailure = false
   var holdsInsightDismissal = false
@@ -358,4 +476,38 @@ private final class FixtureClient: FinanceDataClient, TransactionHistoryClient, 
 private struct FixtureInsightNotifications: InsightNotificationControlling {
   func enableInsightNotifications() async -> Bool { false }
   func disableInsightNotifications() async {}
+}
+
+/// Setup from a chosen step, with every answer fixed. The store is state, so
+/// moving between steps survives a redraw.
+private struct FixtureSetup: View {
+  var subscriptionAccess: SubscriptionAccessStore
+  var connection: SureConnection
+  @State private var store: SetupStore
+
+  init(step: String, subscriptionAccess: SubscriptionAccessStore, connection: SureConnection) {
+    self.subscriptionAccess = subscriptionAccess
+    self.connection = connection
+    let steps: [String: SetupStore.Step] = [
+      "subscribe": .subscribe, "server": .server, "sign-in": .signIn, "code": .secondFactor,
+      "wallet": .wallet, "wallet-check": .walletCheck, "alerts": .notifications
+    ]
+    _store = State(initialValue: SetupStore(path: .server, environment: .init(
+      hasAccess: { step != "subscribe" }, isSignedIn: { false },
+      serverProviders: { _ in
+        [SSOProvider(rawValue: "authentik", label: "Sign in with Authentik", strategy: "openid_connect")]
+      },
+      walletCanBeAsked: { true },
+      walletAccounts: { ["Apple Card", "Apple Cash", "Savings"] },
+      connectWallet: { true }, allowNotifications: { true }, signInToDemo: { true },
+      runImport: { _, _ in try? await Task.sleep(for: .seconds(2)) },
+      counts: { .init(accounts: 4, transactions: 86, budgets: 9, wallet: 2) }
+    ), startingAt: steps[step] ?? .server))
+  }
+
+  var body: some View {
+    SetupView(store: store, subscriptionAccess: subscriptionAccess, connection: connection,
+      close: {}, finish: {}, showOtherWays: {})
+      .task { await subscriptionAccess.refresh() }
+  }
 }

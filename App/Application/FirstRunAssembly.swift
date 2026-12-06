@@ -2,7 +2,7 @@ import Foundation
 
 @MainActor
 struct FirstRunAssembly {
-  /// Nil when the launch hero should not appear: it already completed, a Sure
+  /// Nil when first run should not appear: it already completed, a Sure
   /// connection is configured, or the platform has no full-screen launch.
   let store: FirstRunStore?
 
@@ -15,6 +15,8 @@ struct FirstRunAssembly {
       return
     }
     let wallet = finance.appleCardConnection
+    let subscriptionAccess = services.subscriptionAccess
+    let walletOnly = WalletOnlyAccess()
     store = FirstRunStore(
       configuration: .resolve(
         preferences: preferences,
@@ -23,6 +25,11 @@ struct FirstRunAssembly {
         now: .now
       ),
       walletAvailable: wallet.isAvailable,
+      walletComingSoon: !walletOnly.isOpen,
+      openWalletEarly: { walletOnly.open() },
+      serverOffer: {
+        FirstRunServerOffer.resolve(hasAccess: subscriptionAccess.hasAccess, plans: subscriptionAccess.plans)
+      },
       connectWallet: {
         await wallet.connect()
         return wallet.state == .authorized

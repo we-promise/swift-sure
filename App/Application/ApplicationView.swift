@@ -1,4 +1,5 @@
 import SwiftUI
+import SureKit
 
 struct ApplicationView: View {
   @Environment(\.scenePhase) private var scenePhase
@@ -35,9 +36,26 @@ struct ApplicationView: View {
       localAssistantHistory: assembly.localAssistantHistory,
       transactionHistoryStoreFactory: finance.transactionHistoryStoreFactory,
       localTransactionHistoryStoreFactory: finance.localTransactionHistoryStoreFactory,
+      transactionEditing: finance.transactionEditing,
+      bills: finance.bills,
+      bankConnections: finance.bankConnections,
+      investments: finance.investments,
+      rules: finance.rules,
+      budgetOverview: finance.budgetOverview,
+      accountValues: finance.accountValues,
+      syncHistory: finance.syncStatus,
+      tags: finance.tags,
+      transfers: finance.transfers,
+      dataTransfer: finance.dataTransfer,
       makeAssistantMessageID: { UUID() },
-      now: { .now }
+      now: { .now },
+      serverProviders: { await services.serverProbe.providers(at: $0) },
+      transactionTotal: { try? await TransactionsAPIClient(transport: services.transport).totalCount() }
     )
+    .environment(\.startOver) {
+      await assembly.startOver()
+      firstRun = assembly.makeFirstRun()
+    }
     .task(id: scenePhase) {
       guard scenePhase == .active else { return }
       await finance.appleCardConnection.refresh()
@@ -64,5 +82,8 @@ struct ApplicationView: View {
       guard services.subscriptionAccess.hasAccess || connection.isDemoServer else { return }
       services.mobileSSOService.handleOpenURL(url)
     }
+    // The account is managed on a Sure server only, and starts over with the session.
+    .environment(\.accountManagement, connection.connectedServerURL == nil ? nil : finance.accountManagement)
+    .onChange(of: connection.sessionGeneration) { finance.accountManagement.resetForSessionChange() }
   }
 }

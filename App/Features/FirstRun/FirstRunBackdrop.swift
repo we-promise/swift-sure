@@ -1,7 +1,10 @@
 import SwiftUI
 
-/// Full-bleed Moraine Lake photograph, darkened toward the pitch copy.
+/// Full-bleed Moraine Lake photograph, darkened toward the copy. `isDimmed`
+/// shades the whole photo so a screen of rows stays legible over it.
 struct FirstRunBackdrop: View {
+  var isDimmed = false
+
   var body: some View {
     ZStack {
       Image("FirstRunBackdrop")
@@ -18,6 +21,7 @@ struct FirstRunBackdrop: View {
         startPoint: .top,
         endPoint: .bottom
       )
+      Color.black.opacity(isDimmed ? 0.45 : 0)
     }
     .accessibilityHidden(true)
   }

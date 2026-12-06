@@ -1,5 +1,6 @@
 import Testing
 @testable import Sure
+import SureKit
 
 @Suite("FinanceKit background delivery trigger")
 struct FinanceKitBackgroundDataTypeTests {

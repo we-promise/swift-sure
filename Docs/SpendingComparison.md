@@ -69,11 +69,9 @@ The cash-flow operation supplies:
   distinction between the comparison cutoff and the full previous curve).
 - Documented authorization scopes, month validation, empty responses, and errors.
 
-Once available, update the contract pin and fixtures together and replace the
-unavailable service at `AppDefinition` with a typed API adapter. Use the existing
-transport for authorization and error handling. Do not add the path to the client
-before upstream documents it. Month loading already remains independent of
-Overview's income/spending month selection, and the store discards stale
+`CashFlowAPIClient` is the typed adapter for this operation, on the existing
+transport for authorization and error handling. Month loading stays independent
+of Overview's income/spending month selection, and the store discards stale
 responses after selection changes or session invalidation. Spending series are
 not persisted in the existing Overview snapshot.
 
@@ -83,12 +81,8 @@ currency precision, comparison deltas, failures, cancellation, and session
 changes. Build and test on iOS and macOS, then inspect month selection, daily
 values, Dynamic Type, and VoiceOver in the running interface.
 
-Preparation validation: all 13 focused Swift Testing tests passed on iOS 27
-Simulator and macOS 27, and both app targets built successfully. Native chart
-renders were inspected at narrow and wide widths. Bitrig reported a successful
-build and a running simulator, but its inspection tool returned that the
-simulator does not support state, so touch and VoiceOver interaction remain
-unverified. Live server parity and wire contract tests require the upstream API.
+Touch and VoiceOver interaction with the chart have not been checked in a
+running interface.
 
 ## Local Wallet source
 
@@ -121,8 +115,6 @@ empty and unknown-currency states, mixed currencies, and Decimal precision.
 FinanceKit access itself requires an eligible physical iPhone; the simulator
 cannot supply real Wallet accounts.
 
-Wallet-source validation: the focused domain, service, state, and connection
-suites passed on iOS Simulator and macOS. The final overlapping-refresh state
-suite was rerun and passed on both platforms. An unsigned physical-iPhone build
-also passed, compiling the FinanceKit implementation excluded by simulator
-builds. Real Wallet data and permission interactions were not tested on a device.
+An unsigned physical-iPhone build compiles the FinanceKit implementation that
+simulator builds leave out. Real Wallet data and permission interactions have
+not been tested on a device.

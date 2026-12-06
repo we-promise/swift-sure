@@ -9,6 +9,15 @@ enum MobileSSOError: Equatable, LocalizedError {
   case signInFailed
   case server(Int)
   case transport
+  /// Sure did not accept the details for a new account, in its own words.
+  case rejected([String])
+  case inviteCodeRequired
+  /// The email or password for the account to link was not accepted.
+  case linkRejected
+  case linkNeedsSecondFactor
+  case linkExpired
+  case linkUnavailable
+  case accountCreationUnavailable
 
   var errorDescription: String? {
     switch self {
@@ -20,6 +29,17 @@ enum MobileSSOError: Equatable, LocalizedError {
     case .signInFailed: "Sure’s server couldn’t complete provider sign-in. Check its SSO logs."
     case .server(let statusCode): "Sure returned sign-in error \(statusCode)."
     case .transport: "The app could not reach the Sure server."
+    case .rejected(let messages):
+      messages.isEmpty
+        ? "Sure didn’t accept those details. Check them and try again."
+        : messages.map { $0.hasSuffix(".") ? $0 : $0 + "." }.joined(separator: " ")
+    case .inviteCodeRequired: "This Sure server needs a valid invite code to create an account."
+    case .linkRejected: "That email or password wasn’t accepted. Check them and try again."
+    case .linkNeedsSecondFactor:
+      "This account uses two-factor authentication, which can’t be linked from the app. Sign in with your email and password instead."
+    case .linkExpired: "This sign-in took too long and has expired. Go back and start again."
+    case .linkUnavailable: "An administrator removed this sign-in from Sure. Ask them to restore it."
+    case .accountCreationUnavailable: "This Sure server doesn’t allow new accounts from this sign-in."
     }
   }
 }

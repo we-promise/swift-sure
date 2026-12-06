@@ -1,207 +1,80 @@
 import SwiftUI
 
+/// Lays out an assistant reply: headings, paragraphs, lists, tables, quotes
+/// and code.
 struct MarkdownText: View {
-  var source: String
+  private let blocks: [MarkdownBlock]
 
-  var body: some View {
-    VStack(alignment: .leading, spacing: 8) {
-      ForEach(Array(blocks.enumerated()), id: \.offset) { _, block in
-        blockView(block)
-      }
-    }
+  init(source: String) {
+    blocks = MarkdownBlock.parse(source)
   }
 
-  private var blocks: [MarkdownBlock] {
-    MarkdownBlock.parse(source)
+  var body: some View {
+    VStack(alignment: .leading, spacing: 12) {
+      ForEach(Array(blocks.enumerated()), id: \.offset) { _, block in
+        view(for: block)
+      }
+    }
+    .font(SureTheme.body)
+    .foregroundStyle(SureTheme.text)
+    .frame(maxWidth: .infinity, alignment: .leading)
   }
 
   @ViewBuilder
-  private func blockView(_ block: MarkdownBlock) -> some View {
+  private func view(for block: MarkdownBlock) -> some View {
     switch block {
-    case .paragraph(let content):
-      inlineText(content)
-    case .heading(let level, let content):
-      inlineText(content)
-        .font(headingFont(level))
-        .fontWeight(.semibold)
-    case .unorderedItem(let content, let indentation):
-      HStack(alignment: .firstTextBaseline, spacing: 8) {
-        Text("•")
-        inlineText(content)
-          .frame(maxWidth: .infinity, alignment: .leading)
-      }
-      .padding(.leading, CGFloat(indentation) * 16)
-    case .orderedItem(let number, let content, let indentation):
-      HStack(alignment: .firstTextBaseline, spacing: 8) {
-        Text("\(number).")
-          .monospacedDigit()
-        inlineText(content)
-          .frame(maxWidth: .infinity, alignment: .leading)
-      }
-      .padding(.leading, CGFloat(indentation) * 16)
-    case .quote(let content):
+    case .heading(let text):
+      Text(Self.inline(text))
+        .font(SureTheme.font(18, .semibold, relativeTo: .headline))
+        .padding(.top, 4)
+    case .paragraph(let text):
+      Text(Self.inline(text))
+    case .bullets(let items):
+      list(items) { _ in "•" }
+    case .numbered(let items):
+      list(items) { "\($0 + 1)." }
+    case .table(let header, let rows):
+      MarkdownTable(header: header, rows: rows)
+    case .quote(let text):
       HStack(alignment: .top, spacing: 10) {
         Capsule()
-          .fill(.secondary)
+          .fill(SureTheme.rule)
           .frame(width: 3)
-        inlineText(content)
-          .italic()
-          .foregroundStyle(.secondary)
+        Text(Self.inline(text))
+          .foregroundStyle(SureTheme.muted)
       }
-    case .code(let content):
+    case .code(let text):
       ScrollView(.horizontal) {
-        Text(content)
+        Text(text)
           .font(.system(.callout, design: .monospaced))
-          .frame(maxWidth: .infinity, alignment: .leading)
           .padding(10)
       }
-      .background(Color.primary.opacity(0.07), in: RoundedRectangle(cornerRadius: 8))
-    case .divider:
-      Divider()
+      .scrollIndicators(.hidden)
+      .frame(maxWidth: .infinity, alignment: .leading)
+      .background(SureTheme.raised, in: .rect(cornerRadius: SureTheme.tileRadius))
+    case .rule:
+      RowRule()
     }
   }
 
-  private func inlineText(_ markdown: String) -> Text {
+  private func list(_ items: [String], marker: @escaping (Int) -> String) -> some View {
+    VStack(alignment: .leading, spacing: 6) {
+      ForEach(Array(items.enumerated()), id: \.offset) { index, item in
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+          Text(marker(index))
+            .foregroundStyle(SureTheme.muted)
+            .monospacedDigit()
+          Text(Self.inline(item))
+        }
+      }
+    }
+  }
+
+  /// Bold, italics, code and links inside one piece of text.
+  static func inline(_ text: String) -> AttributedString {
     let options = AttributedString.MarkdownParsingOptions(
       interpretedSyntax: .inlineOnlyPreservingWhitespace
     )
-    guard let attributedContent = try? AttributedString(markdown: markdown, options: options) else {
-      return Text(markdown)
-    }
-    return Text(attributedContent)
-  }
-
-  private func headingFont(_ level: Int) -> Font {
-    switch level {
-    case 1: .title2
-    case 2: .title3
-    default: .headline
-    }
-  }
-}
-
-private enum MarkdownBlock {
-  case paragraph(String)
-  case heading(level: Int, content: String)
-  case unorderedItem(content: String, indentation: Int)
-  case orderedItem(number: Int, content: String, indentation: Int)
-  case quote(String)
-  case code(String)
-  case divider
-
-  static func parse(_ source: String) -> [MarkdownBlock] {
-    var blocks: [MarkdownBlock] = []
-    var paragraphLines: [String] = []
-    var codeLines: [String] = []
-    var isInsideCodeBlock = false
-
-    func flushParagraph() {
-      guard !paragraphLines.isEmpty else { return }
-      blocks.append(.paragraph(paragraphLines.joined(separator: " ")))
-      paragraphLines.removeAll()
-    }
-
-    func flushCode() {
-      blocks.append(.code(codeLines.joined(separator: "\n")))
-      codeLines.removeAll()
-    }
-
-    let lines = source.replacingOccurrences(of: "\r\n", with: "\n")
-      .split(separator: "\n", omittingEmptySubsequences: false)
-      .map(String.init)
-
-    for line in lines {
-      let trimmed = line.trimmingCharacters(in: .whitespaces)
-
-      if trimmed.hasPrefix("```") {
-        if isInsideCodeBlock {
-          flushCode()
-        } else {
-          flushParagraph()
-        }
-        isInsideCodeBlock.toggle()
-        continue
-      }
-
-      if isInsideCodeBlock {
-        codeLines.append(line)
-        continue
-      }
-
-      if trimmed.isEmpty {
-        flushParagraph()
-        continue
-      }
-
-      let headingLevel = min(trimmed.prefix { $0 == "#" }.count, 6)
-      if headingLevel > 0 {
-        let contentStart = trimmed.index(trimmed.startIndex, offsetBy: headingLevel)
-        if contentStart < trimmed.endIndex, trimmed[contentStart].isWhitespace {
-          flushParagraph()
-          blocks.append(.heading(
-            level: headingLevel,
-            content: String(trimmed[contentStart...]).trimmingCharacters(in: .whitespaces)
-          ))
-          continue
-        }
-      }
-
-      if isDivider(trimmed) {
-        flushParagraph()
-        blocks.append(.divider)
-        continue
-      }
-
-      let indentation = line.prefix { $0 == " " || $0 == "\t" }.count / 2
-      if let content = unorderedContent(trimmed) {
-        flushParagraph()
-        blocks.append(.unorderedItem(content: content, indentation: indentation))
-        continue
-      }
-
-      if let orderedItem = orderedContent(trimmed) {
-        flushParagraph()
-        blocks.append(.orderedItem(
-          number: orderedItem.number,
-          content: orderedItem.content,
-          indentation: indentation
-        ))
-        continue
-      }
-
-      if trimmed.hasPrefix("> ") {
-        flushParagraph()
-        blocks.append(.quote(String(trimmed.dropFirst(2))))
-        continue
-      }
-
-      paragraphLines.append(trimmed)
-    }
-
-    if isInsideCodeBlock {
-      flushCode()
-    } else {
-      flushParagraph()
-    }
-    return blocks
-  }
-
-  private static func unorderedContent(_ line: String) -> String? {
-    for marker in ["- ", "* ", "+ "] where line.hasPrefix(marker) {
-      return String(line.dropFirst(marker.count))
-    }
-    return nil
-  }
-
-  private static func orderedContent(_ line: String) -> (number: Int, content: String)? {
-    guard let separator = line.range(of: ". "),
-          let number = Int(line[..<separator.lowerBound]) else { return nil }
-    return (number, String(line[separator.upperBound...]))
-  }
-
-  private static func isDivider(_ line: String) -> Bool {
-    let compact = line.filter { !$0.isWhitespace }
-    guard compact.count >= 3, let marker = compact.first else { return false }
-    return (marker == "-" || marker == "*" || marker == "_") && compact.allSatisfy { $0 == marker }
+    return (try? AttributedString(markdown: text, options: options)) ?? AttributedString(text)
   }
 }

@@ -30,6 +30,21 @@ struct BudgetsAPIClient {
     return records
   }
 
+  /// The current budget's whole-month figures, from `GET /api/v1/budgets/{id}`.
+  /// Nil when no budget is current.
+  func fetchCurrentBudgetOverview() async throws -> BudgetOverview? {
+    let currentBudgets = try await fetchAllBudgets().filter(\.current)
+    guard currentBudgets.count <= 1 else { throw SureAPIError.decoding }
+    guard let budget = currentBudgets.first else { return nil }
+    let detail = try await transport.send(
+      APIRequest<BudgetDetailDTO>(
+        method: .get,
+        pathComponents: ["api", "v1", "budgets", budget.id.uuidString.lowercased()]
+      )
+    )
+    return try detail.overview(matching: budget)
+  }
+
   private func fetchAllBudgets() async throws -> [BudgetDTO] {
     var page = 1
     var expectedTotalCount: Int?

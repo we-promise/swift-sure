@@ -5,6 +5,7 @@ on:
     paths:
       - "App/**" # Includes Infrastructure/{Analytics,Diagnostics} and Features/{Analytics,Diagnostics}
       - "FinanceKitBackground/**"
+      - "Packages/**"
       - "Shared/**"
       - "Config/**"
       - "Tests/**"
@@ -17,7 +18,7 @@ on:
       - "Watch/**"
       - "Project.json"
       - ".swiftlint.yml"
-      - ".github/scripts/**"
+      - "Scripts/**"
       - ".github/workflows/bitrig-native.yml"
   push:
     branches:
@@ -48,10 +49,10 @@ jobs:
 
       - name: Test CI scripts
         run: |
-          ruby .github/scripts/next_testflight_build_number_test.rb
-          ruby .github/scripts/app_version_test.rb
-          ruby .github/scripts/prepare_testflight_signing_test.rb
-          sh .github/scripts/upload_local_sentry_symbols_test.sh
+          ruby Scripts/next_testflight_build_number_test.rb
+          ruby Scripts/app_version_test.rb
+          ruby Scripts/prepare_testflight_signing_test.rb
+          sh Scripts/upload_local_sentry_symbols_test.sh
 
       - name: Install XcodeGen and SwiftLint
         run: brew install xcodegen swiftlint
@@ -76,7 +77,7 @@ jobs:
 
           extension_info="$(find "$derived_data/Build/Products" -path '*/Sure FinanceKit Background.appex/Info.plist' -print -quit)"
           test -n "$extension_info"
-          expected_version="$(ruby .github/scripts/app_version.rb)"
+          expected_version="$(ruby Scripts/app_version.rb)"
           expected_build_number="$(jq -r '.targets["Sure FinanceKit Background"].settings.base.CURRENT_PROJECT_VERSION' Project.json)"
           /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$extension_info" | grep -Fx 'am.sure.insights.financekit-background'
           /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$extension_info" | grep -Fx "$expected_version"
@@ -312,9 +313,9 @@ jobs:
           APP_STORE_CONNECT_PRIVATE_KEY_PATH: ${{ runner.temp }}/AuthKey_${{ secrets.APP_STORE_CONNECT_KEY_ID }}.p8
           BUILD_NUMBER_OFFSET: ${{ github.run_number }}
         run: |
-          marketing_version="$(ruby .github/scripts/app_version.rb)"
+          marketing_version="$(ruby Scripts/app_version.rb)"
           echo "SURE_APP_VERSION=$marketing_version" >> "$GITHUB_ENV"
-          build_number="$(APP_MARKETING_VERSION="$marketing_version" ruby .github/scripts/next_testflight_build_number.rb)"
+          build_number="$(APP_MARKETING_VERSION="$marketing_version" ruby Scripts/next_testflight_build_number.rb)"
           echo "BUILD_NUMBER=$build_number" >> "$GITHUB_ENV"
           echo "Using TestFlight build number $build_number for version $marketing_version."
 
@@ -329,7 +330,7 @@ jobs:
           release_project="$RUNNER_TEMP/TestFlightProject.json"
           export_json="$RUNNER_TEMP/TestFlightExportOptions.json"
           plutil -replace aps-environment -string production -o "$release_entitlements" App/iOS.entitlements
-          ruby .github/scripts/prepare_testflight_signing.rb "$release_project" "$export_json" "$release_entitlements"
+          ruby Scripts/prepare_testflight_signing.rb "$release_project" "$export_json" "$release_entitlements"
           plutil -convert xml1 -o "$RUNNER_TEMP/ExportOptions.plist" "$export_json"
           xcodegen generate --spec "$release_project" --project-root . --project .
 

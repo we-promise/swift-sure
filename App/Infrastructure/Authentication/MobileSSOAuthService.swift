@@ -1,4 +1,5 @@
 import Foundation
+import SureKit
 
 #if os(iOS)
 import UIKit
@@ -65,6 +66,47 @@ final class MobileSSOAuthService {
     case .onboarding(let context):
       return .onboarding(context)
     }
+  }
+
+  func signUp(_ details: SignUpDetails, serverURL: String) async throws -> MobileSSOResult {
+    let server = try OAuthServerURL(serverURL)
+    try accessGate.check(for: server.url)
+    let device = deviceInformation.information()
+    let tokens = try await httpClient.signUp(details, device: device, server: server)
+    return .authenticated(tokens, deviceID: device.deviceID)
+  }
+
+  // The linking code was issued to this device: the provider route that
+  // returned it carried the same per-install device identifier, so tokens
+  // from either way out refresh with it too.
+  func linkAccount(
+    linkingCode: String,
+    email: String,
+    password: String,
+    serverURL: String
+  ) async throws -> MobileSSOResult {
+    let server = try OAuthServerURL(serverURL)
+    try accessGate.check(for: server.url)
+    let device = deviceInformation.information()
+    let tokens = try await httpClient.linkAccount(
+      linkingCode: linkingCode, email: email, password: password, server: server
+    )
+    return .authenticated(tokens, deviceID: device.deviceID)
+  }
+
+  func createAccount(
+    linkingCode: String,
+    firstName: String?,
+    lastName: String?,
+    serverURL: String
+  ) async throws -> MobileSSOResult {
+    let server = try OAuthServerURL(serverURL)
+    try accessGate.check(for: server.url)
+    let device = deviceInformation.information()
+    let tokens = try await httpClient.createAccount(
+      linkingCode: linkingCode, firstName: firstName, lastName: lastName, server: server
+    )
+    return .authenticated(tokens, deviceID: device.deviceID)
   }
 
   static func authorizationURL(

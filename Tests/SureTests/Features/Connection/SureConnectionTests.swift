@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import Sure
+import SureKit
 
 @MainActor
 @Suite("Sure connection")
@@ -630,6 +631,23 @@ struct SureConnectionTests {
     #expect(harness.connection.canSignInWithPassword)
   }
 
+  @Test("Choosing your own server clears a demo draft, and leaves any other server alone")
+  func serverEntryClearsDemoDraft() {
+    let harness = makeHarness(context: nil, accessGate: BackendAccessGate())
+    harness.connection.prepareDemoSignIn()
+    harness.connection.prepareServerSignIn()
+    #expect(harness.connection.serverURL.isEmpty)
+    #expect(harness.connection.email.isEmpty)
+    #expect(harness.connection.password.isEmpty)
+    #expect(!harness.connection.isDemoServer)
+
+    harness.connection.serverURL = "https://private.example"
+    harness.connection.email = "person@example.com"
+    harness.connection.prepareServerSignIn()
+    #expect(harness.connection.serverURL == "https://private.example")
+    #expect(harness.connection.email == "person@example.com")
+  }
+
   @Test("Wallet preview returns after logout and relaunch, but not subscription suspension")
   func onboardingPreviewBoundary() async {
     let gate = entitledTestGate()
@@ -698,6 +716,189 @@ struct SureConnectionTests {
     lifecycle.dataCleanupFailure = nil
     await harness.connection.logOut()
     #expect(harness.connection.status == .notConnected)
+  }
+
+  // MARK: New accounts and single sign-on onboarding
+
+  @Test("Sign-up commits the new account's tokens like any mobile sign-in")
+  func signUpCommits() async throws {
+    let mobile = MobileSSOAuthenticationFake(result: .authenticated(
+      PasskeyOAuthTokens(accessToken: "signup-access", refreshToken: "signup-refresh"), deviceID: "device-123"))
+    let harness = makeHarness(context: nil, mobileSSO: mobile)
+    harness.connection.firstName = " Taylor "
+    harness.connection.email = " person@example.com "
+    harness.connection.password = "Password1!"
+    harness.connection.inviteCode = "invite-1"
+    #expect(harness.connection.canSignUp)
+
+    await harness.connection.signUp()
+
+    #expect(harness.connection.status == .connected)
+    #expect(mobile.signUps == [SignUpDetails(email: "person@example.com", password: "Password1!",
+      firstName: "Taylor", lastName: nil, inviteCode: "invite-1")])
+    let session = try #require(harness.credentials.snapshot.oauthSession)
+    #expect(session.credentials.accessToken == "signup-access")
+    #expect(session.credentials.refreshToken == "signup-refresh")
+    #expect(session.tokenSource == .mobileDevice(deviceID: "device-123"))
+    #expect(session.isVerified)
+    #expect(harness.connection.password.isEmpty)
+    #expect(harness.connection.inviteCode.isEmpty)
+    #expect(harness.connection.firstName.isEmpty)
+  }
+
+  @Test("Details that break Sure's rule are never sent")
+  func signUpNeedsValidDetails() async {
+    let mobile = MobileSSOAuthenticationFake()
+    let connection = makeHarness(context: nil, mobileSSO: mobile).connection
+    connection.email = "person@example.com"
+    connection.password = "password"
+    #expect(connection.signUpProblem == .passwordNeedsMixedCase)
+    #expect(!connection.canSignUp)
+    await connection.signUp()
+    #expect(mobile.signUps.isEmpty)
+    #expect(connection.status == .notConnected)
+  }
+
+  @Test("A sign-up Sure rejects commits nothing and says why")
+  func signUpRejected() async {
+    let mobile = MobileSSOAuthenticationFake(error: MobileSSOError.rejected(["Email has already been taken"]))
+    let harness = makeHarness(context: nil, mobileSSO: mobile)
+    harness.connection.email = "person@example.com"
+    harness.connection.password = "Password1!"
+    await harness.connection.signUp()
+    #expect(harness.connection.status == .failed("Email has already been taken."))
+    #expect(!harness.connection.isConfigured)
+    #expect(harness.credentials.snapshot.session == nil)
+    #expect(harness.lifecycle.events.isEmpty)
+
+    mobile.error = MobileSSOError.inviteCodeRequired
+    await harness.connection.signUp()
+    #expect(harness.connection.status == .failed(MobileSSOError.inviteCodeRequired.localizedDescription))
+  }
+
+  @Test("Sign-up needs backend access like every other way in")
+  func signUpIsGated() async {
+    let mobile = MobileSSOAuthenticationFake(result: .authenticated(
+      PasskeyOAuthTokens(accessToken: "access", refreshToken: "refresh"), deviceID: "device"))
+    let harness = makeHarness(context: nil, accessGate: BackendAccessGate(), mobileSSO: mobile)
+    harness.connection.email = "person@example.com"
+    harness.connection.password = "Password1!"
+    await harness.connection.signUp()
+    #expect(mobile.signUps.isEmpty)
+    #expect(!harness.connection.isConfigured)
+    #expect(harness.credentials.snapshot.session == nil)
+  }
+
+  @Test("Linking keeps the hand-off open until Sure accepts the account")
+  func linkSSOAccount() async throws {
+    let onboarding = MobileSSOOnboardingContext(linkingCode: "link-123", email: "person@example.com",
+      firstName: "Taylor", lastName: "Lee", allowsAccountCreation: false, hasPendingInvitation: false)
+    let mobile = MobileSSOAuthenticationFake(result: .onboarding(onboarding))
+    let harness = makeHarness(context: nil, mobileSSO: mobile)
+    await harness.connection.signIn(with: .google)
+    harness.connection.adoptSSOOnboardingDetails()
+    #expect(harness.connection.email == "person@example.com")
+    #expect(harness.connection.firstName == "Taylor")
+    #expect(!harness.connection.canLinkSSOAccount)
+    #expect(!harness.connection.canCreateSSOAccount)
+
+    harness.connection.password = "wrong-password"
+    mobile.error = MobileSSOError.linkRejected
+    await harness.connection.linkSSOAccount()
+    #expect(harness.connection.status == .failed(MobileSSOError.linkRejected.localizedDescription))
+    #expect(harness.connection.pendingSSOOnboarding == onboarding)
+    #expect(harness.connection.password.isEmpty)
+    #expect(harness.credentials.snapshot.session == nil)
+
+    harness.connection.password = "Password1!"
+    mobile.error = nil
+    mobile.result = .authenticated(
+      PasskeyOAuthTokens(accessToken: "link-access", refreshToken: "link-refresh"), deviceID: "device-123")
+    await harness.connection.linkSSOAccount()
+    #expect(mobile.links == [
+      ["link-123", "person@example.com", "wrong-password"], ["link-123", "person@example.com", "Password1!"]
+    ])
+    #expect(harness.connection.status == .connected)
+    #expect(harness.connection.pendingSSOOnboarding == nil)
+    #expect(harness.credentials.snapshot.oauthSession?.tokenSource == .mobileDevice(deviceID: "device-123"))
+    #expect(harness.connection.password.isEmpty)
+
+    // A code that is no longer pending cannot be sent again.
+    await harness.connection.createSSOAccount()
+    #expect(mobile.creations.isEmpty)
+  }
+
+  @Test("An account that needs a second factor cannot be linked, and nothing is committed")
+  func linkNeedsSecondFactor() async {
+    let onboarding = MobileSSOOnboardingContext(linkingCode: "link-123", email: "person@example.com",
+      firstName: nil, lastName: nil, allowsAccountCreation: false, hasPendingInvitation: false)
+    let mobile = MobileSSOAuthenticationFake(result: .onboarding(onboarding))
+    let harness = makeHarness(context: nil, mobileSSO: mobile)
+    await harness.connection.signIn(with: .apple)
+    harness.connection.adoptSSOOnboardingDetails()
+    harness.connection.password = "Password1!"
+    mobile.error = MobileSSOError.linkNeedsSecondFactor
+    await harness.connection.linkSSOAccount()
+    #expect(harness.connection.status == .failed(MobileSSOError.linkNeedsSecondFactor.localizedDescription))
+    #expect(!harness.connection.requiresSecondFactor)
+    #expect(harness.credentials.snapshot.session == nil)
+
+    harness.connection.cancelSSOOnboarding()
+    #expect(harness.connection.pendingSSOOnboarding == nil)
+  }
+
+  @Test("A new account from single sign-on is made only where the server allows it")
+  func createSSOAccount() async throws {
+    let onboarding = MobileSSOOnboardingContext(linkingCode: "link-123", email: "person@example.com",
+      firstName: "Taylor", lastName: nil, allowsAccountCreation: true, hasPendingInvitation: false)
+    let mobile = MobileSSOAuthenticationFake(result: .onboarding(onboarding))
+    let harness = makeHarness(context: nil, mobileSSO: mobile)
+    await harness.connection.signIn(with: .google)
+    harness.connection.adoptSSOOnboardingDetails()
+    harness.connection.lastName = " Lee "
+    #expect(harness.connection.canCreateSSOAccount)
+
+    mobile.error = MobileSSOError.rejected([])
+    await harness.connection.createSSOAccount()
+    #expect(harness.connection.pendingSSOOnboarding == onboarding)
+    #expect(!harness.connection.isConfigured)
+
+    mobile.error = nil
+    mobile.result = .authenticated(
+      PasskeyOAuthTokens(accessToken: "new-access", refreshToken: "new-refresh"), deviceID: "device-123")
+    await harness.connection.createSSOAccount()
+    #expect(mobile.creations == [["link-123", "Taylor", "Lee"], ["link-123", "Taylor", "Lee"]])
+    #expect(harness.connection.status == .connected)
+    #expect(harness.connection.pendingSSOOnboarding == nil)
+    #expect(harness.credentials.snapshot.oauthSession?.credentials.accessToken == "new-access")
+    #expect(harness.connection.lastName.isEmpty)
+  }
+
+  @Test("Deleting the account ends in the same sign-out as Log Out")
+  func deleteAccountSignsOut() async throws {
+    let context = try requestContext(server: "https://sure.example", authorization: .bearer("access"))
+    let harness = makeHarness(context: context,
+      oauthCredentials: try StoredOAuthCredentials(accessToken: "access", refreshToken: "refresh"))
+    let client = AccountManagementClientFake()
+    let connection = harness.connection
+    let store = AccountManagementStore(client: client, signOut: { await connection.logOut() })
+    #expect(connection.isConfigured)
+
+    client.delete = [.failure(SureAPIError.validation)]
+    await store.deleteAccount()
+    #expect(connection.isConfigured)
+    #expect(harness.credentials.snapshot.session != nil)
+    #expect(harness.lifecycle.events.isEmpty)
+
+    await store.deleteAccount()
+    #expect(client.calls == ["deleteAccount", "deleteAccount"])
+    #expect(connection.status == .notConnected)
+    #expect(connection.isSignedOut)
+    #expect(!connection.isConfigured)
+    #expect(harness.credentials.snapshot.session == nil)
+    #expect(harness.preferences.explicitlySignedOut)
+    #expect(harness.lifecycle.events == ["prepareForLogout", "didLogOut"])
+    #expect((try? await harness.session.requestContext()) == nil)
   }
 
   private func makeHarness(
@@ -912,6 +1113,38 @@ private final class MobileSSOAuthenticationFake: MobileSSOAuthenticating {
     serverURL: String
   ) async throws -> MobileSSOResult {
     providers.append(provider)
+    if let error { throw error }
+    return try #require(result)
+  }
+
+  private(set) var signUps: [SignUpDetails] = []
+  private(set) var links: [[String]] = []
+  private(set) var creations: [[String?]] = []
+
+  func signUp(_ details: SignUpDetails, serverURL: String) async throws -> MobileSSOResult {
+    signUps.append(details)
+    if let error { throw error }
+    return try #require(result)
+  }
+
+  func linkAccount(
+    linkingCode: String,
+    email: String,
+    password: String,
+    serverURL: String
+  ) async throws -> MobileSSOResult {
+    links.append([linkingCode, email, password])
+    if let error { throw error }
+    return try #require(result)
+  }
+
+  func createAccount(
+    linkingCode: String,
+    firstName: String?,
+    lastName: String?,
+    serverURL: String
+  ) async throws -> MobileSSOResult {
+    creations.append([linkingCode, firstName, lastName])
     if let error { throw error }
     return try #require(result)
   }

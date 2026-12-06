@@ -33,8 +33,12 @@ is deliberate, not an older-server fallback.
 ## Current client policy
 
 - Sure remains the system of record for financial data and calculations.
-- Financial features are read-only. Authentication/session and APNs
-  subscription lifecycle operations may write infrastructure state.
+- The client may use every write the pinned OpenAPI document offers (product
+  decision, 2026-12-05). Each area's section below says which operations it
+  sends and which it leaves out. Records the document gives no write for
+  (accounts, budgets, rules, transfers, holdings) stay read-only.
+  Authentication/session and APNs subscription lifecycle operations may
+  write infrastructure state.
 - Keep endpoint clients independent of credential storage and mutable UI state.
   They receive one immutable request context from the active session.
 - Prefer documented typed endpoints. Insight loading uses
@@ -45,6 +49,47 @@ is deliberate, not an older-server fallback.
   separate.
 - Require HTTPS for configured Sure servers. Debug builds may use plain HTTP
   only for loopback development hosts such as `localhost` and `127.0.0.1`.
+
+## Transaction writes and bills
+
+All of this is in the pinned OpenAPI document.
+
+- A transaction is written with a positive `amount` and a `nature` of
+  `income` or `expense`; the server sets the sign. An edit sends `notes: ""`
+  and `category_id: null` to clear them, because a field left out keeps its
+  old value. Moving a transaction to a category sends `category_id` alone.
+- Create answers 201, or 200 when the server already has it. Delete answers
+  200 with a message; 204 is accepted too.
+- Categories for the picker come from `GET /api/v1/categories`, every page.
+- Bills come from `GET /api/v1/recurring_transactions`, every page. `status`
+  is one of `suggested`, `active`, `paused`, `inactive`, `ended`; an unknown
+  status fails the read. `bill_type` is optional and an unknown one is shown
+  as a plain repeating payment. An empty `recurrence_rules` means monthly on
+  `expected_day_of_month`.
+- A bill entered by hand is posted `active` and `manual`, with a positive
+  `amount`, its account, and both `last_occurrence_date` and
+  `next_expected_date`, which the server requires: the next time its day
+  comes round and the time before. Create answers 201.
+- A 403 on a write means the credential can only read (an API key without
+  the `read_write` scope). The app says so instead of "not available".
+- Inline sanitized fixtures in `LedgerWritesAPIClientTests` cover these.
+
+## Bank connection sync times
+
+- Accounts shows when each bank feed last synced, from `GET
+  /api/v1/provider_connections` (read scope). The response is one unpaginated
+  `data` array.
+- Sure syncs a connection as a whole and reports only how many accounts it
+  feeds, not which. The time is therefore shown per connection, never against
+  an account. `AccountDetail.updated_at` changes on any edit, so it is not a
+  sync time.
+- `sync.last_synced_at` is when the last sync finished. `requires_update`
+  means the bank needs signing in again, which the app cannot do; it
+  outranks `sync.syncing`. A `latest.status` of `failed` or `stale` is a
+  failed sync. A connection with `scheduled_for_deletion` is left out.
+- Read live, never cached: a downloaded copy could show a failed bank as
+  fine. A 403 or 404 hides the section.
+- Fixtures: `provider-connections-success`, `-empty` and `-malformed`.
 
 ## Password second-factor authentication
 
@@ -125,8 +170,6 @@ The first production transaction surface remains read-only:
   rolling last 31 days.
 - Overview Recent activity opens transactions across accounts from the rolling
   last 7 days.
-- Foundational work should not redesign existing screens. Only the navigation,
-  loading, empty, and error states required by these flows may change visually.
 
 Date windows must be calculated through an injected calendar/clock so boundary
 behavior is deterministic and testable. The typed transaction mapping must
@@ -149,12 +192,15 @@ unverified and are never sent until the user explicitly confirms the host and
 the app verifies or replaces them. OAuth tokens and API keys are redacted from
 errors and diagnostics.
 
-This client does not use Sure's separate mobile email/password device-token
-flow. It does use the pinned mobile SSO handoff for the initial Google and Apple
-providers: `google_oauth2` and `apple` respectively. The server redirects through
+This client uses Sure's mobile email/password device-token flow
+(`POST /api/v1/auth/login` and `POST /api/v1/auth/signup`) and the pinned mobile
+SSO handoff for the initial Google and Apple providers: `google_oauth2` and
+`apple` respectively. The server redirects through
 `sureapp://oauth/callback`; existing identities return a single-use code for
 `POST /api/v1/auth/sso_exchange`, while unknown identities return a short-lived
-linking code for the future onboarding flow. The provider route opens in the
+linking code that the onboarding flow spends on `POST /api/v1/auth/sso_link` or
+`POST /api/v1/auth/sso_create_account` (see "Account and sign-in" below). The
+provider route opens in the
 system browser, matching Sure's upstream mobile client, and the app resumes the
 pending authentication when iOS or macOS delivers that callback. Mobile refreshes use
 `POST /api/v1/auth/refresh` with the stable per-install device identifier.
@@ -261,9 +307,261 @@ server descriptions.
 ### Insight acknowledgment extension
 
 The read contracts above remain pinned. User-requested acknowledgment adds
-`PATCH /api/v1/insights/{id}/acknowledge`, documented and implemented in the
-[backend patch](BackendPatches/insight-acknowledgment.patch). This coordinated
-extension requires that backend change to be merged and deployed before swipe
-dismissal works against a live server. See [rollout and validation](InsightAcknowledgment.md).
+`PATCH /api/v1/insights/{id}/acknowledge`, added to Sure in
+[we-promise/sure#4782](https://github.com/we-promise/sure/pull/4782) and merged
+on 2026-11-07, after the general pin above. A server without it rejects the
+write and the insight stays. See [dismissing an insight](InsightAcknowledgment.md).
 A `204` commits the dismissal; rejected or unsupported writes never become local
 successes. Existing `active`/`read` insight-list fixtures remain unchanged.
+
+## Investments
+
+Holdings, trades, securities and security prices follow the copy of Sure's
+OpenAPI document that this work was given on 2026-12-05. Whether the general
+pin above already has `GET /api/v1/securities` and `GET
+/api/v1/security_prices` was not checked. On a server without them the
+security's facts are absent and its price history says it failed; the
+holdings and trades still show.
+
+- Every list is read across every page, 100 at a time, and none of it is
+  taken unless the pages add up to the promised total.
+- Holdings come from `GET /api/v1/holdings` with `start_date` 31 days back,
+  and `account_id` for one account. Each holding carries a `date`, so each
+  account keeps only its latest day. An account whose last holding is older
+  than 31 days shows none.
+- A holding's `price` is documented as formatted text, and `amount` and
+  `avg_cost` are strings of the same kind. The app shows all three as sent
+  and never calculates with them, so it shows no totals: the API gives none.
+  `qty` is read as an exact decimal and a `qty` that is not one fails the
+  read.
+- Trades come from `GET /api/v1/trades` with `start_date` 365 days back. A
+  trade's `price` and `amount` are shown as sent. `security` and `category`
+  may be null.
+- A new trade posts `trade` with `account_id`, `date`, `type` (`buy` or
+  `sell`), `qty`, `price`, and either `security_id` or `ticker`. `qty` is
+  positive; `type` carries the direction. The app does not send `fee`,
+  `currency`, `manual_ticker`, `amount`, or the other trade types. Create
+  answers 201 with the transaction schema, not the trade schema, so the
+  list is read again.
+- An edit patches `date` and `notes`, and `type`, `qty` and `price` together
+  only when one of them changed. Update answers 200 with the trade. Delete
+  answers 200 with a message.
+- The trade schema has no field for buy or sell. The app reads it from
+  `investment_activity_label` when that says "Buy" or "Sell", otherwise from
+  the sign of `qty`, taking shares sold to be negative. That sign is not in
+  the OpenAPI document and was not checked against a server; it only chooses
+  what a row says and what the edit form opens on.
+- A security's `kind` is `standard` or `cash`; an unknown kind fails the
+  read. Prices come from `GET /api/v1/security_prices` with `security_id`
+  and `start_date` 90 days back. `price_amount` is the exact decimal and the
+  only price the chart uses; a price for another security fails the read.
+  Prices in a currency other than the latest price's are left out.
+- All of it is read live, never cached. A 403 on a write means the
+  credential can only read.
+- Inline sanitized fixtures in `InvestmentsAPIClientTests` cover these.
+
+## Bill edits, rules and the budget overview
+
+Checked against the OpenAPI document on 2026-12-05. All three are live reads
+and writes through `CachedFinanceRepository`: nothing here is cached, and
+nothing is shown ahead of the server's answer.
+
+- **Bill edit.** `PATCH /api/v1/recurring_transactions/{id}` documents six
+  fields: `status` (already used to track and stop tracking),
+  `expected_day_of_month`, `next_expected_date`, `payment_url`, `autopay` and
+  `notes`. It does not take the name, amount, currency or account, so the
+  editor shows those without offering them for change. Only changed fields are
+  sent. A new day is sent with the `next_expected_date` that follows from it.
+  Emptied notes are sent as `null`; an emptied link as an empty string, which
+  is how the description says to clear it. The `200` answer is the bill and
+  replaces the one on screen.
+- **Bill delete.** `DELETE /api/v1/recurring_transactions/{id}` answers `200`
+  with a message. `403` is a credential without write scope and `404` a bill
+  that is already gone; both are reported and the list is left as it was.
+- **Rules.** `GET /api/v1/rules`, `GET /api/v1/rules/{id}` and
+  `GET /api/v1/rule_runs` (optionally with `rule_id`) are read on every page
+  at `per_page=100`. These collections carry their page block under `meta`
+  (`current_page`, `total_pages`, `total_count`, `per_page`), not under
+  `pagination`; an empty collection may report zero pages or one.
+  `condition_type`, `operator` and `action_type` are plain strings in the
+  description with no list of values, so the client keeps them as written and
+  the wording for the kinds it knows is a presentation courtesy. An unknown
+  kind is shown with underscores as spaces. An unknown run `status` or
+  `execution_type` is kept as written too. Missing required fields, a negative
+  count or a run for a rule other than the one asked for fail the read. The
+  description has no rule writes and the app makes none. `GET /api/v1/rule_runs/{id}` is not used: the list carries the
+  same record.
+- **Names for rules.** A rule stores a category, merchant or tag by ID. The
+  names come from `GET /api/v1/categories` (paginated),
+  `GET /api/v1/merchants` and `GET /api/v1/tags` (both plain arrays). Any of
+  the three that cannot be read is left out and the rule is worded without
+  that name; this is the one deliberate degraded read here, and
+  `RulesAPIClientTests` covers it.
+- **Budget overview.** The Plan tab already reads each category through
+  `/api/v1/budget_categories/{id}` (see above). What it lacked is on
+  `GET /api/v1/budgets/{id}`: `expected_income_cents`, `actual_income_cents`,
+  `budgeted_spending_cents`, `actual_spending_cents` and
+  `available_to_allocate_cents`. None is required by the description, so each
+  is optional and a missing one is left off the card, not shown as zero.
+  Values keep the server's sign; a negative amount left to allocate is worded
+  as categories having been given more than the budget. `rolled_over_amount`
+  and `available_to_spend` on a budget category are not shown: they would
+  change the cached budget record for a detail the category rows do not need.
+  The description has no budget writes and the app adds none.
+
+## Account values and sync status
+
+Read from the OpenAPI document as of 2026-12-05. Everything here is read and
+written live, never cached.
+
+- Balance history is `GET /api/v1/balances` with `account_id`, `currency`
+  (the account's own), `start_date` and `end_date`, every page. A point is
+  `balance_cents` on its `date`. A record for another account, another
+  currency or a day outside the window fails the read. Sure holds debt as a
+  positive balance; the app turns it once for display.
+- Recorded values are `GET /api/v1/valuations` with `account_id`, every
+  page. `Valuation.amount` is documented only as a string and has no
+  minor-unit field. A bare number is read exactly; anything else is shown
+  as Sure wrote it and is never parsed, because its separators depend on
+  the currency. An edit of such a value starts from an empty amount.
+- A value is recorded with `POST /api/v1/valuations` (`valuation.account_id`,
+  `amount`, `date`, and `notes` when there is one). 201 and 200 are both
+  success. `upsert` only changes the status code and is not sent.
+- A value is corrected with `PATCH /api/v1/valuations/:id`. Sure wants
+  `amount` and `date` together, so both are always sent, with `notes` (empty
+  to clear it). There is no documented way to delete a valuation.
+- `GET /api/v1/accounts/:id` returns the same `AccountDetail` as the list,
+  so the app does not call it.
+- Sync status is `GET /api/v1/syncs/latest` (`data` is null before the first
+  sync) and the first page of `GET /api/v1/syncs` at `per_page=100`, whose
+  pagination is under `meta`. The history only grows, so later pages are not
+  walked; the screen says when Sure has more. The document does not state
+  the list's order: the app sorts the page by `created_at`. A status outside
+  `pending`, `syncing`, `completed`, `failed`, `stale` fails the read. Syncs
+  with a `parent_id` are left out of the list when their parents are on it.
+- The OpenAPI document has no operation that starts a sync, so the app has
+  no "sync now". Sure's code does route `POST /api/v1/sync`
+  (`Api::V1::SyncController#create`, write scope, 202): it syncs the whole
+  family, applies every active rule and auto-matches transfers. It is not in
+  the document, cannot target one connection, and is not used (issue #57).
+- Inline sanitized fixtures in `AccountValuesAPIClientTests` cover these.
+## Account and sign-in
+
+These follow the OpenAPI document at the pinned revision. Contract tests with
+inline, made-up fixtures are in `MobileAccountCreationTests` and
+`UserAccountAPIClientTests`; state tests are in `SureConnectionTests` and
+`AccountManagementStoreTests`. None of them reaches a server.
+
+- **Sign up.** `POST /api/v1/auth/signup` sends `user` (`email`, `password`,
+  and `first_name` / `last_name` when given), the full `device` object and
+  `invite_code` when given. `201` returns the same tokens as a login and is
+  committed the same way: one Keychain record with the server URL and the
+  mobile-device token source. The client checks the documented password rule
+  (eight characters, mixed case, a number, a symbol) before sending. `422`
+  shows up to three of the server's own validation sentences; `403` says an
+  invite code is needed. Sign-up is gated like every other way in.
+- **Linking a single sign-on.** `POST /api/v1/auth/sso_link` sends
+  `linking_code`, `email` and `password`. `400` is an expired hand-off, `401`
+  a rejected email or password, `403` an identity an administrator removed.
+  The request has no field for an authenticator code, so a `401` with
+  `mfa_required` cannot be answered: the client says so and commits nothing.
+- **A new account from single sign-on.** `POST /api/v1/auth/sso_create_account`
+  sends `linking_code` and any names, and is offered only when the callback
+  said `allow_account_creation=true`. `400` and `401` are an expired
+  hand-off, `403` means creation is off, `422` carries `errors`.
+- A failed link or creation keeps the hand-off open for another try; any other
+  sign-in, or going back, drops it. Neither request carries device details:
+  the linking code was issued to the provider route, which already sent this
+  install's device identifier, and the tokens refresh with it. The callback's
+  `has_pending_invitation` is parsed and not used; the contract does not say
+  what follows from it.
+- **AI.** `PATCH /api/v1/auth/enable_ai` has no body and returns
+  `user.ai_enabled`, which is what Settings shows. The contract has no read of
+  this setting on its own and no way to turn it off, so the row starts as
+  "Turn on AI" and the app keeps no copy of the answer.
+- **Reset.** `DELETE /api/v1/users/reset` must answer `status: "queued"` with
+  every required field. The client then reads `GET /api/v1/users/reset/status`
+  every two seconds, at most 90 times, with an injected wait. `reset_complete`
+  decides; the sum of `counts` is the progress shown. Stopping the checks
+  does not stop the reset. Once Sure has taken a reset the downloaded server
+  data is cleared and read again. `403` is a credential that is not an admin
+  with read/write scope.
+- **Delete.** `DELETE /api/v1/users/me` is confirmed only by `200` with a
+  `message`. The app then runs the Log Out path: session, credentials and
+  downloaded server data go; the local ledger and Wallet stay. `422` leaves
+  everything as it was.
+- These four account calls go through `GatedAccountManagementClient` and the
+  gated transport. They are never cached, queued or retried.
+## Tags, merchants, new categories and transfers
+
+All of this is in the pinned OpenAPI document. Inline sanitized fixtures in
+`TransactionEnrichmentAPIClientTests` cover it.
+
+- Tags come from `GET /api/v1/tags`, one unpaginated array. `POST
+  /api/v1/tags` answers 201, `PATCH /api/v1/tags/:id` 200 and `DELETE` 204.
+  The client sends a name only; the server picks the colour and keeps it on
+  a rename.
+- A transaction's tags are set with `tag_ids` on `POST` and `PATCH
+  /api/v1/transactions`. Left out, the tags stay; `[]` clears them. The
+  editor sends `tag_ids` and `merchant_id` only when the person changed them,
+  so an edit of a downloaded transaction never drops what it did not show.
+- Merchants come from `GET /api/v1/merchants`, one unpaginated array. `POST
+  /api/v1/merchants` is a multipart CSV import, not a way to add one, so the
+  client does not use it. `merchant_id` is documented as a UUID with no way
+  to clear it, so the client sets a merchant and never sends `null`.
+- `POST /api/v1/categories` answers 201. The client sends `name` alone:
+  colour, icon and parent are left to the server. A 422 is shown as a name
+  the server did not accept.
+- `GET /api/v1/transfers` and `GET /api/v1/rejected_transfers` are read on
+  every page. `status` is `pending` or `confirmed`; an unknown one fails the
+  read. An unknown `transfer_type` is shown as a plain transfer. Money comes
+  from `amount_cents` (never negative on a transfer, signed on each side).
+  The fee fields are strings with no minor-unit form and are not shown. The document has
+  no write for either, so the screen is read only.
+- These are read live, never cached, like transactions and bills.
+## Imports, exports and family settings
+
+Read from the OpenAPI document at the pinned revision. All calls are live:
+none is cached.
+
+| Operation | Use |
+| --- | --- |
+| `GET /api/v1/imports` | The list, every page (`per_page=100`). Its page block says `current_page`, not `page`. |
+| `GET /api/v1/imports/{id}` | Status and row counts. `configuration` and `verification` are not read. |
+| `GET /api/v1/imports/{id}/rows` | Rows with their errors, one page of 100 at a time. `mappings` is not read. |
+| `POST /api/v1/imports/preflight` | Checks a file. `200` with `valid`, counts, `headers`, `errors`, `warnings`. |
+| `POST /api/v1/imports` | Uploads a CSV with `publish: "true"`. `201`. |
+| `POST /api/v1/import_sessions` | Opens a `SureImport` session with `client_session_id` and `expected_chunks`. `201`. |
+| `POST /api/v1/import_sessions/{id}/chunks` | One part: `sequence` (from 1), `client_chunk_id`, `raw_file_content`. `201`. |
+| `POST /api/v1/import_sessions/{id}/publish` | Starts processing. `202`. |
+| `GET /api/v1/import_sessions/{id}` | Polled until `complete` or `failed`. |
+| `GET /api/v1/family_exports`, `/{id}` | The list (every page) and one export's status. |
+| `POST /api/v1/family_exports` | Queues an export. No body. `202`. |
+| `GET /api/v1/family_exports/{id}/download` | `302` to the file. `409` means not ready. |
+| `GET /api/v1/family_settings` | Read-only. Its `date_format` is the first date format offered for a CSV. |
+
+- Every body is JSON, with the file as text in `raw_file_content`. The
+  contract documents multipart beside it for sessions and preflight, but
+  names no file field for `POST /api/v1/imports`, so a binary file (a PDF
+  statement) cannot be sent and is not offered.
+- The app starts `TransactionImport` and `SureImport` only. The other kinds
+  are listed and shown. Trade columns, `rows_to_skip`, `entity_type` and
+  the `amount_type_*` fields are not sent.
+- A CSV is at most 10 MB; so is one part of a Sure export. The app cuts
+  parts at 8 MB, on line breaks, in file order: Sure requires that earlier
+  dependencies carry lower sequence numbers.
+- Idempotency: one `client_session_id` per picked file, and
+  `client_chunk_id` is that identifier with the sequence. Sending again
+  reopens the same session and skips the sequences Sure already lists.
+- There is no call to publish, revert or delete an existing import. A
+  `422` or `500` from `POST /api/v1/imports` can leave an unpublished
+  upload behind (`import_id` in the error); the app reloads the list and
+  points to Sure on the web. The error's `import_id` is not read.
+- The download's redirect is not followed with credentials. The app reads
+  `Location`, requires HTTPS (or the server's own origin), and fetches the
+  file with no `Authorization` or `X-Api-Key` header, still through the
+  access gate. On the free demo host a file kept on another host is
+  therefore refused by the gate.
+- An unknown import, session or export `status` is a decoding failure, not
+  a guess.
+

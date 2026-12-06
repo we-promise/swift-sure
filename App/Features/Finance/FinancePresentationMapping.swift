@@ -36,7 +36,20 @@ enum FinancePresentationMapping {
       date: record.date,
       amount: magnitude,
       kind: kind,
-      accountID: record.accountID
+      accountID: record.accountID,
+      detail: TransactionDetail(
+        source: .sure,
+        accountName: record.accountName,
+        categoryID: record.categoryID,
+        merchantName: record.merchantName.flatMap { $0 == record.name ? nil : $0 },
+        notes: record.notes.flatMap { note in
+          let trimmed = note.trimmingCharacters(in: .whitespacesAndNewlines)
+          return trimmed.isEmpty ? nil : trimmed
+        },
+        tags: record.tags,
+        merchantID: record.merchantID,
+        tagIDs: record.tagIDs
+      )
     )
   }
 

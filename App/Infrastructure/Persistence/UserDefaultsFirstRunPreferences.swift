@@ -17,10 +17,6 @@ struct UserDefaultsFirstRunPreferences: FirstRunPreferences, @unchecked Sendable
 
   // Launch arguments populate UserDefaults' argument domain, so these keys are
   // read-only design switches; the app never writes them.
-  func variantOverride() -> String? {
-    defaults.string(forKey: StorageKey.variant)
-  }
-
   func regionOverride() -> String? {
     defaults.string(forKey: StorageKey.region)
   }
@@ -31,7 +27,6 @@ struct UserDefaultsFirstRunPreferences: FirstRunPreferences, @unchecked Sendable
 
   private enum StorageKey {
     static let completed = "sureFirstRunCompleted"
-    static let variant = "sureFirstRunVariant"
     static let region = "sureFirstRunRegion"
     static let alwaysShow = "sureFirstRunAlwaysShow"
   }

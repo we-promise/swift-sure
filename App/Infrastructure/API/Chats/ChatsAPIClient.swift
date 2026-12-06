@@ -86,6 +86,28 @@ struct ChatsAPIClient {
     return try await transport.send(request).id
   }
 
+  func rename(id: UUID, title: String) async throws {
+    // Sure answers with the chat; only that it worked matters here.
+    let request = APIRequest<Void>(
+      method: .patch,
+      pathComponents: ["api", "v1", "chats", id.uuidString.lowercased()],
+      body: CreateChatRequest(title: title),
+      expectedStatusCodes: [200],
+      forbiddenResponse: .featureUnavailable
+    )
+    try await transport.send(request)
+  }
+
+  func delete(id: UUID) async throws {
+    let request = APIRequest<Void>(
+      method: .delete,
+      pathComponents: ["api", "v1", "chats", id.uuidString.lowercased()],
+      expectedStatusCodes: [200, 204],
+      forbiddenResponse: .featureUnavailable
+    )
+    try await transport.send(request)
+  }
+
   func sendMessage(_ content: String, chatID: UUID) async throws -> String {
     let existingReplyIDs = Set(try await assistantReplies(chatID: chatID).map(\.id))
     let request = APIRequest<MessageResponseDTO>(

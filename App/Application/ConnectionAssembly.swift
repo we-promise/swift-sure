@@ -1,4 +1,5 @@
 import Foundation
+import SureKit
 
 @MainActor
 struct ConnectionAssembly {
@@ -12,6 +13,7 @@ struct ConnectionAssembly {
   let lifecycle: ApplicationConnectionLifecycle
   let connection: SureConnection
   let transport: SureAPITransport
+  let serverProbe: ServerProbe
   let apiClient: SureAPIClient
 
   init() {
@@ -30,7 +32,12 @@ struct ConnectionAssembly {
     configuration.urlCache = nil
     configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
     let accessGate = BackendAccessGate()
-    let subscriptionAccess = SubscriptionAccessStore(service: StoreKitSubscriptionService(), gate: accessGate) { end in
+    #if SURE_LOCAL_UNLOCK
+    let subscriptions: any SubscriptionServicing = LocalUnlockSubscriptionService()
+    #else
+    let subscriptions: any SubscriptionServicing = StoreKitSubscriptionService()
+    #endif
+    let subscriptionAccess = SubscriptionAccessStore(service: subscriptions, gate: accessGate) { end in
       try await Task.sleep(for: .seconds(max(0, end.timeIntervalSinceNow)))
     }
     let dataTransport = SubscriptionHTTPDataTransport(
@@ -101,5 +108,6 @@ struct ConnectionAssembly {
     self.connection = connection
     self.transport = transport
     self.apiClient = apiClient
+    serverProbe = ServerProbe(dataTransport: dataTransport)
   }
 }

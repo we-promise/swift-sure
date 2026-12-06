@@ -2,6 +2,7 @@ import AuthenticationServices
 import CryptoKit
 import Foundation
 import Security
+import SureKit
 
 #if os(iOS)
 import UIKit

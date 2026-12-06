@@ -1,8 +1,11 @@
 # Sure API contract fixtures
 
-These fixtures represent the Sure API contract pinned at revision
-`5594f8bc94c8e659838cac70d826bbcaeaa3bae2` in
-`Docs/SureContractBaseline.md`.
+These fixtures represent the Sure API contract pinned in
+`Docs/SureContractBaseline.md`. Most were written against revision
+`5594f8bc94c8e659838cac70d826bbcaeaa3bae2`, the pin at the time, and the
+links below point there. The current pin is
+`d4d97b8feee229c64331cc9daa3cf75c7b8a1b6b`; these responses did not change
+between the two.
 
 Primary sources:
 

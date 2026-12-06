@@ -21,6 +21,9 @@
     "Sentry" : {
       "url" : "https://github.com/getsentry/sentry-cocoa.git",
       "exactVersion" : "9.29.2"
+    },
+    "SureKit" : {
+      "path" : "Packages/SureKit"
     }
   },
   "targets" : {
@@ -30,6 +33,9 @@
         "Release" : "Config/Release.xcconfig"
       },
       "dependencies" : [
+        {
+          "package" : "SureKit"
+        },
         {
           "package" : "PostHog",
           "destinationFilters" : ["iOS"]
@@ -73,6 +79,10 @@
           ],
           "CFBundleVersion" : "1",
           "ITSAppUsesNonExemptEncryption" : false,
+          "UIAppFonts" : [
+            "Manrope.ttf"
+          ],
+          "ATSApplicationFontsPath" : ".",
           "NSFinancialDataUsageDescription" : "Sure uses financial data from Wallet for the on-device account preview and, only when you separately enable it, to sync selected accounts and transactions to your Sure family.",
           "LSApplicationCategoryType" : "public.app-category.finance",
           "UILaunchScreen" : {
@@ -91,7 +101,7 @@
         "postActions" : [
           {
             "name" : "Upload local iOS Debug symbols to Sentry",
-            "script" : "\"${PROJECT_DIR}/.github/scripts/upload_local_sentry_symbols.sh\"",
+            "script" : "\"${PROJECT_DIR}/Scripts/upload_local_sentry_symbols.sh\"",
             "settingsTarget" : "Sure"
           }
         ],
@@ -107,6 +117,7 @@
         "base" : {
           "SURE_POSTHOG_HOST" : "https://us.i.posthog.com",
           "ASSETCATALOG_COMPILER_APPICON_NAME" : "AppIcon",
+          "ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES[sdk=iphone*]" : "AppIcon-Night AppIcon-Paper AppIcon-Forest AppIcon-Mono AppIcon-Ocean AppIcon-Sunset AppIcon-Lilac",
           "ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME" : "AccentColor",
           "CODE_SIGN_ENTITLEMENTS[sdk=iphoneos*]" : "App\/iOS.entitlements",
           "CODE_SIGN_ENTITLEMENTS[sdk=iphonesimulator*]" : "App\/iOS.entitlements",
@@ -183,27 +194,11 @@
       "sources" : [
         {
           "path" : "FinanceKitBackground"
-        },
+        }
+      ],
+      "dependencies" : [
         {
-          "path" : "App\/Domain\/FinanceKitSync"
-        },
-        {
-          "path" : "App\/Domain\/Subscriptions\/BackendAccessGate.swift"
-        },
-        {
-          "path" : "App\/Domain\/Subscriptions\/SureDemoServer.swift"
-        },
-        {
-          "path" : "App\/Domain\/Subscriptions\/SubscriptionProductIDs.swift"
-        },
-        {
-          "path" : "App\/Infrastructure\/API\/Core\/HTTPDataTransport.swift"
-        },
-        {
-          "path" : "App\/Infrastructure\/Purchases\/SubscriptionHTTPDataTransport.swift"
-        },
-        {
-          "path" : "App\/Infrastructure\/FinanceKit\/Publishing"
+          "package" : "SureKit"
         }
       ]
     },
@@ -325,6 +320,9 @@
       ],
       "dependencies": [
         {
+          "package": "SureKit"
+        },
+        {
           "package": "PostHog"
         },
         {
@@ -338,7 +336,8 @@
           "GENERATE_INFOPLIST_FILE": "YES",
           "SWIFT_VERSION": "5.0",
           "TARGETED_DEVICE_FAMILY": "1,2",
-          "INFOPLIST_KEY_UILaunchScreen_Generation": "YES"
+          "INFOPLIST_KEY_UILaunchScreen_Generation": "YES",
+          "INFOPLIST_KEY_UIAppFonts": "Manrope.ttf"
         }
       },
       "scheme": {

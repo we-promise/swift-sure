@@ -1,4 +1,5 @@
 import Foundation
+import SureKit
 
 extension DataFailure {
   init(_ error: Error) {

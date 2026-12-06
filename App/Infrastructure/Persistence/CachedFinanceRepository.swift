@@ -1,10 +1,12 @@
 import Foundation
+import SureKit
 
 /// Session policy sits above endpoints; the transport still enforces every network permit.
 @MainActor
-final class CachedFinanceRepository: RemoteAssistantClient, FinanceDataClient, TransactionHistoryClient, CashFlowProviding, SpendingComparisonClient {
+final class CachedFinanceRepository: RemoteAssistantClient, FinanceDataClient, TransactionHistoryClient, CashFlowProviding, SpendingComparisonClient, TransactionEditingClient, BillsClient, BankConnectionsClient {
   private let base: any FinanceDataClient
   private let remote: (any RemoteAssistantClient)?
+  private let writes: (any TransactionEditingClient & BillsClient & BankConnectionsClient)?
   private let history: any TransactionHistoryClient
   private let summaries: any CashFlowProviding
   private let cache: ServerReadCache
@@ -22,8 +24,9 @@ final class CachedFinanceRepository: RemoteAssistantClient, FinanceDataClient, T
   init(base: any FinanceDataClient, history: any TransactionHistoryClient,
        summaries: any CashFlowProviding, cache: ServerReadCache, gate: BackendAccessGate,
        identity: @escaping () -> (URL, String)?, now: @escaping () -> Date,
-       legacySnapshotURL: URL? = nil, legacyResponsesURL: URL? = nil, remote: (any RemoteAssistantClient)? = nil) {
-    self.remote = remote
+       legacySnapshotURL: URL? = nil, legacyResponsesURL: URL? = nil, remote: (any RemoteAssistantClient)? = nil,
+       writes: (any TransactionEditingClient & BillsClient & BankConnectionsClient)? = nil) {
+    self.remote = remote; self.writes = writes
     self.base = base; self.history = history; self.summaries = summaries
     self.cache = cache; self.gate = gate; self.identity = identity; self.now = now
     self.legacySnapshotURL = legacySnapshotURL; self.legacyResponsesURL = legacyResponsesURL
@@ -48,6 +51,18 @@ final class CachedFinanceRepository: RemoteAssistantClient, FinanceDataClient, T
     guard scope == currentScope else { throw CancellationError() }
     return id
   }
+  func renameChat(id: UUID, title: String) async throws {
+    guard let remote else { throw DataFailure.unavailable }
+    let permit = try gate.permit(for: identity()?.0)
+    try await remote.renameChat(id: id, title: title)
+    try gate.validate(permit, for: identity()?.0)
+  }
+  func deleteChat(id: UUID) async throws {
+    guard let remote else { throw DataFailure.unavailable }
+    let permit = try gate.permit(for: identity()?.0)
+    try await remote.deleteChat(id: id)
+    try gate.validate(permit, for: identity()?.0)
+  }
   func sendMessage(_ content: String, chatID: UUID) async throws -> String {
     guard let remote else { throw DataFailure.unavailable }
     let permit = try gate.permit(for: identity()?.0)
@@ -56,6 +71,62 @@ final class CachedFinanceRepository: RemoteAssistantClient, FinanceDataClient, T
     try gate.validate(permit, for: identity()?.0)
     guard scope == currentScope else { throw CancellationError() }
     return response
+  }
+
+  // Transactions and bills are read and written live: nothing here is cached,
+  // so a failed write can never look as if it went through.
+  func fetchCategories() async throws -> [TransactionCategory] { try await live { try await $0.fetchCategories() } }
+  func createTransaction(_ draft: TransactionDraft, accountID: UUID) async throws -> FinanceTransaction {
+    try await live { try await $0.createTransaction(draft, accountID: accountID) }
+  }
+  func updateTransaction(id: UUID, _ draft: TransactionDraft) async throws -> FinanceTransaction {
+    try await live { try await $0.updateTransaction(id: id, draft) }
+  }
+  func setTransactionCategory(id: UUID, categoryID: UUID) async throws -> FinanceTransaction {
+    try await live { try await $0.setTransactionCategory(id: id, categoryID: categoryID) }
+  }
+  func deleteTransaction(id: UUID) async throws { try await live { try await $0.deleteTransaction(id: id) } }
+  func fetchBills() async throws -> [Bill] { try await live { try await $0.fetchBills() } }
+  func createBill(_ draft: BillDraft) async throws -> Bill { try await live { try await $0.createBill(draft) } }
+  func setBill(id: UUID, tracked: Bool) async throws { try await live { try await $0.setBill(id: id, tracked: tracked) } }
+  // Sync times are read live too: a downloaded copy would claim a bank
+  // looked fine when it may have failed since.
+  func fetchBankConnections() async throws -> [BankConnection] { try await live { try await $0.fetchBankConnections() } }
+  // Tags, merchants, new categories and transfers are live for the same reason as transactions.
+  func createCategory(name: String) async throws -> TransactionCategory { try await live { try await $0.createCategory(name: name) } }
+  func setTransactionTags(id: UUID, tagIDs: [UUID]) async throws -> FinanceTransaction {
+    try await live { try await $0.setTransactionTags(id: id, tagIDs: tagIDs) }
+  }
+  func setTransactionMerchant(id: UUID, merchantID: UUID) async throws -> FinanceTransaction {
+    try await live { try await $0.setTransactionMerchant(id: id, merchantID: merchantID) }
+  }
+  func fetchTags() async throws -> [TransactionTag] { try await live { try await $0.fetchTags() } }
+  func createTag(name: String) async throws -> TransactionTag { try await live { try await $0.createTag(name: name) } }
+  func renameTag(id: UUID, name: String) async throws -> TransactionTag { try await live { try await $0.renameTag(id: id, name: name) } }
+  func deleteTag(id: UUID) async throws { try await live { try await $0.deleteTag(id: id) } }
+  func fetchMerchants() async throws -> [TransactionMerchant] { try await live { try await $0.fetchMerchants() } }
+  func fetchTransfers() async throws -> [MatchedTransfer] { try await live { try await $0.fetchTransfers() } }
+  func fetchRejectedTransfers() async throws -> [RejectedTransfer] { try await live { try await $0.fetchRejectedTransfers() } }
+
+  private func live<Value>(_ call: (any TransactionEditingClient & BillsClient & BankConnectionsClient) async throws -> Value) async throws -> Value {
+    guard let writes else { throw DataFailure.unavailable }
+    guard identity() != nil else { throw DataFailure.authentication }
+    let permit = try gate.permit(for: identity()?.0)
+    let scope = currentScope
+    let value = try await call(writes)
+    try gate.validate(permit, for: identity()?.0)
+    // The answer belongs to the server that was connected when it was asked.
+    guard scope == currentScope else { throw CancellationError() }
+    return value
+  }
+
+  /// The same live path for account values and sync status, whose calls are
+  /// in `CachedFinanceRepository+AccountValues.swift`.
+  func liveAccountValues<Value>(_ call: (any AccountValuesClient & SyncStatusClient) async throws -> Value) async throws -> Value {
+    try await live { writes -> Value in
+      guard let client = writes as? (any AccountValuesClient & SyncStatusClient) else { throw DataFailure.unavailable }
+      return try await call(client)
+    }
   }
 
   func fetchBalanceSheet() async throws -> BalanceSheetRecord {
@@ -284,5 +355,81 @@ final class CachedFinanceRepository: RemoteAssistantClient, FinanceDataClient, T
   private func emptySnapshot(server: URL, id: String) -> FinanceDataSnapshot {
     FinanceDataSnapshot(serverURL: server, connectionIdentity: id, balanceSheet: nil,
       accounts: [], transactions: [], budgets: [], insights: [], lastUpdated: nil)
+  }
+
+  /// Imports, exports and family settings keep their clients in their own
+  /// files (`DataTransferRepository`). Their calls run here, under the same
+  /// session checks as `live`, and are never cached.
+  func liveSession<Value>(_ call: () async throws -> Value) async throws -> Value {
+    guard identity() != nil else { throw DataFailure.authentication }
+    let permit = try gate.permit(for: identity()?.0)
+    let scope = currentScope
+    let value = try await call()
+    try gate.validate(permit, for: identity()?.0)
+    // The answer belongs to the server that was connected when it was asked.
+    guard scope == currentScope else { throw CancellationError() }
+    return value
+  }
+}
+
+// Investments are read and written live, like transactions: a downloaded
+// holding or trade could show a write that never went through. The cast
+// leaves the live client's type as it was; the production client conforms.
+extension CachedFinanceRepository: InvestmentsClient {
+  func fetchHoldings(accountID: UUID?, from start: LocalDate) async throws -> [Holding] {
+    try await investments { try await $0.fetchHoldings(accountID: accountID, from: start) }
+  }
+  func fetchTrades(accountID: UUID?, from start: LocalDate) async throws -> [Trade] {
+    try await investments { try await $0.fetchTrades(accountID: accountID, from: start) }
+  }
+  func createTrade(_ draft: TradeDraft) async throws { try await investments { try await $0.createTrade(draft) } }
+  func updateTrade(id: UUID, _ change: TradeChange) async throws -> Trade {
+    try await investments { try await $0.updateTrade(id: id, change) }
+  }
+  func deleteTrade(id: UUID) async throws { try await investments { try await $0.deleteTrade(id: id) } }
+  func fetchSecurities() async throws -> [InvestmentSecurity] { try await investments { try await $0.fetchSecurities() } }
+  func fetchSecurity(id: UUID) async throws -> InvestmentSecurity {
+    try await investments { try await $0.fetchSecurity(id: id) }
+  }
+  func fetchSecurityPrices(securityID: UUID, from start: LocalDate) async throws -> [SecurityPrice] {
+    try await investments { try await $0.fetchSecurityPrices(securityID: securityID, from: start) }
+  }
+
+  private func investments<Value>(_ call: (any InvestmentsClient) async throws -> Value) async throws -> Value {
+    try await live { client in
+      guard let client = client as? any InvestmentsClient else { throw DataFailure.unavailable }
+      return try await call(client)
+    }
+  }
+}
+
+// Bill edits, rules and the budget overview: all live, none cached.
+extension CachedFinanceRepository: RulesClient, BudgetOverviewClient {
+  func updateBill(id: UUID, _ changes: BillChanges) async throws -> Bill {
+    try await live { try await $0.updateBill(id: id, changes) }
+  }
+  func deleteBill(id: UUID) async throws { try await live { try await $0.deleteBill(id: id) } }
+
+  func fetchRules() async throws -> [TransactionRule] { try await liveRules { try await $0.fetchRules() } }
+  func fetchRule(id: UUID) async throws -> TransactionRule { try await liveRules { try await $0.fetchRule(id: id) } }
+  func fetchRuleRuns(ruleID: UUID?) async throws -> [TransactionRuleRun] {
+    try await liveRules { try await $0.fetchRuleRuns(ruleID: ruleID) }
+  }
+  func fetchRuleNames() async throws -> [UUID: String] { try await liveRules { try await $0.fetchRuleNames() } }
+  func fetchBudgetOverview() async throws -> BudgetOverview? {
+    try await live { client in
+      guard let client = client as? any BudgetOverviewClient else { throw DataFailure.unavailable }
+      return try await client.fetchBudgetOverview()
+    }
+  }
+
+  // The live client is declared above by the protocols it had when this was
+  // written. Asking it for one more here keeps that declaration untouched; a
+  // client without rules reads as a server without them.
+  private func liveRules<Value>(_ call: (any RulesClient) async throws -> Value) async throws -> Value {
+    try await live { client in
+      guard let client = client as? any RulesClient else { throw DataFailure.unavailable }
+      return try await call(client)
+    }
   }
 }

@@ -83,7 +83,8 @@ struct FinanceKitAppleCardConnector: AppleCardConnecting, TransactionHistoryClie
   private func loadTransactions(
     _ request: TransactionHistoryRequest
   ) async throws -> [FinanceTransaction] {
-    guard let accountID = request.accountID else { return [] }
+    // No account means every account Wallet shares.
+    let accountID = request.accountID
     let query = FinanceKit.TransactionQuery()
     return try await store.transactions(query: query)
       .filter {
@@ -92,7 +93,7 @@ struct FinanceKitAppleCardConnector: AppleCardConnecting, TransactionHistoryClie
           in: calendar
         )
         return isDisplayable($0.status)
-          && $0.accountID == accountID
+          && (accountID == nil || $0.accountID == accountID)
           && request.dateWindow.contains(date)
       }
       .map(mapTransaction)
@@ -174,39 +175,17 @@ struct FinanceKitAppleCardConnector: AppleCardConnecting, TransactionHistoryClie
       amount: transaction.transactionAmount.amount,
       currencyCode: transaction.transactionAmount.currencyCode,
       isCredit: transaction.creditDebitIndicator == .credit,
+      isPending: LocalLedgerTransactionStatus(transaction.status).isPending,
       calendar: calendar
     )
   }
 
   private func categoryName(_ type: TransactionType) -> String {
-    switch type {
-    case .adjustment: "Adjustment"
-    case .atm: "ATM"
-    case .billPayment: "Bill Payment"
-    case .check: "Check"
-    case .deposit: "Deposit"
-    case .directDebit: "Direct Debit"
-    case .directDeposit: "Direct Deposit"
-    case .dividend: "Dividend"
-    case .fee: "Fee"
-    case .interest: "Interest"
-    case .loan: "Loan"
-    case .pointOfSale: "Purchase"
-    case .refund: "Refund"
-    case .standingOrder: "Standing Order"
-    case .transfer: "Transfer"
-    case .unknown: "Uncategorized"
-    case .withdrawal: "Withdrawal"
-    @unknown default: "Uncategorized"
-    }
+    LocalLedgerTransactionPresentationMapper().categoryName(for: LocalLedgerTransactionType(type))
   }
 
   private func isDisplayable(_ status: TransactionStatus) -> Bool {
-    switch status {
-    case .authorized, .booked, .pending: true
-    case .memo, .rejected: false
-    @unknown default: false
-    }
+    LocalLedgerTransactionStatus(status).countsAsActivity
   }
 
   private func balanceDate(_ accountBalance: AccountBalance) -> Date {

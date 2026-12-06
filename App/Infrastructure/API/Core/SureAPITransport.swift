@@ -1,4 +1,5 @@
 import Foundation
+import SureKit
 
 struct SureAPITransport {
   private var requestContext: () async throws -> SureRequestContext

@@ -1,0 +1,71 @@
+import XCTest
+
+final class ActivitySearchUITests: XCTestCase {
+  @MainActor
+  func testSearchOpensFromTheToolbarAndFiltersTheList() {
+    continueAfterFailure = false
+    let app = launchActivity()
+    let coffee = app.staticTexts["Blue Bottle Coffee"]
+    let groceries = app.staticTexts["Whole Foods"]
+    XCTAssertTrue(coffee.waitForExistence(timeout: 10))
+    XCTAssertTrue(groceries.exists)
+
+    // Search is a button with the screen's other actions, not a bar that is
+    // always on screen.
+    let field = app.textFields["search-field"]
+    XCTAssertFalse(field.exists)
+    app.buttons["Search"].firstMatch.tap()
+    XCTAssertTrue(field.waitForExistence(timeout: 5))
+    XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
+    field.typeText("coffee")
+    XCTAssertTrue(groceries.waitForNonExistence(timeout: 5))
+    XCTAssertTrue(coffee.exists)
+    XCTAssertTrue(app.staticTexts["Philz Coffee"].exists)
+
+    app.buttons["Cancel"].tap()
+    XCTAssertTrue(field.waitForNonExistence(timeout: 5))
+    XCTAssertTrue(groceries.waitForExistence(timeout: 5))
+  }
+
+  @MainActor
+  func testFilterIsAToolbarMenu() {
+    continueAfterFailure = false
+    let app = launchActivity()
+    let groceries = app.staticTexts["Whole Foods"]
+    XCTAssertTrue(groceries.waitForExistence(timeout: 10))
+
+    app.buttons["Filter"].firstMatch.tap()
+    app.buttons["Income"].tap()
+    XCTAssertTrue(groceries.waitForNonExistence(timeout: 5))
+    XCTAssertTrue(app.staticTexts["Payroll"].exists)
+  }
+
+  @MainActor
+  func testATransactionOpensItsDetailAndLeadsToOthersLikeIt() {
+    continueAfterFailure = false
+    let app = launchActivity()
+    let row = app.buttons["Blue Bottle Coffee, Food & Drink, -$6.50"]
+    XCTAssertTrue(row.waitForExistence(timeout: 10))
+    row.tap()
+
+    XCTAssertTrue(app.navigationBars["Transaction"].waitForExistence(timeout: 5))
+    XCTAssertTrue(app.staticTexts["Date, Thursday, February 15, 2024"].exists)
+    XCTAssertTrue(app.staticTexts["Account, Sure Checking"].exists)
+    XCTAssertTrue(app.staticTexts["Tags, Work"].exists)
+    XCTAssertTrue(app.staticTexts["With Sam"].exists)
+
+    // The other visit to the same place opens its own detail.
+    XCTAssertTrue(app.staticTexts["Also at Blue Bottle Coffee"].exists)
+    app.buttons["Blue Bottle Coffee, Food & Drink · Feb 8, -$9.25"].tap()
+    XCTAssertTrue(app.staticTexts["Date, Thursday, February 8, 2024"].waitForExistence(timeout: 5))
+    XCTAssertFalse(app.staticTexts["With Sam"].exists)
+  }
+
+  @MainActor
+  private func launchActivity() -> XCUIApplication {
+    let app = XCUIApplication()
+    app.launchEnvironment["SURE_SCENARIO"] = "activity"
+    app.launch()
+    return app
+  }
+}

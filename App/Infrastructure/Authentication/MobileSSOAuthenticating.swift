@@ -18,6 +18,22 @@ protocol MobileSSOAuthenticating {
     provider: SSOProvider,
     serverURL: String
   ) async throws -> MobileSSOResult
+
+  func signUp(_ details: SignUpDetails, serverURL: String) async throws -> MobileSSOResult
+
+  func linkAccount(
+    linkingCode: String,
+    email: String,
+    password: String,
+    serverURL: String
+  ) async throws -> MobileSSOResult
+
+  func createAccount(
+    linkingCode: String,
+    firstName: String?,
+    lastName: String?,
+    serverURL: String
+  ) async throws -> MobileSSOResult
 }
 
 extension MobileSSOAuthenticating {
@@ -25,6 +41,28 @@ extension MobileSSOAuthenticating {
     email: String,
     password: String,
     otpCode: String? = nil,
+    serverURL: String
+  ) async throws -> MobileSSOResult {
+    throw MobileSSOError.couldNotStart
+  }
+
+  func signUp(_ details: SignUpDetails, serverURL: String) async throws -> MobileSSOResult {
+    throw MobileSSOError.couldNotStart
+  }
+
+  func linkAccount(
+    linkingCode: String,
+    email: String,
+    password: String,
+    serverURL: String
+  ) async throws -> MobileSSOResult {
+    throw MobileSSOError.couldNotStart
+  }
+
+  func createAccount(
+    linkingCode: String,
+    firstName: String?,
+    lastName: String?,
     serverURL: String
   ) async throws -> MobileSSOResult {
     throw MobileSSOError.couldNotStart

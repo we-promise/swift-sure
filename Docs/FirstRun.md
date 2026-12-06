@@ -1,69 +1,111 @@
-# First-run launch hero
+# First run
 
-On a fresh iPhone install with no configured Sure connection, the app opens a
-full-screen launch hero before the tabs. The hero implements the "Lake + chart"
-direction from the Claude Design handoff (`First Run.html`): a calm lake photo
-with a tilted stack of glossy chart cards, and two swipeable pitches.
+On a fresh iPhone or iPad install with no configured Sure connection, the app
+opens full screen before the tabs. First run is the first two screens: it asks
+one question and hands the answer to setup, which does the rest
+([SetupFlow.md](SetupFlow.md)). Both share one full-screen cover in
+`ContentView`.
 
-- **Wallet pitch** ("On this iPhone"): the button requests FinanceKit access
-  through `AppleCardConnectionStore.connect()`. Granting access closes the hero
-  on Overview, where the local Wallet spending comparison is the reveal.
-  Choosing "Don't Share" returns to the hero on the demo pitch.
-- **Demo pitch** ("Live demo"): closes the hero and opens Connection Settings on
-  `https://demo.sure.am`. The public demo can be connected without a StoreKit
-  entitlement. Authentication and reads still go through `BackendAccessGate`,
-  which limits free backend traffic to the canonical HTTPS demo host.
+1. **Intro.** A calm lake photo with a tilted stack of glossy chart cards, one
+   headline ("See where your money went this month."), one button ("See my
+   spending"). Nothing is asked for here.
+2. **Where's your money?** Three rows, always in this order. A back button
+   returns to the intro.
 
-A device with FinanceKit opens on the Wallet pitch and flips once to the demo
-after five seconds; otherwise the order is reversed and the Wallet pitch
-explains what it would show. The automatic flip stops as soon as the person
-swipes or taps a page dot, and never runs with VoiceOver on. Completion is
-stored as `sureFirstRunCompleted`, so the hero appears once.
-
-## Playing with the options
-
-All copy lives in `App/Features/FirstRun/FirstRunCopy.swift`, keyed by
-`FirstRunCopyVariant` (the design's A, B and C directions):
-
-| Variant | Wallet headline | Demo headline |
+| Row | Tag | What it starts |
 | --- | --- | --- |
-| `instantReveal` (default) | See where your money went this month. | A real month of money, made clear. |
-| `storyCards` | Your month, in three taps. | Three cards. One real month of money. |
-| `heroOverview` | How’s September going? | Meet a year of real money. |
+| Apple Wallet only | Free, or "Soon" while held back | The system FinanceKit sheet, through `AppleCardConnectionStore.connect()`. Granting access starts setup's Wallet path. |
+| My Sure server | The price, a free trial, or "Included" | Setup's server path: subscribe, server address, sign in, Wallet, alerts, importing. |
+| Just looking | Demo | Setup's demo path on `https://demo.sure.am`, with sample data. |
 
-Choose a variant and region without code changes using launch arguments in the
-scheme's **Arguments Passed On Launch**:
+Details that are easy to get wrong:
+
+- **Wallet without a Sure server is held back.** See the last section. The row
+  is tagged "Soon" and cannot be chosen unless `WalletOnlyAccess` is open.
+- **Declining Wallet** ("Don't Share") keeps the person on the choices. The
+  Wallet row then says it was not shared and can be allowed in Settings; the
+  other two rows stay open.
+- **No Wallet accounts on the device** (`walletAvailable` is false): the Wallet
+  row is greyed out, tagged "Not available", and says what to add in Wallet.
+- **The server row never hard-codes a price.** `FirstRunServerOffer` is
+  resolved from `SubscriptionAccessStore` each time the row is drawn: the
+  monthly plan's App Store display price, the free trial only while this Apple
+  Account can still use it, "Included" when a subscription is already active,
+  and "Needs a subscription" until plans load.
+- **The demo needs no entitlement.** Authentication and reads still go through
+  `BackendAccessGate`, which limits free backend traffic to the canonical HTTPS
+  demo host.
+- **First run is complete only when setup ends.** `sureFirstRunCompleted` is
+  stored at "Open Sure" (or on leaving for the API key screen), so quitting
+  part-way brings first run back on the next launch. Backing out of setup's
+  first step returns to the choices.
+
+`FirstRunStore` owns the step, the three outcomes and the Wallet request.
+`ContentView.beginSetup(after:)` turns an outcome into a `SetupStore` for that
+path.
+
+## Copy
+
+All copy is in `App/Resources/FirstRun.xcstrings` (English and Spanish) and is
+resolved by `FirstRunCopy`, which also builds the three rows. There is one copy
+direction; the earlier A/B/C variants and their `-sureFirstRunVariant` launch
+argument were removed with the swipeable pitches.
+
+## Replaying it
+
+Launch arguments, in the scheme's **Arguments Passed On Launch**:
 
 ```text
--sureFirstRunVariant storyCards
--sureFirstRunRegion UK            # US, UK or other
 -sureFirstRunAlwaysShow YES       # show even after completion or sign-in
+-sureFirstRunRegion UK            # US, UK or other
 ```
 
-Debug builds also show a slider button in the hero's top corner that switches
-variant and region in place.
+Debug builds also show a slider button in the top corner that switches region
+in place.
 
 ## Regions
 
 `FirstRunRegion` resolves from the device locale (US, UK, other) and selects a
-`FirstRunMarket`: the Wallet sources named in the copy, the products listed when
-Wallet is unavailable, and the showcase artwork (`FirstRunShowcase`). Every
-region currently returns the same US content. To localize a market, add a
-`FirstRunMarket` for it in `FirstRunMarket.market(for:)`.
+`FirstRunMarket`: the Wallet sources named on the Wallet row, the products
+listed when Wallet is unavailable, and the showcase artwork
+(`FirstRunShowcase`). Every region currently returns the same US content. To
+localize a market, add a `FirstRunMarket` for it in
+`FirstRunMarket.market(for:)`.
 
 ## Artwork and backdrop
 
-The chart cards are drawn natively from `FirstRunShowcase` sample figures, the
-equivalent of marketing screenshots. They are labeled as illustrations for
-VoiceOver and never shown as account data.
+The intro's chart cards (this month's spending against last month's, and the
+three largest categories) are drawn natively from `FirstRunShowcase` sample
+figures, the equivalent of marketing screenshots. They are labeled as an
+illustration for VoiceOver and never shown as account data.
 
 The bundled `FirstRunBackdrop` is [Moraine Lake, photographed by Gorgo](https://commons.wikimedia.org/wiki/File:Moraine_Lake_17092005.jpg)
 and released into the public domain by its author. The original 2048 × 1536
-photo is cropped to fill the screen, with a gradient behind the pitch copy.
+photo is cropped to fill the screen, with a gradient behind the copy and a
+heavier shade behind the choices.
 
 ## Not yet implemented
 
-The design's three post-tap reveals (A: in-place headline answer, B:
-auto-advancing story cards, C: dark hero collapsing into Overview) and its
-"Keep exploring / Connect your Sure account" choice are not built. Today both
-paths hand off to existing screens as described above.
+- Analytics for which row is chosen.
+- A localized market: every region still shows the US content.
+
+## Wallet without a Sure server is held back
+
+Apple Wallet on its own, with no Sure server, is not ready for everyone. Until
+it is, the "Apple Wallet only" row in first run is tagged "Soon", says
+"Without a Sure server." and cannot be chosen. The server row
+says "Includes Apple Wallet sync.", so nobody reads "Soon" as "no
+Wallet at all". Likewise
+the Wallet row in Accounts is held back while no Sure server is
+connected. Wallet beside a connected Sure server is never held back, and
+Wallet access someone already gave keeps working.
+
+`WalletOnlyAccess` holds the switch. It is off by default and "Reset
+onboarding" turns it off again. To open it for testing:
+
+- tap the "Soon" row in first run five times;
+- More → Settings → Diagnostics → "Wallet without a Sure server";
+- or launch with `-sureWalletOnlyEarlyAccess YES`.
+
+To release the mode, make `WalletOnlyAccess.isOpen` return true and remove the
+switch.

@@ -244,69 +244,31 @@ The listing validates with the screenshot files present locally. Assets remain
 excluded from git under the listing's standard policy. No App Store Connect
 changes have been applied or submitted for review in this follow-up.
 
-## Approved apply attempt (2026-09-11)
+## App Store Connect state (last checked 2026-09-11)
 
-The user explicitly approved applying the two subscriptions to App Store Connect.
-Local listing validation passed with both review screenshots present. The
-`asc_update_app_store_listing` request then timed out after 300 seconds without
-returning an apply result. No local sync record or listing-file changes were
-written. This does not establish whether Apple received partial changes.
-
-Authentication setup still reports the existing Sure Insights app as configured,
-and the read-only app-list tool successfully reaches the Apple account. A bounded
-read-only subscription-group lookup through the authenticated bundled CLI also
-timed out after 35 seconds. Remote product state could not be verified, so the
-products must not yet be described as applied or ready for purchase testing.
-
-Next recovery step: inspect the timed-out listing sync and remote subscription
-state through Bitrig, then resume the already-authorized apply operation. Do not
-ask again for permission to apply this same setup. No app build was uploaded or
-submitted for review. Runtime code did not change during this attempt.
-
-## Apply retry confirmed (2026-09-11)
-
-At the user's request, local validation was repeated successfully and the approved
-App Store Connect update was retried. The update returned `up_to_date`: the local
-listing already matches App Store Connect and no remote changes were necessary.
-This supersedes the uncertain sync outcome above and confirms that the desired
-subscription listing is synced. No app build was uploaded or submitted for review.
-
-This confirmation does not establish StoreKit propagation, Ready to Submit status,
-or a successful sandbox purchase. Those checks and replacing the initial review
-screenshots with the loaded plans remain outstanding.
-
-## TestFlight product-loading investigation (2026-09-11)
-
-A physical-device tester reports “Subscription plans are currently unavailable.”
-Read-only App Store Connect checks confirm both products are `READY_TO_SUBMIT`,
-with IDs matching `StoreKitSubscriptionService` and the connected app's bundle ID
-`am.sure.insights`. Current US prices are $0.99 monthly and $9.99 yearly.
-Product readiness alone does not establish that StoreKit returns the products.
-
-The device's installed build, storefront, and Paid Applications agreement status
-still need confirmation. Apple identifies active agreements and sandbox metadata
-propagation (up to one hour after changes) as product-availability prerequisites:
-https://developer.apple.com/documentation/technotes/tn3186-troubleshooting-in-app-purchases-availability-in-the-sandbox
-
-No purchase bypass or speculative runtime change was made during this check.
-
-Both the legacy availability and current plan-availability read requests timed
-out, so remote territory availability is not yet verified.
-
-## Agreement activation follow-up
-
-The account holder now reports all agreements Active, activated only a couple of
-minutes before the latest device retry. The previous agreement blocker is cleared;
-StoreKit product loading is still unverified. Allow propagation before treating
-this as a persistent configuration or runtime failure. Apple's documented
-up-to-one-hour sandbox delay applies to product metadata changes, not a guaranteed
-agreement-activation deadline.
-
-Code inspection confirms Try Again and foreground activation both call refresh,
-which requests products from StoreKit again. No new binary is required solely
-for agreement activation. Retry after allowing propagation; if still unavailable,
-continue with device build confirmation, StoreKit diagnostics, and remote
-territory verification rather than assuming propagation is the cause.
+- **The subscription listing is synced.** A retried update returned
+  `up_to_date`. An earlier attempt had timed out without a result; the retry
+  supersedes it.
+- **Both products are `READY_TO_SUBMIT`**, with IDs matching
+  `StoreKitSubscriptionService` and bundle ID `am.sure.insights`. US prices are
+  $0.99 monthly and $9.99 yearly.
+- **Agreements are Active**, as reported by the account holder that day.
+- **Not verified: that StoreKit returns the products on a device.** A
+  physical-device tester saw "Subscription plans are currently unavailable."
+  before the agreements were active, and it was not rechecked afterwards.
+  Apple names active agreements and up to an hour of sandbox propagation as
+  prerequisites:
+  https://developer.apple.com/documentation/technotes/tn3186-troubleshooting-in-app-purchases-availability-in-the-sandbox
+- Try Again and foreground activation both request products from StoreKit
+  again, so an agreement change needs no new build. If plans still do not
+  load, confirm the device's build and storefront, read StoreKit diagnostics,
+  and verify territory availability. Both availability reads timed out when
+  tried.
+- Listing sync does not establish a successful sandbox purchase. That, and
+  replacing the initial review screenshots with the loaded plans, are still
+  to do.
+- No purchase bypass exists, and none was added while investigating. No build
+  was submitted for review.
 
 ## Read-only consolidation (2026-09-13)
 
@@ -317,4 +279,4 @@ cache identity; explicit logout invalidates pending writes and removes downloade
 records. Disk cleanup failure is reported and can be retried without reconnecting.
 The free Wallet preview ends at the first successful Sure connection and is never
 a substitute for server data after subscription expiry. See
-[ReadOnlyArchitecture.md](ReadOnlyArchitecture.md) for the current boundaries.
+[Architecture.md](Architecture.md) for the current boundaries.

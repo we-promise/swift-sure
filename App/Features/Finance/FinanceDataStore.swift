@@ -69,6 +69,17 @@ final class FinanceDataStore {
     let dates = [balanceSheetResource.metadata, accountsResource.metadata, transactionsResource.metadata].compactMap { $0?.fetchedAt }
     return dates.count == 3 ? dates.min() : nil
   }
+  /// What the app says once about how fresh the shown data is.
+  var syncStatus: SyncStatus {
+    guard state == .loaded else { return .current }
+    return SyncStatus.resolve([
+      read(balanceSheetResource), read(accountsResource), read(transactionsResource),
+      read(budgetsResource), read(insightsResource), read(summaryResource)
+    ])
+  }
+  private func read<Value>(_ resource: FinanceResource<Value>) -> SyncStatus.Read {
+    SyncStatus.Read(hasValue: resource.hasValue, failure: resource.failure, fetchedAt: resource.metadata?.fetchedAt)
+  }
   var state: FinanceDataState {
     if !connection.isConfigured || disconnected { return .needsConnection }
     if balanceSheetResource.hasValue || accountsResource.hasValue || transactionsResource.hasValue || budgetsResource.hasValue || insightsResource.hasValue { return .loaded }

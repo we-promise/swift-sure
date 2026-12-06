@@ -1,4 +1,4 @@
-# Sure Apple Client Repository Guidelines
+# Sure Apple client: repository guidelines
 
 ## Purpose and scope
 
@@ -12,11 +12,45 @@ abstractions. Do not mirror the Rails implementation merely for symmetry; this
 client should follow Sure's public contracts and domain language while using
 idiomatic Swift and SwiftUI architecture.
 
+## Product
+
+- The app has two modes, and both must keep working. With a Sure server it is
+  the mobile front end for that server. Without one it is a basic finance app
+  for the accounts Apple Wallet shares. Someone who starts without a server
+  must be able to add one later.
+- Wallet on the device is free. Connecting to a Sure server other than the
+  public demo needs the subscription. The demo is free.
+- Wallet without a Sure server is held back until it is ready:
+  `WalletOnlyAccess` is off by default and first run tags the row "Soon"
+  (`Docs/FirstRun.md`). Do not release it, and do not put it behind the
+  paywall, without a product decision.
+- On a Sure server the client may use every write Sure's API documents
+  (product decision, 2026-12-05): transactions with their tags, merchant and
+  category, new categories, tags, bills, trades, recorded account values,
+  imports and exports, turning AI on, and resetting or deleting the account.
+  What the API does not offer stays read-only: accounts themselves, budgets,
+  rules, transfers and holdings. Do not work around a missing operation. The
+  other authorized writes are authentication and token lifecycle, push
+  subscriptions, insight acknowledgment, and the Wallet publisher's uploads.
+- A write goes to the server first and the screen follows its answer. Nothing
+  is changed on screen ahead of the server, and nothing is queued for later.
+  Apple Wallet's transactions are Wallet's own and cannot be edited.
+- Explicit user acknowledgment of an AI insight uses the documented insight
+  acknowledgment API, preserves family/account visibility, and updates the
+  downloaded feed only after server success. The UI may hide a pending
+  dismissal immediately, restoring the row when the request fails.
+- Records the person owns on the device (categories, notes, transactions and
+  accounts entered by hand) are planned for the local ledger and not built.
+  See `Docs/LocalLedger.md` before starting on them.
+- Tapping an account opens that account's transactions from the rolling last
+  31 days. Home's Recent activity opens transactions from the rolling last 7
+  days across accounts.
+
 ## Sources of truth
 
 - `Project.json` is the source of truth for targets, platforms, settings,
   entitlements, generated plists, and source membership. Do not commit a
-  generated `.xcodeproj`.
+  generated `.xcodeproj` or a generated `Info.plist`.
 - Sure's generated
   [OpenAPI document](https://github.com/we-promise/sure/blob/main/docs/api/openapi.yaml)
   is the primary server API contract.
@@ -34,57 +68,67 @@ idiomatic Swift and SwiftUI architecture.
   carrying speculative compatibility for older self-hosted instances. Update
   the pin, fixtures, and affected contract tests together when adopting a newer
   `main`. Never infer compatibility from the demo server alone.
-- Explicitly authorized FinanceKit accounts remain visible alongside Sure accounts,
-  marked with the Apple Wallet icon and an on-device label. Local access is
-  independent of Sure login, logout, connectivity, and subscription state; check
-  system authorization on launch and foreground, and remove revoked accounts.
-  Wallet spending summaries remain a separate preview before the first successful
-  Sure connection and after logout, never a connected/offline/suspended reporting
-  fallback. Uploading Wallet records requires separate explicit sync consent.
-- Sure is the system of record for financial data. The client may derive
-  presentation summaries, but it must not invent server data or reimplement a
-  server-owned workflow when a documented API exists.
+- For a connected session, Sure is the system of record for financial data.
+  The client may derive presentation summaries, but it must not invent server
+  data or reimplement a server-owned workflow when a documented API exists.
 
-## Current product scope
+## Documents
 
-- Explicit user acknowledgment of an AI insight is an authorized write exception:
-  use the documented insight acknowledgment API, preserve family/account visibility,
-  and update the downloaded feed only after server success. The UI may hide a
-  pending dismissal immediately, restoring the row when the request fails.
-- Financial data is read-only. Do not add transaction, account, budget, or
-  valuation mutations without an explicit product decision. Authentication,
-  token lifecycle, and push-subscription writes are infrastructure exceptions.
-- Tapping an account should open that account's transactions from the rolling
-  last 31 days.
-- Tapping Overview's Recent activity should open transactions from the rolling
-  last 7 days across accounts.
-- Preserve the current visual design during foundational work. Navigation and
-  state changes required for the transaction flows are the only current visual
-  exception.
+`Docs/README.md` lists every document. Read the one for the area before
+changing it, and update it in the same change:
+
+| Working on | Read |
+| --- | --- |
+| Server data, caching, sessions | `Docs/Architecture.md` |
+| An endpoint or a fixture | `Docs/SureContractBaseline.md` |
+| The on-device store | `Docs/LocalLedger.md` |
+| Wallet upload to Sure | `Docs/FinanceKitSyncArchitecture.md`, `Docs/FinanceKitDeviceTesting.md` |
+| First run and setup | `Docs/FirstRun.md`, `Docs/SetupFlow.md` |
+| The paywall and entitlements | `Docs/PurchaseAccessPlan.md` |
+| PostHog or Sentry | `Docs/Analytics.md`, `Docs/Diagnostics.md` and their App Privacy worksheets |
+| Versions, CI, TestFlight | `Docs/Releasing.md` |
 
 ## Project layout
 
-The current targets are:
-
-- `App/`: sources and assets for the iOS, iPadOS, and macOS app.
-- `Watch/`: watchOS-only application sources.
-- `Shared/`: the smallest possible set of types compiled into both app targets.
-- `appStoreConnect/`: App Store listing metadata, not runtime app code.
-
-Keep `App/` in this feature-oriented layout:
-
 ```text
-App/
-  Application/       App entry points, composition root, platform delegates
-  Domain/            UI-independent financial types and rules
-  Features/          Overview, Accounts, Budget, Assistant, Transactions, FirstRun
-  Infrastructure/    API, authentication, persistence, notifications, devices
-  DesignSystem/      Reusable SwiftUI styling and controls
-Shared/              Cross-target value types only
-Watch/               Watch app UI and watch-specific infrastructure
+App/                  The iOS, iPadOS, and macOS app
+  Application/        App entry points, composition root, platform delegates
+  Domain/             UI-independent financial types and rules
+  Features/           Screens and their state, one folder per feature
+  Infrastructure/     API, authentication, persistence, local ledger, FinanceKit,
+                      purchases, notifications, devices
+  DesignSystem/       Reusable SwiftUI styling and controls
+  Resources/          Fonts and string catalogs
+Shared/               Cross-target value types only
+Watch/                Watch app UI and watch-specific infrastructure
+FinanceKitBackground/ The iOS 26 extension that syncs Wallet while the app is closed
+Packages/SureKit/     Local Swift package shared by the app and the extension
 Tests/SureTests/      Unit and contract tests mirroring production areas
 Tests/SureWatchTests/ Watch-owned state tests
+Tests/SureUITestHost/ The app that renders production views on in-memory fixtures
+Tests/SureUITests/    UI tests that drive that host
+Scripts/              Version, build-number and symbol-upload scripts, with their tests
+Config/               Build settings; `*.local.xcconfig` files are ignored by git
+Docs/                 How the app works and how to ship it
+appStoreConnect/      App Store listing and subscription products, not app code
 ```
+
+- Each tab has a feature folder of the same name: `Features/Home`,
+  `Features/Activity`, `Features/Plan`, `Features/Chat`, `Features/More`.
+  Type names inside still use the older words (`OverviewView`,
+  `TransactionsView`, `AssistantStore`), and so do the fixed analytics screen
+  names. Do not rename those as a side effect.
+- `Packages/SureKit` holds what the app and the extension both need: the
+  backend access gate and gated transport (`Access/`), the Wallet publisher's
+  types and rules (`Sync/`) and its upload machinery (`Publishing/`). Both
+  targets link it; the extension compiles nothing from `App/`.
+- Code moves into `SureKit` only when the extension needs it too. What goes
+  there must be extension-safe, must not import SwiftUI, and is `public` only
+  where another module uses it. A struct that another module constructs needs
+  an explicit `public init`. The package defines `FINANCEKIT_ENABLED` for iOS
+  itself, in `Package.swift`; target build settings do not reach it.
+- A file that uses a `SureKit` type says `import SureKit`. Tests of package
+  code stay in `Tests/SureTests` and import it the same way.
 
 Add subfolders only when they clarify ownership. Do not create generic dumping
 grounds named `Helpers`, `Managers`, or `Utils`. Do not combine unrelated file
@@ -236,6 +280,8 @@ protocols are for meaningful seams and alternate implementations.
   TestFlight archives may read the ignored `Config/Release.local.xcconfig`.
   An unset token is a no-op that still builds. `SURE_POSTHOG_HOST` stays in
   `Project.json`, as an ingestion endpoint is not a credential.
+- What is sent, and how to check a build, is in `Docs/Analytics.md`. Keep it
+  and `Docs/PostHogAppPrivacy.md` in step with the event vocabulary.
 
 ## Diagnostics
 
@@ -265,16 +311,15 @@ protocols are for meaningful seams and alternate implementations.
   `Config/Debug.local.xcconfig`; local Bitrig TestFlight archives may read the
   ignored `Config/Release.local.xcconfig`; the GitHub TestFlight job reads the
   `SURE_SENTRY_DSN` repository secret. An unset DSN is a no-op that still
-  builds. GitHub TestFlight archives upload dSYMs with a separate
-  `SENTRY_AUTH_TOKEN` CI secret. Bitrig archives need a separate matching dSYM
-  upload; embedding the DSN alone does not provide symbolication.
-  Physical-device Debug builds attempt a local
-  dSYM upload when `sentry-cli` and an ignored `.sentryclirc` or environment
-  auth token are available. Those builds must generate and upload the matching
-  `Sure.debug.dylib` image inside `Sure.app.dSYM` when Xcode's Debug Dylib
-  layout is enabled. Never embed the upload token in the app build.
-  See `Docs/SentryAppPrivacy.md`, and publish the App Privacy label before
-  enabling the release DSN.
+  builds.
+- Symbol uploads use an auth token that is separate from the DSN. Never embed
+  the upload token in the app build. A Debug build with `Sure.debug.dylib`
+  must upload that image inside `Sure.app.dSYM`.
+- Publish the App Privacy label (`Docs/SentryAppPrivacy.md`) before enabling
+  the release DSN.
+- What is sent, what is switched off and how symbols are uploaded is in
+  `Docs/Diagnostics.md`. Keep it in step with the `DiagnosticRecord`
+  vocabulary.
 
 ## State, concurrency, and persistence
 
@@ -295,11 +340,273 @@ protocols are for meaningful seams and alternate implementations.
 - Platform delegate callbacks should hand events to an injected application
   service rather than contain feature workflows.
 
+## Look
+
+- `SureTheme` holds the app's colours, Manrope type and measurements. Screens
+  are moving to it one at a time. Accounts, transactions, Activity, Chat,
+  More, Home and Plan have moved; sign-in, the paywall and settings have not.
+  New and reworked screens use `SureTheme` fonts and colours,
+  `screenBackground()`, and rows in a `rowGroup()` with `RowRule`,
+  `LetterTile`, `NameAmount` and `DisclosureChevron`, not `sureCard()` or
+  system text styles.
+- A card is a `cardSurface()`. A group of rows or a card that needs a name gets
+  a `SectionHeading` above it. Figures inside a card are `FigureRow`s, a
+  headline amount is `MoneyText`, and an amount against a limit is a `PaceBar`.
+- States are quiet: `LoadingLines` while loading, `Notice` for what failed
+  with nothing to show, one line of muted text for nothing to show, and `SureServerRow`
+  where a Sure server is missing. No `ContentUnavailableView` on these screens.
+- A tab that is empty without a Sure server sells the server instead of
+  showing a row. Plan does this with `PlanSetupView`: first run's lake, a
+  sample of the tab on a `FirstRunGlossCard`, one headline, one white button
+  to set the server up and the price from `FirstRunServerOffer`. Nothing
+  else. It stays dark in both appearances.
+- The subscription screen is the same family: `lakeBackground(isDimmed:)`,
+  one headline that says what is unlocked (connecting your own Sure
+  server), one line that the subscription funds this free, open-source app,
+  at most three one-line benefits, `SubscriptionPlanRow`s only
+  when there is more than one plan, and the purchase button pinned to the
+  bottom with the price and the legal links under it. `SubscriptionCopy`
+  writes the price line. On the paywall the purchase button is the only green: ticks, the
+  selected plan and its badge are ink, and the sky behind is nearly plain.
+  Buying and having bought are the one place a button
+  is Sure green: `FirstRunBrandButtonStyle` and `FirstRunPalette.bright`.
+- Setup (`App/Features/Setup`, see `Docs/SetupFlow.md`) is one full-screen
+  flow on iPhone and iPad. A plain step is a `SetupStepScaffold`: one
+  headline, one line, its controls, a solid-ink `SetupPrimaryButton` pinned to
+  the bottom and at most one `SetupQuietButton` under it. The moving
+  `SureSky` is for the paywall, Importing and Ready only; every other step is
+  the plain ground. No entrance animations on the text or controls; steps slide. A
+  step's artwork may move (the Wallet cards deal in and drift), and holds
+  still under Reduce Motion. Setup follows the
+  device's appearance: use `SetupPalette` (`ink`, `ground`), never `.white`
+  or `.black`, and give every new sky `lightColors`.
+- Privacy mode ("Hide amounts": the eye in Home's toolbar, and Settings ›
+  Privacy) blurs every amount, as Sure's web app does. `MoneyText`,
+  `NameAmount`'s amount and `FigureRow` blur on their own; any other text
+  or chart axis that shows money takes `.amountPrivacy()`. A `FigureRow`
+  that is not money (a date, a name, a count) passes `isAmount: false`, and
+  a detail screen's facts are `FigureFact`s that say which are amounts.
+  Sure's prose that can carry figures (insights) is `PrivateProse`, which
+  blurs only the words with digits. It
+  changes only what is drawn: VoiceOver still reads the amounts.
+- Colour belongs on data, not on buttons and bars. Surfaces are flat with one
+  large corner radius. Red is kept for what is over or wrong.
+- `SureTheme.canvas`, `ink`, `highlight` and `sureCard()` belong to the earlier
+  look. Do not use them in new code; remove them when the last screen has moved.
+
+## Navigation
+
+- Five tabs, in `AppSection` order: Home, Activity, Plan, Chat, More. Home
+  holds the money you have, Activity every transaction, Plan what is coming
+  (the budget for now), Chat the assistant.
+- A screen without a tab goes in `MoreView` as a `DestinationRow`, grouped
+  under a `MoreSection`. Accounts and Bills are reached from More. Home has no Accounts row; it opens
+  Accounts only from the Wallet notice.
+- A chat stays with whoever answered first: Sure when a server is connected
+  (the person can pick the device instead before the first message), the
+  device otherwise.
+- A screen at the top of a tab names itself with `PageTitle("…")` in the page
+  and `titleInPage("…")` on the screen, and leaves the navigation title empty.
+  On a narrow iPhone the title sits in the top bar beside the actions; on a
+  wide screen (iPhone Duo, iPad, Mac) it stays in the page. A pushed screen does not own a
+  `NavigationStack`.
+- A screen's actions (search, filter, new, refresh) are `.toolbar` items with
+  `.primaryAction` placement, labelled with a title and an SF Symbol and left
+  unstyled. The system then places them: the top bar on an iPhone, the side
+  strip on an iPhone Duo, the window toolbar on a Mac. Never draw them in the
+  page header. Buttons that belong to a piece of content (a retry, a month
+  stepper, Send) stay with that content.
+- Search is `searchButton(text:prompt:)`: a toolbar button that opens a field
+  above the content. Do not use `.searchable` directly; its bar is always on
+  screen and it pulls the other actions out of the Duo's side strip.
+- Tab icons are our own, not SF Symbols: `TabHome`, `TabActivity`,
+  `TabPlan`, `TabChat`, `TabMore` in the asset catalog. Solid, heavy shapes
+  with round corners and one straight cut, after the wordmark. Drawn on a
+  24 grid, template images, so the bar tints them.
+- Icons in rows and tiles go through `SureSymbol("system.name")`. It
+  draws our art (`Icons` in the asset catalog, same style as the tabs)
+  when we have it and the system symbol when we do not, so models keep
+  system names. To add one: an SVG on a 24 grid, a template imageset, and a
+  line in `SureSymbol.assets`. Chevrons, ticks, search, refresh, warnings,
+  the Apple logo and passkey marks stay system symbols.
+- Confirm a destructive action with `ConfirmSheet`, never the system's
+  `confirmationDialog` or `alert`. A sheet that asks for text follows the
+  same shape (`AssistantRenameSheet`): `SheetButtonStyle` buttons and
+  `sheetHeight` so it is as tall as its words.
+- A chat is renamed and deleted from its card in the list: the "…" button
+  or a long press. Sure chats go through `PATCH` and `DELETE
+  /api/v1/chats/:id`; on-device chats through `LocalAssistantHistory`.
+- Chat is the one screen with the wordmark's green on a control:
+  `SureTheme.chat` for what the person says and for Send, `chatReply` for
+  replies. A reply on its way is a small three-dot bubble.
+- Chat opens on a chat, not on the list: a new one, or the open one if it
+  was used in the last ten minutes (`AssistantStore.resumeWindow`, checked
+  each time the tab or the app comes forward). "Chats" in the top bar is
+  the list; picking one comes back with it open. The tab bar stays.
+  The list is cards, not rows: one card a chat, grouped by the day it was
+  last used, with both sources in one timeline and a tag for where each
+  lives. No dividers or chevrons.
+- Settings has one way in, the row in More. No gear on the tab screens.
+  Settings is drawn in the app's look (`MoreSection`, `DestinationRow`), not
+  a `Form`: Sure server (status, address, API key closed until asked for),
+  Subscription, Appearance (app icon), Privacy, Log Out. Wallet sync is in Accounts, with the
+  accounts it sends.
+- Content that is on its way is a ghost: `LoadingLines` (`.lines` for a
+  card, `.rows` for a list), which carries `shimmer()`. No spinners in the
+  page.
+- How fresh the data is gets said once, for the whole app: the sync capsule
+  above the tab bar (`SyncStatusAccessory`, from
+  `FinanceDataStore.syncStatus`). It shows only when Sure is offline, a
+  refresh failed, sync is paused or sign-in is needed, and opens
+  `SyncStatusSheet` when tapped. Screens carry no "Updated …",
+  "Downloaded …" or "couldn’t be refreshed" text of their own; a `Notice`
+  in the page is only for a read that failed with nothing to show.
+- A transaction row opens `TransactionDetailView`. Lists of transactions are
+  `TransactionRows`, which makes each row a link; do not place a bare
+  `TransactionRow` in a list. What the detail screen can say comes from
+  `FinanceTransaction.detail`, filled by each source's mapper.
+- Transactions are changed through `TransactionEditingStore`, which is in the
+  environment only while a Sure server is connected. New is a toolbar button
+  on a Sure list, Edit one on the detail screen; both open
+  `TransactionEditorView`. The Category row on the detail screen and a long
+  press on a row move a transaction to another category. After a write the
+  store hands a `TransactionChange` to every open list
+  (`TransactionHistoryStoreFactory.apply`), which follows in place instead of
+  loading again, so a pushed screen stays up.
+- Accounts lists Sure's bank connections with when each last synced
+  (`BankConnectionsSection`). Sure syncs per connection and does not say
+  which accounts a connection feeds, so no sync time is shown on an account.
+- Bills (`App/Features/Bills`) are Sure's recurring transactions. A bill is
+  paid when `BillSchedule` finds its payment among this month's
+  transactions, not when Sure says so: Sure's own record can lag the bank
+  feed. A bill Sure has not spotted is added with New, in
+  `BillEditorView`. Suggested payments are tracked from the Suggested screen; a tracked
+  one is stopped from its detail screen, behind a `ConfirmSheet`.
+- Investments (`App/Features/Investments`) is reached from More and exists
+  only while a Sure server is connected (`\.investmentsStore`). It lists
+  what each account holds on the latest day Sure has holdings for it, then
+  the trades of the last year. "Open" beside an account's name shows that
+  account alone (`InvestmentAccountView`), read with Sure's account filter.
+- Sure sends a holding's and a trade's price and value as formatted text.
+  Show them as they are: never parse them, and never add holdings up. Only
+  share counts and `SecurityPrice.amount` are numbers.
+- A holding opens `HoldingDetailView`: the security's facts and ninety days
+  of its prices, in the currency of the latest price. A trade opens
+  `TradeDetailView`, with Edit in the toolbar and Delete behind a
+  `ConfirmSheet`. New and Edit are `TradeEditorView`; the app writes buys and
+  sells only.
+- A bill is edited and deleted from its detail screen: Edit in the top bar
+  opens `BillEditorView` with the bill, Delete sits behind a `ConfirmSheet`.
+  Sure's update takes the day, the next expected date, the status, autopay,
+  the payment link and notes, but not the name, amount or account, so those
+  three are shown but not offered for change. After
+  either write `BillsStore` redraws its lists in place from the server's
+  answer instead of loading again, so the pushed screen stays up.
+- Rules (`App/Features/Rules`) is a row in More. It lists Sure's rules in
+  plain words (`RuleWording`), each rule's runs on its detail screen, and
+  every run under Run history. It is read-only: rules are made in Sure on
+  the web. A condition or action kind `RuleWording` does not know is shown
+  as Sure wrote it, never dropped.
+- Plan shows a Whole month card (`BudgetOverviewCard`) under the summary:
+  income, the month's budget, all spending and what no category has been
+  given, read live from `GET /api/v1/budgets/{id}`. When that read fails the
+  card is left out; the budget itself has its own notice.
+- A Sure account's transactions screen has a "Balance and values" toolbar
+  button (`AccountValuesLink`, put on by `AccountsView`). It opens
+  `AccountValuesView`: the balance day by day from `/api/v1/balances` in the
+  account's own currency, and the values recorded for it, added with New
+  value and corrected by tapping one (`AccountValuationEditorView`). Wallet
+  accounts do not get the button. Sure has no call to delete a valuation.
+- A liability's balance line is turned once, in `AccountValuesStore`, so
+  debt reads below zero like the account's card. A valuation is shown as
+  Sure wrote it and is entered as what is owed.
+- Sync status is a row in More, shown only with a Sure server
+  (`SyncStatusView`): the last sync, `BankConnectionsSection`, and the
+  recent syncs. It is read-only and read live, with no "sync now". Sure's
+  OpenAPI document has no call that starts a sync. Its code has `POST
+  /api/v1/sync`, which syncs the whole family and runs every active rule;
+  the app does not use it (issue #57).
+- A new account is made from sign-in: "Create an account" opens
+  `SignUpView`, a setup step on iPhone and iPad and a pushed screen in the
+  Mac's sign-in sheet. It checks Sure's password rule before sending.
+- A single sign-on Sure does not recognise opens
+  `SSOOnboardingHandoffView` in place of sign-in: make a new account when
+  the server allows it, or sign in once to the existing one to link it.
+- Settings has an Account section while a Sure server is connected
+  (`AccountSettingsSection`, from `\.accountManagement`): turn on AI, reset
+  the household's data, delete the account. Reset and delete each sit
+  behind a `ConfirmSheet` that says what is lost. Nothing changes until
+  Sure answers, and a deleted account ends in the same sign-out as Log Out.
+- Tags (`TagsView`, in More) are Sure's tags: added, renamed and deleted
+  through `TagsStore`, the delete behind a `ConfirmSheet`. A rename or delete
+  is passed to open lists as a `TagChange`
+  (`TransactionHistoryStoreFactory.apply`), like a `TransactionChange`.
+- A Sure transaction's Merchant and Tags rows on the detail screen open
+  `TransactionMerchantSheet` and `TransactionTagsSheet`; the editor pushes
+  the same pickers and sends what changed with Save. Sure takes new
+  merchants only as a CSV file, so the app picks from the list and adds
+  none, and it cannot clear a merchant. `TransactionDetail.merchantID` and
+  `tagIDs` are what make these rows editable.
+- "New category…" sits at the end of every category menu
+  (`TransactionCategoryChoices`, the editor). A name is asked for with
+  `NameEntrySheet`, which stays up until the server takes it.
+- Transfers (`App/Features/Transfers`, in More) lists what Sure has matched
+  and what was marked as not a transfer. Read only: Sure documents no write
+  for them.
+- Imports and Exports (`App/Features/Imports`, `App/Features/Exports`) are
+  rows in More under "Your data", for a connected Sure server only. An
+  import is a CSV of transactions or a Sure export (NDJSON), picked with the
+  system file picker and read off the main actor. Sure checks the file
+  first (preflight) and the screen shows its answer; changing a setting
+  discards that answer. Nothing is imported until the person confirms in a
+  `ConfirmSheet`. A Sure export goes up in ordered parts
+  (`ImportChunker`, never splitting a line) under one session identifier,
+  so sending again carries on instead of starting over.
+- An export is asked for, watched with `TransferPollingPolicy` (bounded,
+  injected sleep, stopped when the screen is left), then downloaded and
+  handed to `ShareLink`. Sure answers the download with a redirect: the
+  file is fetched from there without the credentials sent to Sure
+  (`RedirectLocationHTTPDataTransport`). The file is the person's
+  financial data: it waits in `TemporaryExportFileStore`, is never logged,
+  and is removed when the screen is left, on another download and when the
+  session changes.
+
+## Wallet on the device
+
+- Explicitly authorized FinanceKit accounts remain visible alongside Sure
+  accounts, marked with the Apple Wallet icon and an on-device label.
+- Local access is independent of Sure login, logout, connectivity, and
+  subscription state. Check system authorization on launch and foreground, and
+  remove revoked accounts.
+- Wallet spending summaries remain a separate preview before the first
+  successful Sure connection and after logout, never a
+  connected/offline/suspended reporting fallback.
+- Uploading Wallet records requires separate explicit sync consent. In setup,
+  allowing Wallet on the server path is that consent, and the step says so.
+
+## Local ledger
+
+- The local ledger is the on-device store of financial records. It belongs to
+  the device, not to a Sure session: logout, entitlement loss, and a server
+  change must not erase or alter it. Keep its file outside the
+  `am.sure.insights` directory that logout removes.
+- Features read and write it through the `LocalLedger` protocol. Only
+  `WalletLedgerImporter` writes Wallet records, and it saves each set of changes
+  together with its checkpoint.
+- Match Wallet records by Wallet's identifier and never delete by absence. A
+  missing account, a narrower authorization, or an incomplete read removes
+  nothing.
+- Never mirror the ledger to CloudKit or send its contents anywhere without the
+  explicit upload consent that Wallet sync already requires.
+- A change to a stored property needs a new versioned schema and a migration
+  stage, with a test that opens a store written by the previous version.
+- See `Docs/LocalLedger.md` for the current scope and known limits.
+
 ## SwiftUI and platform support
 
 - Support the deployment targets in `Project.json`: iOS 18, macOS 15, and
-  watchOS 11. This repository currently builds with the Apple 26.2 SDKs; do not
-  use SDK 27 APIs.
+  watchOS 11. The background extension alone targets iOS 26. CI builds with
+  Xcode 26.2, so do not use SDK 27 APIs even when a newer Xcode is installed.
 - Guard newer platform APIs with the appropriate availability checks and keep
   substantial platform-specific implementations in separate files rather than
   large conditional-compilation blocks.
@@ -307,7 +614,8 @@ protocols are for meaningful seams and alternate implementations.
   localized user-facing strings, and complete accessibility labels/hints.
 - Reuse `DesignSystem` tokens/components before adding hard-coded colors,
   spacing, or duplicate control shapes. Promote a reusable component when a
-  second real use appears, not in anticipation of one.
+  second real use appears, not in anticipation of one. A line of a form is
+  a `FormRow` inside a `rowGroup()`, as in the transaction and bill forms.
 - Use spring-based SwiftUI animation and `sensoryFeedback` where feedback adds
   meaning. Respect Reduce Motion and avoid animation as the only indication of
   state.
@@ -344,11 +652,9 @@ protocols are for meaningful seams and alternate implementations.
 ## Build and validation
 
 Release versions come from `MARKETING_VERSION` in `Project.json` (`YYYY.M`).
-Keep the app and Watch aligned and update both when starting a new month's release.
-Generated Info.plists, upload metadata, and CI must use that same configured value;
-never rewrite `CFBundleShortVersionString` during a build. CI validates the version
-with `.github/scripts/app_version.rb` and freezes matching `SURE_APP_VERSION` for
-build-number lookup and archiving. Build numbers remain independent.
+Keep the app, the Watch app, and the FinanceKit extension aligned, and never
+rewrite `CFBundleShortVersionString` during a build. Build numbers remain
+independent. `Docs/Releasing.md` has the rest, with the CI jobs and TestFlight.
 
 Generate the project after changing `Project.json` or source layout:
 
@@ -377,7 +683,8 @@ were not run without clearly stating why.
 
 When adding a source directory, target, or test target, update
 `.github/workflows/bitrig-native.yml` path filters and jobs. CI must observe
-changes under `App/**`, `Shared/**`, `Watch/**`, `Tests/**`, and `Project.json`.
+changes under `App/**`, `Packages/**`, `FinanceKitBackground/**`, `Shared/**`,
+`Watch/**`, `Tests/**`, and `Project.json`.
 
 Validate in proportion to the change:
 
@@ -400,7 +707,9 @@ Validate in proportion to the change:
 - Comments should explain an invariant, compatibility constraint, privacy
   boundary, or non-obvious tradeoff—not restate the code.
 - Update `README.md` and this file when build steps, supported platforms,
-  architectural boundaries, or upstream contract policy changes.
+  architectural boundaries, or upstream contract policy changes. Keep each
+  subject in one document under `Docs/` and link to it instead of restating
+  it; add new documents to `Docs/README.md`.
 
 ## Incremental migration rule
 
