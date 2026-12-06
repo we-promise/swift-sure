@@ -4,7 +4,6 @@ import SwiftUI
 /// transactions and what Sure has flagged.
 struct OverviewView: View {
   @Environment(\.scenePhase) private var scenePhase
-  @Environment(\.horizontalSizeClass) private var sizeClass
   @State private var showsAccounts = false
   var data: FinanceDataStore
   var hasSyncAccess: Bool
@@ -39,10 +38,6 @@ struct OverviewView: View {
       .screenBackground()
       .titleInPage("Home")
       .toolbar {
-        // Beside Refresh where the bar holds it; under the title elsewhere.
-        if PageTitle.isInBar(sizeClass), let lastUpdated = data.lastUpdated {
-          PlainToolbarItem(placement: .primaryAction) { UpdatedLabel(date: lastUpdated) }
-        }
         ToolbarItem(placement: .primaryAction) {
           Button("Refresh", systemImage: "arrow.clockwise") {
             Task { await refresh() }
@@ -74,13 +69,9 @@ struct OverviewView: View {
     _ = await (finance, spending)
   }
 
+  // How fresh the data is lives in the app's sync capsule, not on the page.
   private var header: some View {
-    VStack(alignment: .leading, spacing: 2) {
-      PageTitle("Home")
-      if !PageTitle.isInBar(sizeClass), let lastUpdated = data.lastUpdated {
-        UpdatedLabel(date: lastUpdated)
-      }
-    }
+    PageTitle("Home")
   }
 
   @ViewBuilder
@@ -115,11 +106,7 @@ struct OverviewView: View {
 
   @ViewBuilder
   private var loaded: some View {
-    if (data.accountsError != nil && !data.accounts.isEmpty)
-        || (data.transactionsError != nil && !data.transactions.isEmpty) {
-      Notice("Some data couldn’t be refreshed. Showing the last loaded values.", kind: .warning)
-    }
-    NetWorthCard(sheet: data.balanceSheet, isStale: data.balanceSheetError != nil)
+    NetWorthCard(sheet: data.balanceSheet)
     SpendingComparisonCard(store: spendingComparison)
     MonthSummaryCard(data: data)
     latestTransactions
@@ -158,12 +145,6 @@ struct OverviewView: View {
         TransactionRows(
           transactions: Array(transactions.prefix(5)), siblings: data.transactions, showsDate: true
         )
-        if isDownloaded {
-          Text("Downloaded earlier. Refresh to check for newer ones.")
-            .font(SureTheme.small)
-            .foregroundStyle(SureTheme.muted)
-            .padding(.horizontal, 4)
-        }
       }
     }
   }

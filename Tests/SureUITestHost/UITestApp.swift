@@ -35,7 +35,7 @@ struct UITestApp: App {
     client.holdsInsightDismissal = scenario.contains("pending")
     client.showInsights = scenario.hasPrefix("insight-dismissal")
     client.showsActivity = scenario == "activity"
-    client.showsFinances = scenario == "home" || scenario == "plan"
+    client.showsFinances = scenario == "home" || scenario == "plan" || scenario == "home-offline"
     client.showInsights = client.showInsights || client.showsFinances
     self.connection = connection; self.client = client; self.wallet = wallet
     finance = FinanceDataStore(connection: connection, client: client, calendar: .current,
@@ -118,7 +118,7 @@ struct UITestApp: App {
           }
           Tab("Chat", systemImage: "bubble.left.and.bubble.right") { Text("Chat fixture") }
         }
-      } else if scenario == "home" || scenario == "plan" {
+      } else if scenario == "home" || scenario == "plan" || scenario == "home-offline" {
         let accounts = AccountsView(data: finance,
           hasSyncAccess: connection.isConfigured, appleCardConnection: wallet,
           transactionHistoryStoreFactory: factory, localTransactionHistoryStoreFactory: factory)
@@ -127,10 +127,21 @@ struct UITestApp: App {
             OverviewView(data: finance, hasSyncAccess: connection.isConfigured, spendingComparison: comparison,
               refreshWalletAccess: {}, notificationManager: FixtureInsightNotifications(),
               transactionHistoryStoreFactory: factory, accounts: accounts)
+              .syncStatusAccessory(finance.syncStatus, hiddenKind: .constant(nil),
+                retry: { await finance.refresh() }, showDetails: {})
           }
           Tab("Plan", systemImage: "calendar", value: AppSection.plan) {
             PlanView(data: finance, hasSyncAccess: connection.isConfigured)
+              .syncStatusAccessory(finance.syncStatus, hiddenKind: .constant(nil),
+                retry: { await finance.refresh() }, showDetails: {})
           }
+        }
+        .task {
+          // Loads once, then loses the server, so the sync capsule shows.
+          guard scenario == "home-offline" else { return }
+          await finance.refresh()
+          client.isOffline = true
+          await finance.refresh()
         }
       } else if scenario.hasPrefix("connection-routing") {
         FixtureConnectionRouting(subscriptionAccess: subscriptionAccess, connection: sureConnection,
@@ -377,7 +388,10 @@ private final class FixtureClient: FinanceDataClient, TransactionHistoryClient, 
   private var failFirst: Bool
   private var syncedWallet: Bool
   init(failFirst: Bool, syncedWallet: Bool = false) { self.failFirst = failFirst; self.syncedWallet = syncedWallet }
+  /// Every read after this fails as if Sure were unreachable.
+  var isOffline = false
   func fetchAccounts() async throws -> [FinanceAccount] {
+    if isOffline { throw DataFailure.offline }
     if syncedWallet {
       return [.init(id: UUID(uuidString: "00000000-0000-4000-8000-000000000002")!, name: "Synchronized Apple Card",
         institution: "Institution unavailable", kind: .credit,
@@ -393,6 +407,7 @@ private final class FixtureClient: FinanceDataClient, TransactionHistoryClient, 
   var showsFinances = false
   func fetchBalanceSheet() async throws -> BalanceSheetRecord {
     guard showsFinances else { throw DataFailure.unavailable }
+    if isOffline { throw DataFailure.offline }
     return FixtureFinances.balanceSheet
   }
   func fetchTransactions(in dateWindow: TransactionDateWindow) async throws -> [FinanceTransaction] {

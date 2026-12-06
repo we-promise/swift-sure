@@ -32,6 +32,9 @@ struct ContentView: View {
   @AppStorage(WalletAccessCheck.storageKey) private var walletWasWorking = false
   /// What to present once the setup cover has come down.
   @State private var afterSetup: ConnectionPresentation?
+  /// The kind of sync problem the person swiped away, hidden until it changes.
+  @State private var hiddenSyncKind: Int?
+  @State private var showsSyncDetails = false
 
   var body: some View {
     appTabs
@@ -191,6 +194,7 @@ struct ContentView: View {
           stopUsingWallet: { walletWasWorking = false }
         )
         .id(connection.sessionGeneration)
+        .modifier(syncStatus)
       }
 
       Tab("Activity", image: "TabActivity", value: .activity) {
@@ -200,6 +204,7 @@ struct ContentView: View {
             usesSure: connection.connectedServerURL != nil,
             walletAccounts: appleCardConnection.accounts.count
           ))
+          .modifier(syncStatus)
       }
 
       Tab("Plan", image: "TabPlan", value: .plan) {
@@ -210,6 +215,7 @@ struct ContentView: View {
           )
         )
           .id(connection.sessionGeneration)
+          .modifier(syncStatus)
       }
 
       Tab("Chat", image: "TabChat", value: .chat) {
@@ -227,11 +233,44 @@ struct ContentView: View {
       Tab("More", image: "TabMore", value: .more) {
         MoreView(connection: connection, hasSyncAccess: hasBackendAccess, accounts: accountsView)
           .id(connection.sessionGeneration)
+          .modifier(syncStatus)
       }
     }
     .tabViewStyle(.sidebarAdaptable)
     .modifier(TabBarMinimizeModifier())
+    .sheet(isPresented: $showsSyncDetails) {
+      SyncStatusSheet(status: financeData.syncStatus, retry: retrySync, fix: fixSync)
+    }
+    .onChange(of: financeData.syncStatus.isCurrent) { _, isCurrent in
+      // A problem that comes back after a clean read is news again.
+      if isCurrent { hiddenSyncKind = nil }
+    }
     .modifier(TabSwipeNavigationModifier { selection = selection.moving(by: $0) })
+  }
+
+  /// Chat is left out: it is not Sure's financial data, and its composer
+  /// sits where the capsule would.
+  private var syncStatus: SyncStatusAccessory {
+    SyncStatusAccessory(
+      status: financeData.syncStatus, hiddenKind: $hiddenSyncKind,
+      retry: retrySync, showDetails: { showsSyncDetails = true }
+    )
+  }
+
+  private func retrySync() async {
+    async let finance: () = financeData.refresh()
+    async let spending: () = spendingComparison.refresh()
+    async let lists: () = transactionHistoryStoreFactory.reloadStores()
+    _ = await (finance, spending, lists)
+  }
+
+  private func fixSync(_ status: SyncStatus) {
+    switch status {
+    case .paused: connectionPresentation = .settings
+    case .signInNeeded:
+      if let startSetup { startSetup() } else { connectionPresentation = .signIn }
+    case .current, .offline, .behind: break
+    }
   }
 
   private var accountsView: AccountsView {

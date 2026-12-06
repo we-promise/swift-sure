@@ -66,9 +66,6 @@ struct PlanView: View {
           .frame(maxWidth: .infinity, alignment: .leading)
           .cardSurface()
       } else {
-        if data.budgetError != nil {
-          Notice("Budget couldn’t be refreshed. Showing the last loaded values.", kind: .warning)
-        }
         BudgetSummaryCard(totals: BudgetTotals(categories: data.budgets))
         categories
       }

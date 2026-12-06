@@ -36,7 +36,6 @@ struct TransactionsView: View {
           PageTitle(verbatim: store.scope.navigationTitle)
         }
         if let account { balanceCard(account) }
-        if store.showingDownloadedData { downloadedNote }
         heading
         content
       }
@@ -100,18 +99,6 @@ struct TransactionsView: View {
     .frame(maxWidth: .infinity, alignment: .leading)
     .cardSurface()
     .accessibilityElement(children: .combine)
-  }
-
-  private var downloadedNote: some View {
-    VStack(alignment: .leading, spacing: 2) {
-      Text("Downloaded transactions")
-      if let window = store.downloadedWindow {
-        Text("\(FinanceFormatters.fullDate(window.startDate)) – \(FinanceFormatters.fullDate(window.endDate))")
-      }
-    }
-    .font(SureTheme.small)
-    .foregroundStyle(SureTheme.muted)
-    .padding(.horizontal, 4)
   }
 
   private var heading: some View {

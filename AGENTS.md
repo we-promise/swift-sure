@@ -351,8 +351,8 @@ protocols are for meaningful seams and alternate implementations.
 - A card is a `cardSurface()`. A group of rows or a card that needs a name gets
   a `SectionHeading` above it. Figures inside a card are `FigureRow`s, a
   headline amount is `MoneyText`, and an amount against a limit is a `PaceBar`.
-- States are quiet: `LoadingLines` while loading, `Notice` for what failed or
-  is stale, one line of muted text for nothing to show, and `SureServerRow`
+- States are quiet: `LoadingLines` while loading, `Notice` for what failed
+  with nothing to show, one line of muted text for nothing to show, and `SureServerRow`
   where a Sure server is missing. No `ContentUnavailableView` on these screens.
 - A tab that is empty without a Sure server sells the server instead of
   showing a row. Plan does this with `PlanSetupView`: first run's lake, a
@@ -445,9 +445,13 @@ protocols are for meaningful seams and alternate implementations.
 - Content that is on its way is a ghost: `LoadingLines` (`.lines` for a
   card, `.rows` for a list), which carries `shimmer()`. No spinners in the
   page.
-- "Updated …" is `UpdatedLabel`: "Updated now" for ten seconds, then how
-  long ago. On Home it sits left of Refresh in the top bar on a narrow
-  iPhone and under the title on wide screens.
+- How fresh the data is gets said once, for the whole app: the sync capsule
+  above the tab bar (`SyncStatusAccessory`, from
+  `FinanceDataStore.syncStatus`). It shows only when Sure is offline, a
+  refresh failed, sync is paused or sign-in is needed, and opens
+  `SyncStatusSheet` when tapped. Screens carry no "Updated …",
+  "Downloaded …" or "couldn’t be refreshed" text of their own; a `Notice`
+  in the page is only for a read that failed with nothing to show.
 - A transaction row opens `TransactionDetailView`. Lists of transactions are
   `TransactionRows`, which makes each row a link; do not place a bare
   `TransactionRow` in a list. What the detail screen can say comes from

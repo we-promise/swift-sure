@@ -244,8 +244,6 @@ struct AccountsView: View {
     case .loaded:
       if let message = data.accountsError, data.accounts.isEmpty {
         Notice(message, retry: { await data.refresh() })
-      } else if data.accountsError != nil {
-        Notice("Accounts couldn’t be refreshed. Showing the last loaded data.", kind: .warning)
       } else if isEmpty, !showsWalletRow {
         Text("No accounts yet.")
           .font(SureTheme.small)

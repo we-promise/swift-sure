@@ -37,6 +37,14 @@ final class TransactionHistoryStoreFactory {
     stores.forEach { $0.value?.apply(change) }
   }
 
+  /// Loads every open list again, after Sure was unreachable.
+  func reloadStores() async {
+    stores.removeAll { $0.value == nil }
+    for store in stores.compactMap(\.value) where store.state == .loaded {
+      await store.load()
+    }
+  }
+
   private struct WeakStore {
     weak var value: TransactionHistoryStore?
   }

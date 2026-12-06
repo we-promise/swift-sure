@@ -4,7 +4,6 @@ import SwiftUI
 struct NetWorthCard: View {
   var sheet: BalanceSheetRecord?
   /// True when the last refresh failed and the figures are the earlier ones.
-  var isStale: Bool
 
   var body: some View {
     VStack(alignment: .leading, spacing: 16) {
@@ -44,10 +43,6 @@ struct NetWorthCard: View {
           legend(color: SureTheme.accent, label: "Assets", value: sheet.assets)
           legend(color: SureTheme.track, label: "Debts", value: sheet.liabilities)
         }
-      }
-      if isStale {
-        Notice("Net worth couldn’t be refreshed.", kind: .warning)
-          .padding(.horizontal, -4)
       }
     }
     .frame(maxWidth: .infinity, alignment: .leading)

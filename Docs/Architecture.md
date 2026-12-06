@@ -68,6 +68,13 @@ Authentication, scope, malformed-response, validation, and server errors remain
 distinct. Each resource exposes typed failure, source, and fetch date. A partial
 refresh does not make other resources appear newly fetched.
 
+Screens do not report freshness themselves. `FinanceDataStore.syncStatus`
+folds the resources that hold data into one `SyncStatus` (current, offline,
+behind, paused, sign-in needed, with the age of the oldest shown data), and
+`SyncStatusAccessory` shows it once as a capsule above the tab bar on Home,
+Activity, Plan and More. Retry there refreshes the finance data and reloads
+every open transaction list.
+
 ## Financial state
 
 `FinanceResource` owns one resource's value and loading/failure/freshness state.

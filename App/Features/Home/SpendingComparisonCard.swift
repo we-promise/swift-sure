@@ -61,18 +61,6 @@ struct SpendingComparisonCard: View {
         Label("Wallet spending · On this device", systemImage: "wallet.bifold")
           .font(SureTheme.small)
           .foregroundStyle(SureTheme.muted)
-      } else if store.metadata?.source == .cache {
-        Label {
-          if let date = store.metadata?.fetchedAt {
-            Text("Downloaded from Sure \(date, format: .dateTime.month().day().hour().minute())")
-          } else {
-            Text("Downloaded from Sure")
-          }
-        } icon: {
-          Image(systemName: "internaldrive")
-        }
-        .font(SureTheme.small)
-        .foregroundStyle(SureTheme.muted)
       }
     }
     .frame(maxWidth: .infinity, alignment: .leading)

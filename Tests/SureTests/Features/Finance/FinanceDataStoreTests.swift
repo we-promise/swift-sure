@@ -52,6 +52,21 @@ struct FinanceDataStoreTests {
     #expect(store.budgetsResource.failure == nil)
   }
 
+  @Test("Sync status is current after a clean refresh and names a failed one")
+  func syncStatus() async {
+    let client = FinanceReadFake()
+    let store = makeStore(client)
+    #expect(store.syncStatus == .current)
+    await store.refresh()
+    #expect(store.syncStatus == .current)
+    client.accountsFailure = SureAPIError.unauthorized
+    await store.refresh()
+    #expect(store.syncStatus == .signInNeeded)
+    client.accountsFailure = nil
+    await store.refresh()
+    #expect(store.syncStatus == .current)
+  }
+
   @Test("Budget failures report the safe reason and whether downloaded data remains")
   func budgetFailureDiagnostics() async {
     let client = FinanceReadFake()
