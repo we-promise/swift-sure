@@ -44,14 +44,17 @@ struct SetupView: View {
       if let onboarding = connection.pendingSSOOnboarding {
         SSOOnboardingHandoffView(
           context: onboarding,
-          signInWithPasskey: { Task { await connection.signInWithPasskey() } },
+          connection: connection,
           goBack: connection.cancelSSOOnboarding
         )
       } else {
-        SetupSignInStep(connection: connection, providers: store.providers, leading: leading, showOtherWays: showOtherWays)
+        SetupSignInStep(connection: connection, providers: store.providers, leading: leading, showOtherWays: showOtherWays,
+          showSignUp: store.showSignUp)
       }
     case .secondFactor:
       SetupSecondFactorStep(connection: connection)
+    case .signUp:
+      SignUpView(connection: connection, leading: leading)
     case .wallet:
       SetupWalletStep(store: store)
     case .walletCheck:

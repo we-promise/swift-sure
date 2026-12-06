@@ -18,6 +18,8 @@ final class SetupStore {
 
   enum Step: Equatable, Sendable {
     case subscribe, server, signIn, secondFactor, wallet, walletCheck, notifications, importing
+    /// A new account on the server, reached from sign-in.
+    case signUp
   }
 
   /// Where iOS stands on Wallet for this app. It only ever asks once: after
@@ -109,7 +111,7 @@ final class SetupStore {
   var canGoBack: Bool {
     guard !isBusy, step != firstStep else { return false }
     // Never back to the paywall: by the server step it is paid for.
-    return step == .signIn || step == .secondFactor
+    return step == .signIn || step == .secondFactor || step == .signUp
   }
 
   var items: [SetupImportItem] {
@@ -194,8 +196,14 @@ final class SetupStore {
     if !required, step == .secondFactor { step = .signIn }
   }
 
+  /// From sign-in to making a new account instead.
+  func showSignUp() {
+    guard step == .signIn, !isBusy else { return }
+    step = .signUp
+  }
+
   func signedIn() {
-    guard step == .signIn || step == .secondFactor || step == .server else { return }
+    guard step == .signIn || step == .secondFactor || step == .server || step == .signUp else { return }
     guard environment.hasAccess() else { return }
     step = environment.walletCanBeAsked() ? .wallet : .notifications
   }
@@ -204,7 +212,7 @@ final class SetupStore {
     guard canGoBack else { return }
     switch step {
     case .signIn: step = .server
-    case .secondFactor: step = .signIn
+    case .secondFactor, .signUp: step = .signIn
     default: break
     }
   }

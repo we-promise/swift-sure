@@ -11,6 +11,7 @@ struct ConnectionSettingsView: View {
   var telemetryBuildDetails = TelemetryBuildDetails(postHogProjectToken: nil, sentryDSN: nil)
   var diagnostics: (any DiagnosticsControlling)? = nil
   var wallet: AppleCardConnectionStore? = nil
+  @Environment(\.accountManagement) private var accountManagement
   @State private var showsAPIKey = false
 
   var body: some View {
@@ -35,6 +36,13 @@ struct ConnectionSettingsView: View {
           }
           appearance
           privacy
+          if connection.isConfigured, let accountManagement {
+            AccountSettingsSection(
+              store: accountManagement,
+              serverName: connection.connectedServerURL?.host ?? connection.serverDisplayName
+            )
+            .disabled(connection.status == .connecting)
+          }
           if connection.canLogOut { logOut }
         }
         .frame(maxWidth: 640, alignment: .leading)
@@ -267,7 +275,7 @@ struct ConnectionSettingsView: View {
         .contentShape(.rect)
     }
     .buttonStyle(RowButtonStyle())
-    .disabled(connection.status == .connecting)
+    .disabled(connection.status == .connecting || accountManagement?.isBusy == true)
     .rowGroup()
     .padding(.top, 8)
   }
