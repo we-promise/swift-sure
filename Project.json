@@ -103,6 +103,11 @@
             "name" : "Upload local iOS Debug symbols to Sentry",
             "script" : "\"${PROJECT_DIR}/Scripts/upload_local_sentry_symbols.sh\"",
             "settingsTarget" : "Sure"
+          },
+          {
+            "name" : "Report local build to Tuist",
+            "script" : "/bin/sh \"${PROJECT_DIR}/Scripts/report_tuist_build.sh\"",
+            "settingsTarget" : "Sure"
           }
         ],
         "coverageTargets" : [
@@ -243,6 +248,13 @@
       },
       "platform" : "watchOS",
       "scheme" : {
+        "postActions" : [
+          {
+            "name" : "Report local build to Tuist",
+            "script" : "/bin/sh \"${PROJECT_DIR}/Scripts/report_tuist_build.sh\"",
+            "settingsTarget" : "Sure Watch"
+          }
+        ],
         "coverageTargets" : [
           "Sure Watch"
         ],

@@ -655,6 +655,8 @@ Release versions come from `MARKETING_VERSION` in `Project.json` (`YYYY.M`).
 Keep the app, the Watch app, and the FinanceKit extension aligned, and never
 rewrite `CFBundleShortVersionString` during a build. Build numbers remain
 independent. `Docs/Releasing.md` has the rest, with the CI jobs and TestFlight.
+It also describes optional Tuist Build Insights for the generated schemes and
+CI builds.
 
 Generate the project after changing `Project.json` or source layout:
 
