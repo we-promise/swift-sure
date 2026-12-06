@@ -23,6 +23,8 @@ struct ContentView: View {
   var investments: InvestmentsStore? = nil
   var rules: RulesStore? = nil
   var budgetOverview: BudgetOverviewStore? = nil
+  var accountValues: AccountValuesStoreFactory? = nil
+  var syncStatus: SyncStatusStore? = nil
   var makeAssistantMessageID: () -> UUID
   var now: () -> Date
   var serverProviders: (String) async -> [SSOProvider]? = { _ in [] }
@@ -172,12 +174,15 @@ struct ContentView: View {
       .environment(\.investmentsStore, connection.connectedServerURL == nil ? nil : investments)
       .environment(\.rulesStore, connection.connectedServerURL == nil ? nil : rules)
       .environment(\.budgetOverviewStore, connection.connectedServerURL == nil ? nil : budgetOverview)
+      .environment(\.accountValues, connection.connectedServerURL == nil ? nil : accountValues)
+      .environment(\.syncStatus, connection.connectedServerURL == nil ? nil : syncStatus)
       .onChange(of: connection.sessionGeneration) {
         bills?.reset()
         bankConnections?.reset()
         investments?.reset()
         rules?.reset()
         budgetOverview?.reset()
+        syncStatus?.reset()
       }
   }
 

@@ -112,6 +112,7 @@ struct AccountsView: View {
     let factory = row.source == .wallet ? localTransactionHistoryStoreFactory : transactionHistoryStoreFactory
     return NavigationLink {
       TransactionsView(store: factory.makeStore(for: .account(id: row.id, name: row.name)), account: row)
+        .modifier(AccountValuesLink(account: row))
     } label: {
       AccountRow(row: row)
     }

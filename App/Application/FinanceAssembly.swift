@@ -17,6 +17,8 @@ struct FinanceAssembly {
   let investments: InvestmentsStore
   let rules: RulesStore
   let budgetOverview: BudgetOverviewStore
+  let accountValues: AccountValuesStoreFactory
+  let syncStatus: SyncStatusStore
   /// Nil when the ledger file could not be opened.
   let localLedger: (any LocalLedger)?
 
@@ -115,6 +117,11 @@ struct FinanceAssembly {
       didChange: { Task { await financeData.refresh() } })
     rules = RulesStore(client: repository, accounts: { financeData.accounts })
     budgetOverview = BudgetOverviewStore(client: repository)
+    accountValues = AccountValuesStoreFactory(client: repository, calendar: .autoupdatingCurrent, now: { .now },
+      accounts: { financeData.accounts },
+      // A recorded value moves the account's balance and net worth.
+      didChange: { Task { await financeData.refresh() } })
+    syncStatus = SyncStatusStore(client: repository)
     remoteAssistant = repository
     self.localLedger = localLedger
     self.financeData = financeData
