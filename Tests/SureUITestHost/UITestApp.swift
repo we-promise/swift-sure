@@ -17,6 +17,7 @@ struct UITestApp: App {
   private let subscriptionAccess: SubscriptionAccessStore
   private let sureConnection: SureConnection
   private let telemetryBuildDetails: TelemetryBuildDetails
+  private let bankConnections: BankConnectionsStore?
 
   init() {
     #if os(iOS)
@@ -63,6 +64,8 @@ struct UITestApp: App {
       postHogProjectToken: "phc_ui_fixture",
       sentryDSN: URL(string: "https://publickey@o1.ingest.example/42")
     )
+    bankConnections = scenario == "accounts-connections"
+      ? BankConnectionsStore(client: FixtureBankConnections()) : nil
     if scenario.hasPrefix("sign-in-progress") || scenario.hasPrefix("sign-in-mfa") { sureConnection.prepareDemoSignIn() }
   }
 
@@ -166,7 +169,8 @@ struct UITestApp: App {
             NavigationStack {
               AccountsView(data: finance,
                 hasSyncAccess: connection.isConfigured, appleCardConnection: wallet,
-                transactionHistoryStoreFactory: factory, localTransactionHistoryStoreFactory: factory)
+                transactionHistoryStoreFactory: factory, localTransactionHistoryStoreFactory: factory,
+                bankConnections: bankConnections)
             }
           }
           Tab("Spending", systemImage: "chart.xyaxis.line") {

@@ -170,6 +170,10 @@ struct SureAPIClient {
   func setBill(id: UUID, tracked: Bool) async throws {
     try await RecurringTransactionsAPIClient(transport: transport).setTracked(tracked, id: id)
   }
+
+  func fetchBankConnections() async throws -> [BankConnection] {
+    try await ProviderConnectionsAPIClient(transport: transport).fetchAll()
+  }
 }
 
-extension SureAPIClient: FinanceDataClient, RemoteAssistantClient, TransactionHistoryClient, TransactionEditingClient, BillsClient { }
+extension SureAPIClient: FinanceDataClient, RemoteAssistantClient, TransactionHistoryClient, TransactionEditingClient, BillsClient, BankConnectionsClient { }

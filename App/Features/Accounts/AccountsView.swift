@@ -10,6 +10,8 @@ struct AccountsView: View {
   var localTransactionHistoryStoreFactory: TransactionHistoryStoreFactory
   /// Sends Wallet's accounts to the Sure server; nil where that is not built.
   var walletSync: FinanceKitSyncStore? = nil
+  /// When each bank feed last synced; nil without a Sure server.
+  var bankConnections: BankConnectionsStore? = nil
 
   private var listing: AccountsListing {
     AccountsListing(
@@ -41,6 +43,10 @@ struct AccountsView: View {
       await appleCardConnection.refresh()
       if data.state == .idle { await data.refresh() }
     }
+    .task(id: scenePhase) {
+      guard scenePhase == .active, let bankConnections else { return }
+      await bankConnections.load()
+    }
   }
 
   @ViewBuilder
@@ -49,6 +55,7 @@ struct AccountsView: View {
     ForEach(listing.sections) { section in
       sectionView(section)
     }
+    if let bankConnections { BankConnectionsSection(store: bankConnections) }
     if showsWalletRow { walletRow }
     walletSyncRow
     status(isEmpty: listing.sections.isEmpty)

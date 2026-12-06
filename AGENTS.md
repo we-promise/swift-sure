@@ -460,6 +460,9 @@ protocols are for meaningful seams and alternate implementations.
   store hands a `TransactionChange` to every open list
   (`TransactionHistoryStoreFactory.apply`), which follows in place instead of
   loading again, so a pushed screen stays up.
+- Accounts lists Sure's bank connections with when each last synced
+  (`BankConnectionsSection`). Sure syncs per connection and does not say
+  which accounts a connection feeds, so no sync time is shown on an account.
 - Bills (`App/Features/Bills`) are Sure's recurring transactions. A bill is
   paid when `BillSchedule` finds its payment among this month's
   transactions, not when Sure says so: Sure's own record can lag the bank

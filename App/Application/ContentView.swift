@@ -19,6 +19,7 @@ struct ContentView: View {
   /// Nil where nothing can be written, as in the UI test host.
   var transactionEditing: TransactionEditingStore? = nil
   var bills: BillsStore? = nil
+  var bankConnections: BankConnectionsStore? = nil
   var makeAssistantMessageID: () -> UUID
   var now: () -> Date
   var serverProviders: (String) async -> [SSOProvider]? = { _ in [] }
@@ -162,7 +163,10 @@ struct ContentView: View {
       // Transactions are changed, and bills kept, on a Sure server only.
       .environment(\.transactionEditing, connection.connectedServerURL == nil ? nil : transactionEditing)
       .environment(\.billsStore, connection.connectedServerURL == nil ? nil : bills)
-      .onChange(of: connection.sessionGeneration) { bills?.reset() }
+      .onChange(of: connection.sessionGeneration) {
+        bills?.reset()
+        bankConnections?.reset()
+      }
   }
 
   /// Sure's accounts and Wallet's, by identifier.
@@ -237,7 +241,8 @@ struct ContentView: View {
       appleCardConnection: appleCardConnection,
       transactionHistoryStoreFactory: transactionHistoryStoreFactory,
       localTransactionHistoryStoreFactory: localTransactionHistoryStoreFactory,
-      walletSync: financeKitSync
+      walletSync: financeKitSync,
+      bankConnections: connection.connectedServerURL == nil ? nil : bankConnections
     )
   }
 

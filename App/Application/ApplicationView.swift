@@ -38,6 +38,7 @@ struct ApplicationView: View {
       localTransactionHistoryStoreFactory: finance.localTransactionHistoryStoreFactory,
       transactionEditing: finance.transactionEditing,
       bills: finance.bills,
+      bankConnections: finance.bankConnections,
       makeAssistantMessageID: { UUID() },
       now: { .now },
       serverProviders: { await services.serverProbe.providers(at: $0) },

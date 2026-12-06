@@ -75,6 +75,23 @@ All of this is in the pinned OpenAPI document.
   the `read_write` scope). The app says so instead of "not available".
 - Inline sanitized fixtures in `LedgerWritesAPIClientTests` cover these.
 
+## Bank connection sync times
+
+- Accounts shows when each bank feed last synced, from `GET
+  /api/v1/provider_connections` (read scope). The response is one unpaginated
+  `data` array.
+- Sure syncs a connection as a whole and reports only how many accounts it
+  feeds, not which. The time is therefore shown per connection, never against
+  an account. `AccountDetail.updated_at` changes on any edit, so it is not a
+  sync time.
+- `sync.last_synced_at` is when the last sync finished. `requires_update`
+  means the bank needs signing in again, which the app cannot do; it
+  outranks `sync.syncing`. A `latest.status` of `failed` or `stale` is a
+  failed sync. A connection with `scheduled_for_deletion` is left out.
+- Read live, never cached: a downloaded copy could show a failed bank as
+  fine. A 403 or 404 hides the section.
+- Fixtures: `provider-connections-success`, `-empty` and `-malformed`.
+
 ## Password second-factor authentication
 
 The pinned `Api::V1::AuthController#login` responds with HTTP 401 and

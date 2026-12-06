@@ -3,10 +3,10 @@ import SureKit
 
 /// Session policy sits above endpoints; the transport still enforces every network permit.
 @MainActor
-final class CachedFinanceRepository: RemoteAssistantClient, FinanceDataClient, TransactionHistoryClient, CashFlowProviding, SpendingComparisonClient, TransactionEditingClient, BillsClient {
+final class CachedFinanceRepository: RemoteAssistantClient, FinanceDataClient, TransactionHistoryClient, CashFlowProviding, SpendingComparisonClient, TransactionEditingClient, BillsClient, BankConnectionsClient {
   private let base: any FinanceDataClient
   private let remote: (any RemoteAssistantClient)?
-  private let writes: (any TransactionEditingClient & BillsClient)?
+  private let writes: (any TransactionEditingClient & BillsClient & BankConnectionsClient)?
   private let history: any TransactionHistoryClient
   private let summaries: any CashFlowProviding
   private let cache: ServerReadCache
@@ -25,7 +25,7 @@ final class CachedFinanceRepository: RemoteAssistantClient, FinanceDataClient, T
        summaries: any CashFlowProviding, cache: ServerReadCache, gate: BackendAccessGate,
        identity: @escaping () -> (URL, String)?, now: @escaping () -> Date,
        legacySnapshotURL: URL? = nil, legacyResponsesURL: URL? = nil, remote: (any RemoteAssistantClient)? = nil,
-       writes: (any TransactionEditingClient & BillsClient)? = nil) {
+       writes: (any TransactionEditingClient & BillsClient & BankConnectionsClient)? = nil) {
     self.remote = remote; self.writes = writes
     self.base = base; self.history = history; self.summaries = summaries
     self.cache = cache; self.gate = gate; self.identity = identity; self.now = now
@@ -89,8 +89,11 @@ final class CachedFinanceRepository: RemoteAssistantClient, FinanceDataClient, T
   func fetchBills() async throws -> [Bill] { try await live { try await $0.fetchBills() } }
   func createBill(_ draft: BillDraft) async throws -> Bill { try await live { try await $0.createBill(draft) } }
   func setBill(id: UUID, tracked: Bool) async throws { try await live { try await $0.setBill(id: id, tracked: tracked) } }
+  // Sync times are read live too: a downloaded copy would claim a bank
+  // looked fine when it may have failed since.
+  func fetchBankConnections() async throws -> [BankConnection] { try await live { try await $0.fetchBankConnections() } }
 
-  private func live<Value>(_ call: (any TransactionEditingClient & BillsClient) async throws -> Value) async throws -> Value {
+  private func live<Value>(_ call: (any TransactionEditingClient & BillsClient & BankConnectionsClient) async throws -> Value) async throws -> Value {
     guard let writes else { throw DataFailure.unavailable }
     guard identity() != nil else { throw DataFailure.authentication }
     let permit = try gate.permit(for: identity()?.0)

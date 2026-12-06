@@ -51,7 +51,8 @@ Transaction keys include the account and both inclusive dates; partial paginatio
 never becomes a complete cached window. A small latest-window reference allows
 older downloads to reopen with their actual coverage dates when the rolling
 window has advanced; it never claims the new requested window is complete.
-Successful empty reads replace deleted
+Bank connection sync times are read live and never cached (see
+[SureContractBaseline.md](SureContractBaseline.md)). Successful empty reads replace deleted
 server records. Disk-write failure does not discard a successful live response.
 
 Cache namespaces bind normalized server URL and committed connection ID. Logout
