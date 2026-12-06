@@ -46,6 +46,7 @@ struct ApplicationView: View {
       syncHistory: finance.syncStatus,
       tags: finance.tags,
       transfers: finance.transfers,
+      dataTransfer: finance.dataTransfer,
       makeAssistantMessageID: { UUID() },
       now: { .now },
       serverProviders: { await services.serverProbe.providers(at: $0) },

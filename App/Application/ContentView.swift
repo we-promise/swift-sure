@@ -27,6 +27,7 @@ struct ContentView: View {
   var syncHistory: SyncStatusStore? = nil
   var tags: TagsStore? = nil
   var transfers: TransfersStore? = nil
+  var dataTransfer: DataTransferAssembly? = nil
   var makeAssistantMessageID: () -> UUID
   var now: () -> Date
   var serverProviders: (String) async -> [SSOProvider]? = { _ in [] }
@@ -180,6 +181,7 @@ struct ContentView: View {
       .environment(\.syncStatus, connection.connectedServerURL == nil ? nil : syncHistory)
       .environment(\.tagsStore, connection.connectedServerURL == nil ? nil : tags)
       .environment(\.transfersStore, connection.connectedServerURL == nil ? nil : transfers)
+      .dataTransfer(connection.connectedServerURL == nil ? nil : dataTransfer)
       .onChange(of: connection.sessionGeneration) {
         bills?.reset()
         bankConnections?.reset()
@@ -189,6 +191,7 @@ struct ContentView: View {
         syncHistory?.reset()
         tags?.reset()
         transfers?.reset()
+        dataTransfer?.reset()
       }
   }
 
