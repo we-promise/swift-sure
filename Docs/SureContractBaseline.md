@@ -311,3 +311,36 @@ on 2026-11-07, after the general pin above. A server without it rejects the
 write and the insight stays. See [dismissing an insight](InsightAcknowledgment.md).
 A `204` commits the dismissal; rejected or unsupported writes never become local
 successes. Existing `active`/`read` insight-list fixtures remain unchanged.
+
+## Account values and sync status
+
+Read from the OpenAPI document as of 2026-12-05. Everything here is read and
+written live, never cached.
+
+- Balance history is `GET /api/v1/balances` with `account_id`, `currency`
+  (the account's own), `start_date` and `end_date`, every page. A point is
+  `balance_cents` on its `date`. A record for another account, another
+  currency or a day outside the window fails the read. Sure holds debt as a
+  positive balance; the app turns it once for display.
+- Recorded values are `GET /api/v1/valuations` with `account_id`, every
+  page. `Valuation.amount` is documented only as a string and has no
+  minor-unit field. A bare number is read exactly; anything else is shown
+  as Sure wrote it and is never parsed, because its separators depend on
+  the currency. An edit of such a value starts from an empty amount.
+- A value is recorded with `POST /api/v1/valuations` (`valuation.account_id`,
+  `amount`, `date`, and `notes` when there is one). 201 and 200 are both
+  success. `upsert` only changes the status code and is not sent.
+- A value is corrected with `PATCH /api/v1/valuations/:id`. Sure wants
+  `amount` and `date` together, so both are always sent, with `notes` (empty
+  to clear it). There is no documented way to delete a valuation.
+- `GET /api/v1/accounts/:id` returns the same `AccountDetail` as the list,
+  so the app does not call it.
+- Sync status is `GET /api/v1/syncs/latest` (`data` is null before the first
+  sync) and the first page of `GET /api/v1/syncs` at `per_page=100`, whose
+  pagination is under `meta`. The history only grows, so later pages are not
+  walked; the screen says when Sure has more. The document does not state
+  the list's order: the app sorts the page by `created_at`. A status outside
+  `pending`, `syncing`, `completed`, `failed`, `stale` fails the read. Syncs
+  with a `parent_id` are left out of the list when their parents are on it.
+- No operation starts a sync, so the app has no "sync now".
+- Inline sanitized fixtures in `AccountValuesAPIClientTests` cover these.

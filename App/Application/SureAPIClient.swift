@@ -174,6 +174,30 @@ struct SureAPIClient {
   func fetchBankConnections() async throws -> [BankConnection] {
     try await ProviderConnectionsAPIClient(transport: transport).fetchAll()
   }
+
+  func fetchValuations(accountID: UUID) async throws -> [AccountValuation] {
+    try await ValuationsAPIClient(transport: transport).fetchAll(accountID: accountID)
+  }
+
+  func createValuation(_ draft: AccountValuationDraft, accountID: UUID) async throws -> AccountValuation {
+    try await ValuationsAPIClient(transport: transport).create(draft, accountID: accountID)
+  }
+
+  func updateValuation(id: UUID, _ draft: AccountValuationDraft, accountID: UUID) async throws -> AccountValuation {
+    try await ValuationsAPIClient(transport: transport).update(id: id, draft, accountID: accountID)
+  }
+
+  func fetchBalances(_ request: AccountBalanceRequest) async throws -> [AccountBalancePoint] {
+    try await BalancesAPIClient(transport: transport).fetchAll(request)
+  }
+
+  func fetchLatestSync() async throws -> SyncRecord? {
+    try await SyncsAPIClient(transport: transport).fetchLatest()
+  }
+
+  func fetchRecentSyncs() async throws -> SyncHistoryPage {
+    try await SyncsAPIClient(transport: transport).fetchRecent()
+  }
 }
 
 extension SureAPIClient: FinanceDataClient, RemoteAssistantClient, TransactionHistoryClient, TransactionEditingClient, BillsClient, BankConnectionsClient { }

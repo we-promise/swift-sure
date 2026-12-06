@@ -469,6 +469,19 @@ protocols are for meaningful seams and alternate implementations.
   feed. A bill Sure has not spotted is added with New, in
   `BillEditorView`. Suggested payments are tracked from the Suggested screen; a tracked
   one is stopped from its detail screen, behind a `ConfirmSheet`.
+- A Sure account's transactions screen has a "Balance and values" toolbar
+  button (`AccountValuesLink`, put on by `AccountsView`). It opens
+  `AccountValuesView`: the balance day by day from `/api/v1/balances` in the
+  account's own currency, and the values recorded for it, added with New
+  value and corrected by tapping one (`AccountValuationEditorView`). Wallet
+  accounts do not get the button. Sure has no call to delete a valuation.
+- A liability's balance line is turned once, in `AccountValuesStore`, so
+  debt reads below zero like the account's card. A valuation is shown as
+  Sure wrote it and is entered as what is owed.
+- Sync status is a row in More, shown only with a Sure server
+  (`SyncStatusView`): the last sync, `BankConnectionsSection`, and the
+  recent syncs. It is read-only and read live; Sure's API cannot start a
+  sync, so there is no "sync now".
 
 ## Wallet on the device
 

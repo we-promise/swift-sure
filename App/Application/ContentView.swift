@@ -20,6 +20,8 @@ struct ContentView: View {
   var transactionEditing: TransactionEditingStore? = nil
   var bills: BillsStore? = nil
   var bankConnections: BankConnectionsStore? = nil
+  var accountValues: AccountValuesStoreFactory? = nil
+  var syncStatus: SyncStatusStore? = nil
   var makeAssistantMessageID: () -> UUID
   var now: () -> Date
   var serverProviders: (String) async -> [SSOProvider]? = { _ in [] }
@@ -163,9 +165,12 @@ struct ContentView: View {
       // Transactions are changed, and bills kept, on a Sure server only.
       .environment(\.transactionEditing, connection.connectedServerURL == nil ? nil : transactionEditing)
       .environment(\.billsStore, connection.connectedServerURL == nil ? nil : bills)
+      .environment(\.accountValues, connection.connectedServerURL == nil ? nil : accountValues)
+      .environment(\.syncStatus, connection.connectedServerURL == nil ? nil : syncStatus)
       .onChange(of: connection.sessionGeneration) {
         bills?.reset()
         bankConnections?.reset()
+        syncStatus?.reset()
       }
   }
 

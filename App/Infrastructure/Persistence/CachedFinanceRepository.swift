@@ -105,6 +105,15 @@ final class CachedFinanceRepository: RemoteAssistantClient, FinanceDataClient, T
     return value
   }
 
+  /// The same live path for account values and sync status, whose calls are
+  /// in `CachedFinanceRepository+AccountValues.swift`.
+  func liveAccountValues<Value>(_ call: (any AccountValuesClient & SyncStatusClient) async throws -> Value) async throws -> Value {
+    try await live { writes -> Value in
+      guard let client = writes as? (any AccountValuesClient & SyncStatusClient) else { throw DataFailure.unavailable }
+      return try await call(client)
+    }
+  }
+
   func fetchBalanceSheet() async throws -> BalanceSheetRecord {
     try await resource("balance-sheet", get: { try await base.fetchBalanceSheet() },
       put: { $0.balanceSheet = $1 }, take: { guard let value = $0.balanceSheet else { throw DataFailure.malformed }; return value })

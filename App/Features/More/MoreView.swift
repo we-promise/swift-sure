@@ -5,6 +5,7 @@ import SwiftUI
 struct MoreView: View {
   @Environment(\.showConnectionSettings) private var showConnectionSettings
   @Environment(\.showSignIn) private var showSignIn
+  @Environment(\.syncStatus) private var syncStatus
   var connection: SureConnection
   var hasSyncAccess: Bool
   var accounts: AccountsView
@@ -24,6 +25,14 @@ struct MoreView: View {
               BillsView(hasSyncAccess: hasSyncAccess)
             } label: {
               DestinationRow(title: "Bills", detail: "What is due and what repeats", systemImage: "calendar")
+            }
+            // Only Sure syncs, so the row is there only with a Sure server.
+            if let syncStatus {
+              NavigationLink {
+                SyncStatusView(store: syncStatus, bankConnections: accounts.bankConnections)
+              } label: {
+                DestinationRow(title: "Sync status", detail: "When Sure last fetched fresh data", systemImage: "arrow.triangle.2.circlepath")
+              }
             }
           }
           // A connected server is managed in Settings; only the way in is here.
