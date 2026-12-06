@@ -100,8 +100,9 @@ exporting to App Store Connect. When `SURE_SENTRY_DSN` is set, also set a
 `swift-sure` Sentry project and CI symbol-upload permission. The workflow uses
 Sentry's DE endpoint. A fork can set the `SENTRY_URL`, `SENTRY_ORG` and
 `SENTRY_PROJECT` repository variables instead. A DSN without an upload token,
-or an archive without dSYMs, fails the release before upload. With no DSN the
-symbol step is skipped.
+an archive without dSYMs, or any other failure in the symbol step raises a
+GitHub Actions warning and the TestFlight upload carries on; that build may
+lack symbolication in Sentry. With no DSN the symbol step is skipped.
 
 **Bitrig TestFlight.** Bitrig uploads do not run that step. Save the matching
 archive's dSYMs and upload them with `sentry-cli debug-files upload`.

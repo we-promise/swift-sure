@@ -51,6 +51,7 @@ jobs:
         run: |
           ruby Scripts/next_testflight_build_number_test.rb
           ruby Scripts/app_version_test.rb
+          ruby Scripts/prepare_testflight_signing_test.rb
           sh Scripts/upload_local_sentry_symbols_test.sh
 
       - name: Install XcodeGen and SwiftLint
@@ -268,9 +269,6 @@ jobs:
       - name: Install XcodeGen
         run: brew install xcodegen
 
-      - name: Generate Xcode project
-        run: xcodegen generate --spec Project.json
-
       - name: Install signing credentials
         env:
           APPLE_DISTRIBUTION_CERTIFICATE_BASE64: ${{ secrets.APPLE_DISTRIBUTION_CERTIFICATE_BASE64 }}
@@ -299,6 +297,14 @@ jobs:
             "$keychain_path"
           security list-keychains -d user -s "$keychain_path"
 
+          fingerprint="$(security find-identity -v -p codesigning "$keychain_path" |
+            awk '/"Apple Distribution:|"iPhone Distribution:/ { print $2 }')"
+          if [[ ! "$fingerprint" =~ ^[0-9A-F]{40}$ ]]; then
+            echo "::error::The .p12 must contain one valid Apple Distribution identity with its private key."
+            exit 1
+          fi
+          printf 'DISTRIBUTION_CERTIFICATE_SHA1=%s\n' "$fingerprint" >> "$GITHUB_ENV"
+
       - name: Determine next TestFlight build number
         env:
           APP_BUNDLE_ID: am.sure.insights
@@ -313,6 +319,21 @@ jobs:
           echo "BUILD_NUMBER=$build_number" >> "$GITHUB_ENV"
           echo "Using TestFlight build number $build_number for version $marketing_version."
 
+      - name: Prepare App Store signing and generate Xcode project
+        env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          APP_STORE_CONNECT_PRIVATE_KEY_PATH: ${{ runner.temp }}/AuthKey_${{ secrets.APP_STORE_CONNECT_KEY_ID }}.p8
+        run: |
+          release_entitlements="$RUNNER_TEMP/TestFlight.entitlements"
+          release_project="$RUNNER_TEMP/TestFlightProject.json"
+          export_json="$RUNNER_TEMP/TestFlightExportOptions.json"
+          plutil -replace aps-environment -string production -o "$release_entitlements" App/iOS.entitlements
+          ruby Scripts/prepare_testflight_signing.rb "$release_project" "$export_json" "$release_entitlements"
+          plutil -convert xml1 -o "$RUNNER_TEMP/ExportOptions.plist" "$export_json"
+          xcodegen generate --spec "$release_project" --project-root . --project .
+
       - name: Set build number
         run: |
           /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $BUILD_NUMBER" App/Info.plist
@@ -320,9 +341,6 @@ jobs:
 
       - name: Archive app
         env:
-          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
-          APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
           # Optional on purpose: an unset telemetry credential makes that SDK a
           # no-op rather than failing the release, so neither is in the
           # required-credentials check above.
@@ -342,11 +360,6 @@ jobs:
             -destination 'generic/platform=iOS' \
             -archivePath "$RUNNER_TEMP/Sure.xcarchive" \
             -derivedDataPath "$RUNNER_TEMP/DerivedData-testflight" \
-            -allowProvisioningUpdates \
-            -authenticationKeyPath "$RUNNER_TEMP/AuthKey_${APP_STORE_CONNECT_KEY_ID}.p8" \
-            -authenticationKeyID "$APP_STORE_CONNECT_KEY_ID" \
-            -authenticationKeyIssuerID "$APP_STORE_CONNECT_ISSUER_ID" \
-            DEVELOPMENT_TEAM="$APPLE_TEAM_ID" \
             CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
             SURE_APP_VERSION="$SURE_APP_VERSION" \
             SURE_SENTRY_DSN="$SURE_SENTRY_DSN" \
@@ -354,6 +367,8 @@ jobs:
             clean archive
 
       - name: Upload iOS debug symbols to Sentry
+        id: sentry_symbols
+        continue-on-error: true
         env:
           SURE_SENTRY_DSN: ${{ secrets.SURE_SENTRY_DSN }}
           SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
@@ -366,37 +381,37 @@ jobs:
             exit 0
           fi
           if [ -z "$SENTRY_AUTH_TOKEN" ]; then
-            echo "::error::SENTRY_AUTH_TOKEN is required to upload symbols when SURE_SENTRY_DSN is configured."
+            echo "SENTRY_AUTH_TOKEN is required to upload symbols when SURE_SENTRY_DSN is configured."
             exit 1
           fi
           symbols_path="$RUNNER_TEMP/Sure.xcarchive/dSYMs"
           if [ ! -d "$symbols_path" ]; then
-            echo "::error::The archive contains no dSYMs at $symbols_path."
+            echo "The archive contains no dSYMs at $symbols_path."
             exit 1
           fi
-          brew install getsentry/tools/sentry-cli
-          sentry-cli debug-files upload --wait "$symbols_path"
+          sentry_cli="$RUNNER_TEMP/sentry-cli"
+          curl --fail --silent --show-error --location --retry 3 \
+            --output "$sentry_cli" \
+            https://downloads.sentry-cdn.com/sentry-cli/3.8.2/sentry-cli-Darwin-universal
+          # SHA-256 published by Sentry for this release's macOS binary.
+          printf '%s  %s\n' '2d1b118fa46960ba5e8e0cca9a6e197366905776a0ddc5a89c7d05a3908b77db' "$sentry_cli" | shasum -a 256 -c -
+          chmod +x "$sentry_cli"
+          "$sentry_cli" debug-files upload --wait "$symbols_path"
+
+      - name: Report Sentry symbol upload failure
+        if: steps.sentry_symbols.outcome == 'failure'
+        run: echo "::warning title=Sentry debug symbols::Symbol upload failed. TestFlight upload will continue."
 
       - name: Upload archive to App Store Connect
         env:
-          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
           APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
           APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
         run: |
-          export_options_path="$RUNNER_TEMP/ExportOptions.plist"
-          plutil -create xml1 "$export_options_path"
-          /usr/libexec/PlistBuddy -c "Add :method string app-store-connect" "$export_options_path"
-          /usr/libexec/PlistBuddy -c "Add :destination string upload" "$export_options_path"
-          /usr/libexec/PlistBuddy -c "Add :signingStyle string automatic" "$export_options_path"
-          /usr/libexec/PlistBuddy -c "Add :teamID string $APPLE_TEAM_ID" "$export_options_path"
-          /usr/libexec/PlistBuddy -c "Add :manageAppVersionAndBuildNumber bool false" "$export_options_path"
-          /usr/libexec/PlistBuddy -c "Add :uploadSymbols bool true" "$export_options_path"
-
           xcodebuild \
             -exportArchive \
             -archivePath "$RUNNER_TEMP/Sure.xcarchive" \
             -exportPath "$RUNNER_TEMP/TestFlightExport" \
-            -exportOptionsPlist "$export_options_path" \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" \
             -allowProvisioningUpdates \
             -authenticationKeyPath "$RUNNER_TEMP/AuthKey_${APP_STORE_CONNECT_KEY_ID}.p8" \
             -authenticationKeyID "$APP_STORE_CONNECT_KEY_ID" \

@@ -51,8 +51,11 @@ The workflow needs these GitHub Actions secrets:
 | `APP_STORE_CONNECT_PRIVATE_KEY_BASE64` | The App Store Connect API `.p8` private key, base64-encoded. |
 
 The API key must be able to manage signing assets and upload builds for bundle
-ID `am.sure.insights`. Credentials are imported into a keychain that exists
-only on the runner and is removed after the deployment job.
+ID `am.sure.insights`. The distribution identity is imported into a keychain
+that exists only on the runner. The workflow uses the API key to find or create
+App Store provisioning profiles for the app, the Watch app and the FinanceKit
+extension with that certificate, and the archive and export use those
+profiles. The deployment job removes the keychain and the private key files.
 
 Two optional secrets turn on telemetry in the archive:
 `SURE_POSTHOG_PROJECT_TOKEN` ([Analytics.md](Analytics.md)) and
