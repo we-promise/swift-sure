@@ -386,8 +386,14 @@ jobs:
             echo "::error::The archive contains no dSYMs at $symbols_path."
             exit 1
           fi
-          brew install getsentry/tools/sentry-cli
-          sentry-cli debug-files upload --wait "$symbols_path"
+          sentry_cli="$RUNNER_TEMP/sentry-cli"
+          curl --fail --silent --show-error --location --retry 3 \
+            --output "$sentry_cli" \
+            https://downloads.sentry-cdn.com/sentry-cli/3.8.2/sentry-cli-Darwin-universal
+          # SHA-256 published by Sentry for this release's macOS binary.
+          printf '%s  %s\n' '2d1b118fa46960ba5e8e0cca9a6e197366905776a0ddc5a89c7d05a3908b77db' "$sentry_cli" | shasum -a 256 -c -
+          chmod +x "$sentry_cli"
+          "$sentry_cli" debug-files upload --wait "$symbols_path"
 
       - name: Upload archive to App Store Connect
         env:
