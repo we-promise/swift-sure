@@ -6,6 +6,7 @@ struct PlanView: View {
   var hasSyncAccess: Bool
   /// What connecting a Sure server costs, for the screen shown without one.
   var serverOffer: FirstRunServerOffer = .unknown
+  @Environment(\.budgetOverviewStore) private var overview
 
   /// With no Sure server there is no budget to show, so the tab sells one.
   private var needsServer: Bool {
@@ -27,6 +28,8 @@ struct PlanView: View {
     .task {
       if data.state == .idle { await data.refresh() }
     }
+    // Read each time the tab comes forward: spending moves between visits.
+    .task { await overview?.load() }
   }
 
   private var budget: some View {
@@ -42,7 +45,10 @@ struct PlanView: View {
     }
     .screenBackground()
     .titleInPage("Plan")
-    .refreshable { await data.refresh() }
+    .refreshable {
+      await data.refresh()
+      await overview?.load()
+    }
   }
 
   @ViewBuilder
@@ -67,6 +73,9 @@ struct PlanView: View {
           .cardSurface()
       } else {
         BudgetSummaryCard(totals: BudgetTotals(categories: data.budgets))
+        if let figures = overview?.overview {
+          BudgetOverviewCard(overview: figures)
+        }
         categories
       }
     }

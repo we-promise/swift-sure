@@ -357,3 +357,52 @@ holdings and trades still show.
 - All of it is read live, never cached. A 403 on a write means the
   credential can only read.
 - Inline sanitized fixtures in `InvestmentsAPIClientTests` cover these.
+### Bill edits, rules and the budget overview
+
+Checked against the OpenAPI document on 2026-12-05. All three are live reads
+and writes through `CachedFinanceRepository`: nothing here is cached, and
+nothing is shown ahead of the server's answer.
+
+- **Bill edit.** `PATCH /api/v1/recurring_transactions/{id}` documents six
+  fields: `status` (already used to track and stop tracking),
+  `expected_day_of_month`, `next_expected_date`, `payment_url`, `autopay` and
+  `notes`. It does not take the name, amount, currency or account, so the
+  editor shows those without offering them for change. Only changed fields are
+  sent. A new day is sent with the `next_expected_date` that follows from it.
+  Emptied notes are sent as `null`; an emptied link as an empty string, which
+  is how the description says to clear it. The `200` answer is the bill and
+  replaces the one on screen.
+- **Bill delete.** `DELETE /api/v1/recurring_transactions/{id}` answers `200`
+  with a message. `403` is a credential without write scope and `404` a bill
+  that is already gone; both are reported and the list is left as it was.
+- **Rules.** `GET /api/v1/rules`, `GET /api/v1/rules/{id}` and
+  `GET /api/v1/rule_runs` (optionally with `rule_id`) are read on every page
+  at `per_page=100`. These collections carry their page block under `meta`
+  (`current_page`, `total_pages`, `total_count`, `per_page`), not under
+  `pagination`; an empty collection may report zero pages or one.
+  `condition_type`, `operator` and `action_type` are plain strings in the
+  description with no list of values, so the client keeps them as written and
+  the wording for the kinds it knows is a presentation courtesy. An unknown
+  kind is shown with underscores as spaces. An unknown run `status` or
+  `execution_type` is kept as written too. Missing required fields, a negative
+  count or a run for a rule other than the one asked for fail the read. The
+  description has no rule writes and the app makes none. `GET /api/v1/rule_runs/{id}` is not used: the list carries the
+  same record.
+- **Names for rules.** A rule stores a category, merchant or tag by ID. The
+  names come from `GET /api/v1/categories` (paginated),
+  `GET /api/v1/merchants` and `GET /api/v1/tags` (both plain arrays). Any of
+  the three that cannot be read is left out and the rule is worded without
+  that name; this is the one deliberate degraded read here, and
+  `RulesAPIClientTests` covers it.
+- **Budget overview.** The Plan tab already reads each category through
+  `/api/v1/budget_categories/{id}` (see above). What it lacked is on
+  `GET /api/v1/budgets/{id}`: `expected_income_cents`, `actual_income_cents`,
+  `budgeted_spending_cents`, `actual_spending_cents` and
+  `available_to_allocate_cents`. None is required by the description, so each
+  is optional and a missing one is left off the card, not shown as zero.
+  Values keep the server's sign; a negative amount left to allocate is worded
+  as categories having been given more than the budget. `rolled_over_amount`
+  and `available_to_spend` on a budget category are not shown: they would
+  change the cached budget record for a detail the category rows do not need.
+  The description has no budget writes and the app adds none.
+

@@ -62,6 +62,35 @@ struct RecurringTransactionsAPIClient {
     ))
   }
 
+  /// Changes the fields Sure lets a client change and answers with the bill
+  /// as the server now has it.
+  func update(id: UUID, _ changes: BillChanges) async throws -> Bill {
+    let response = try await transport.send(APIRequest<RecurringTransactionDTO>(
+      method: .patch,
+      pathComponents: ["api", "v1", "recurring_transactions", id.uuidString.lowercased()],
+      body: RecurringTransactionUpdateDTO(recurringTransaction: .init(
+        expectedDayOfMonth: changes.dayOfMonth,
+        nextExpectedDate: changes.nextExpectedDate,
+        paymentURL: changes.paymentLink,
+        autopay: changes.autopay,
+        notes: changes.notes
+      )),
+      expectedStatusCodes: [200],
+      forbiddenResponse: .authorization
+    ))
+    return try Self.map(response)
+  }
+
+  func delete(id: UUID) async throws {
+    // Sure answers with a message; only that it worked matters here.
+    try await transport.send(APIRequest<Void>(
+      method: .delete,
+      pathComponents: ["api", "v1", "recurring_transactions", id.uuidString.lowercased()],
+      expectedStatusCodes: [200],
+      forbiddenResponse: .authorization
+    ))
+  }
+
   private static func map(_ dto: RecurringTransactionDTO) throws -> Bill {
     guard let currency = CurrencyCode(dto.currency),
           let status = Bill.Status(rawValue: dto.status),

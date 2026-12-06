@@ -364,3 +364,34 @@ extension CachedFinanceRepository: InvestmentsClient {
     }
   }
 }
+
+// Bill edits, rules and the budget overview: all live, none cached.
+extension CachedFinanceRepository: RulesClient, BudgetOverviewClient {
+  func updateBill(id: UUID, _ changes: BillChanges) async throws -> Bill {
+    try await live { try await $0.updateBill(id: id, changes) }
+  }
+  func deleteBill(id: UUID) async throws { try await live { try await $0.deleteBill(id: id) } }
+
+  func fetchRules() async throws -> [TransactionRule] { try await liveRules { try await $0.fetchRules() } }
+  func fetchRule(id: UUID) async throws -> TransactionRule { try await liveRules { try await $0.fetchRule(id: id) } }
+  func fetchRuleRuns(ruleID: UUID?) async throws -> [TransactionRuleRun] {
+    try await liveRules { try await $0.fetchRuleRuns(ruleID: ruleID) }
+  }
+  func fetchRuleNames() async throws -> [UUID: String] { try await liveRules { try await $0.fetchRuleNames() } }
+  func fetchBudgetOverview() async throws -> BudgetOverview? {
+    try await live { client in
+      guard let client = client as? any BudgetOverviewClient else { throw DataFailure.unavailable }
+      return try await client.fetchBudgetOverview()
+    }
+  }
+
+  // The live client is declared above by the protocols it had when this was
+  // written. Asking it for one more here keeps that declaration untouched; a
+  // client without rules reads as a server without them.
+  private func liveRules<Value>(_ call: (any RulesClient) async throws -> Value) async throws -> Value {
+    try await live { client in
+      guard let client = client as? any RulesClient else { throw DataFailure.unavailable }
+      return try await call(client)
+    }
+  }
+}

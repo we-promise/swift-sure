@@ -1,15 +1,28 @@
 import SwiftUI
 
-/// One bill: what it is, where it stands this month, and the way to start or
-/// stop tracking it.
+/// One bill: what it is, where it stands this month, and the ways to change
+/// it: track or stop tracking, edit, delete.
 struct BillDetailView: View {
   var store: BillsStore
-  var bill: Bill
-  /// Where it stands this month. Nil for suggestions and other schedules.
-  var status: BillStatus?
+  /// The bill as it was when the row was tapped.
+  var opened: Bill
+  /// Where it stood this month then. Nil for suggestions and other schedules.
+  var openedStatus: BillStatus?
 
   @Environment(\.dismiss) private var dismiss
   @State private var confirmingStop = false
+  @State private var confirmingDelete = false
+  @State private var isEditing = false
+
+  init(store: BillsStore, bill: Bill, status: BillStatus?) {
+    self.store = store
+    opened = bill
+    openedStatus = status
+  }
+
+  /// The store's copy, so an edit shows without leaving the screen.
+  private var bill: Bill { store.bill(opened.id) ?? opened }
+  private var status: BillStatus? { store.status(opened.id) ?? openedStatus }
 
   private var isChanging: Bool { store.changing.contains(bill.id) }
 
@@ -84,6 +97,28 @@ struct BillDetailView: View {
     #if os(iOS)
     .navigationBarTitleDisplayMode(.inline)
     #endif
+    .toolbar {
+      if bill.status != .suggested {
+        ToolbarItem(placement: .primaryAction) {
+          Button("Edit", systemImage: "pencil") { isEditing = true }
+            .disabled(isChanging)
+        }
+      }
+    }
+    .sheet(isPresented: $isEditing) {
+      BillEditorView(store: store, editing: bill)
+    }
+    .sheet(isPresented: $confirmingDelete) {
+      ConfirmSheet(
+        title: "Delete \(bill.name)?",
+        message: "It is removed from Sure and from your bills. Your transactions are not changed.",
+        action: "Delete bill"
+      ) {
+        Task {
+          if await store.delete(bill) { dismiss() }
+        }
+      }
+    }
     .sheet(isPresented: $confirmingStop) {
       ConfirmSheet(
         title: "Stop tracking \(bill.name)?",
@@ -133,11 +168,19 @@ struct BillDetailView: View {
       .buttonStyle(SheetButtonStyle(fill: SureTheme.primary, ink: SureTheme.onPrimary))
       .disabled(isChanging)
     } else if bill.status == .active {
-      Button(isChanging ? "Stopping…" : "Stop tracking") {
+      Button("Stop tracking") {
         confirmingStop = true
       }
       .buttonStyle(SheetButtonStyle(fill: SureTheme.surface, ink: SureTheme.negative))
       .disabled(isChanging)
+    }
+    if bill.status != .suggested {
+      Button("Delete bill") {
+        confirmingDelete = true
+      }
+      .buttonStyle(SheetButtonStyle(fill: SureTheme.surface, ink: SureTheme.negative))
+      .disabled(isChanging)
+      .accessibilityHint("Asks before deleting")
     }
   }
 }

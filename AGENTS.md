@@ -486,6 +486,21 @@ protocols are for meaningful seams and alternate implementations.
   `TradeDetailView`, with Edit in the toolbar and Delete behind a
   `ConfirmSheet`. New and Edit are `TradeEditorView`; the app writes buys and
   sells only.
+- A bill is edited and deleted from its detail screen: Edit in the top bar
+  opens `BillEditorView` with the bill, Delete sits behind a `ConfirmSheet`.
+  Sure's update takes only the day, autopay, the payment link and notes, so
+  the name, amount and account are shown but not offered for change. After
+  either write `BillsStore` redraws its lists in place from the server's
+  answer instead of loading again, so the pushed screen stays up.
+- Rules (`App/Features/Rules`) is a row in More. It lists Sure's rules in
+  plain words (`RuleWording`), each rule's runs on its detail screen, and
+  every run under Run history. It is read-only: rules are made in Sure on
+  the web. A condition or action kind `RuleWording` does not know is shown
+  as Sure wrote it, never dropped.
+- Plan shows a Whole month card (`BudgetOverviewCard`) under the summary:
+  income, the month's budget, all spending and what no category has been
+  given, read live from `GET /api/v1/budgets/{id}`. When that read fails the
+  card is left out; the budget itself has its own notice.
 
 ## Wallet on the device
 

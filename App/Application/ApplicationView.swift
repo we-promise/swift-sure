@@ -40,6 +40,8 @@ struct ApplicationView: View {
       bills: finance.bills,
       bankConnections: finance.bankConnections,
       investments: finance.investments,
+      rules: finance.rules,
+      budgetOverview: finance.budgetOverview,
       makeAssistantMessageID: { UUID() },
       now: { .now },
       serverProviders: { await services.serverProbe.providers(at: $0) },
