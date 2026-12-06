@@ -8,12 +8,9 @@ final class AssistantKeyboardUITests: XCTestCase {
     app.launchEnvironment["SURE_SCENARIO"] = "assistant-history"
     app.launch()
 
-    // The fixture is connected, so Sure's saved chat is listed and a new chat
-    // can choose who answers.
-    XCTAssertTrue(app.staticTexts["Budget planning"].waitForExistence(timeout: 10))
-    app.buttons["New chat"].tap()
+    // Chat opens on a new conversation; choose the device before sending.
     let starter = app.buttons["Which subscriptions am I paying for?"]
-    XCTAssertTrue(starter.waitForExistence(timeout: 5))
+    XCTAssertTrue(starter.waitForExistence(timeout: 10))
     app.buttons["Answer with"].tap()
     app.buttons["On this device"].tap()
     starter.tap()
@@ -40,8 +37,12 @@ final class AssistantKeyboardUITests: XCTestCase {
     XCTAssertEqual(composer.value as? String, "An unsent follow-up")
 
     // Back at the list, the chat that was just had is there to reopen.
-    app.navigationBars.buttons.element(boundBy: 0).tap()
-    XCTAssertTrue(app.staticTexts["On this device"].waitForExistence(timeout: 5))
+    app.buttons["Chats"].tap()
+    let localChat = app.buttons.matching(NSPredicate(
+      format: "identifier BEGINSWITH %@ AND label CONTAINS %@ AND label CONTAINS %@",
+      "assistant-history-", "Which subscriptions am I paying for?", "On this device"
+    )).firstMatch
+    XCTAssertTrue(localChat.waitForExistence(timeout: 5))
     XCTAssertTrue(app.tabBars.buttons["Assistant"].isHittable)
   }
 }

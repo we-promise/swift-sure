@@ -17,7 +17,6 @@ final class HomeAndPlanUITests: XCTestCase {
     XCTAssertTrue(app.staticTexts["Net worth, $48,210.37"].waitForExistence(timeout: 10))
     XCTAssertTrue(app.staticTexts["Assets, $61,455.12"].exists)
     XCTAssertTrue(app.staticTexts["Debts, $13,244.75"].exists)
-    XCTAssertTrue(app.buttons["Accounts, Balances and Apple Wallet"].exists)
 
     app.swipeUp()
     XCTAssertTrue(app.staticTexts["Income, +$3,203.12"].waitForExistence(timeout: 5))
@@ -26,6 +25,15 @@ final class HomeAndPlanUITests: XCTestCase {
     app.swipeUp()
     XCTAssertTrue(app.staticTexts["Latest transactions"].waitForExistence(timeout: 5))
     XCTAssertTrue(app.staticTexts["Insights"].exists)
+  }
+
+  func testMoreOpensAccounts() {
+    let app = launch("more")
+
+    let accounts = app.buttons["Accounts, Balances and Apple Wallet"]
+    XCTAssertTrue(accounts.waitForExistence(timeout: 10))
+    accounts.tap()
+    XCTAssertTrue(app.staticTexts["Accounts"].waitForExistence(timeout: 5))
   }
 
   func testPlanShowsWhatIsLeftAndFlagsACategoryOverItsBudget() {

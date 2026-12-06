@@ -28,6 +28,11 @@ pull requests that touch the app, and on pushes to `main`. It pins Xcode 26.2.
 | Watch unit tests | Runs the `Sure Watch` scheme's tests on a paired Watch simulator. |
 | Build | Unsigned builds for iPhone and iPad, Mac, and Apple Watch. |
 
+The UI host’s `assistant-history` scenario opens on a new chat; saved chats
+are reached through **Chats**. The `more` scenario covers **More → Accounts**,
+separately from Home’s financial-summary checks. Keyboard coverage retains
+two conversation turns, swipe-to-dismiss and preservation of an unsent draft.
+
 When a source directory, target or test target is added, add it to the
 workflow's path filters and jobs.
 

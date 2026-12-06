@@ -36,7 +36,7 @@ struct UITestApp: App {
     client.holdsInsightDismissal = scenario.contains("pending")
     client.showInsights = scenario.hasPrefix("insight-dismissal")
     client.showsActivity = scenario == "activity"
-    client.showsFinances = scenario == "home" || scenario == "plan" || scenario == "home-offline"
+    client.showsFinances = scenario == "home" || scenario == "plan" || scenario == "home-offline" || scenario == "more"
     client.showInsights = client.showInsights || client.showsFinances
     self.connection = connection; self.client = client; self.wallet = wallet
     finance = FinanceDataStore(connection: connection, client: client, calendar: .current,
@@ -119,11 +119,11 @@ struct UITestApp: App {
           }
           Tab("Chat", systemImage: "bubble.left.and.bubble.right") { Text("Chat fixture") }
         }
-      } else if scenario == "home" || scenario == "plan" || scenario == "home-offline" {
+      } else if scenario == "home" || scenario == "plan" || scenario == "home-offline" || scenario == "more" {
         let accounts = AccountsView(data: finance,
           hasSyncAccess: connection.isConfigured, appleCardConnection: wallet,
           transactionHistoryStoreFactory: factory, localTransactionHistoryStoreFactory: factory)
-        TabView(selection: .constant(scenario == "plan" ? AppSection.plan : .home)) {
+        TabView(selection: .constant(scenario == "plan" ? AppSection.plan : scenario == "more" ? .more : .home)) {
           Tab("Home", systemImage: "house", value: AppSection.home) {
             OverviewView(data: finance, hasSyncAccess: connection.isConfigured, spendingComparison: comparison,
               refreshWalletAccess: {}, notificationManager: FixtureInsightNotifications(),
@@ -135,6 +135,9 @@ struct UITestApp: App {
             PlanView(data: finance, hasSyncAccess: connection.isConfigured)
               .syncStatusAccessory(finance.syncStatus, hiddenKind: .constant(nil),
                 retry: { await finance.refresh() }, showDetails: { showsSyncDetails = true })
+          }
+          Tab("More", systemImage: "ellipsis", value: AppSection.more) {
+            MoreView(connection: sureConnection, hasSyncAccess: connection.isConfigured, accounts: accounts)
           }
         }
         .sheet(isPresented: $showsSyncDetails) {
