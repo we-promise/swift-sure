@@ -266,8 +266,10 @@ separate `SENTRY_AUTH_TOKEN` repository secret with access to the `chancen` /
 `swift-sure` Sentry project and CI symbol-upload permissions. The workflow uses
 Sentry's DE endpoint by default. Forks can set the `SENTRY_URL`, `SENTRY_ORG`,
 and `SENTRY_PROJECT` repository variables for their own Sentry instance. A
-configured DSN without an upload token, or an archive without dSYMs, fails the
-release before upload. If the DSN is absent, the symbol step is skipped.
+configured DSN without an upload token, a missing dSYM directory, or another
+failure in the symbol step produces a GitHub Actions warning. The TestFlight
+upload still proceeds and the build may lack crash symbolication in Sentry.
+If the DSN is absent, the symbol step is skipped.
 
 Bitrig TestFlight uploads do not run that GitHub symbol step. Save the matching
 archive's dSYMs and upload them separately with `sentry-cli debug-files upload`
