@@ -380,6 +380,13 @@ protocols are for meaningful seams and alternate implementations.
   still under Reduce Motion. Setup follows the
   device's appearance: use `SetupPalette` (`ink`, `ground`), never `.white`
   or `.black`, and give every new sky `lightColors`.
+- Privacy mode ("Hide amounts": the eye in Home's toolbar, and Settings ›
+  Privacy) blurs every amount, as Sure's web app does. `MoneyText`,
+  `NameAmount`'s amount and `FigureRow` blur on their own; any other text
+  or chart axis that shows money takes `.amountPrivacy()`. A `FigureRow`
+  that is not money (a date, a name, a count) passes `isAmount: false`, and
+  a detail screen's facts are `FigureFact`s that say which are amounts. It
+  changes only what is drawn: VoiceOver still reads the amounts.
 - Colour belongs on data, not on buttons and bars. Surfaces are flat with one
   large corner radius. Red is kept for what is over or wrong.
 - `SureTheme.canvas`, `ink`, `highlight` and `sureCard()` belong to the earlier

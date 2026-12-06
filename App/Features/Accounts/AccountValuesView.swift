@@ -109,6 +109,7 @@ struct AccountValuesView: View {
         Text(Self.changeLine(summary))
           .font(SureTheme.small)
           .foregroundStyle(SureTheme.muted)
+          .amountPrivacy()
           .fixedSize(horizontal: false, vertical: true)
       }
       .accessibilityElement(children: .combine)

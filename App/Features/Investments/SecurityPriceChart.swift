@@ -30,6 +30,7 @@ struct SecurityPriceChart: View {
             Text(FinanceFormatters.currency(DecimalMoney(amount: Decimal(amount), currency: currency)))
               .font(SureTheme.font(12, relativeTo: .caption))
               .foregroundStyle(SureTheme.muted)
+              .amountPrivacy()
           }
         }
       }

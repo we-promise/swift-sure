@@ -35,10 +35,10 @@ struct RuleDetailView: View {
               none: "Nothing")
 
         VStack(spacing: 14) {
-          FigureRow(label: "Status", value: rule.isActive ? String(localized: "On") : String(localized: "Off"))
+          FigureRow(label: "Status", value: rule.isActive ? String(localized: "On") : String(localized: "Off"), isAmount: false)
           if let date = rule.effectiveDate {
             RowRule()
-            FigureRow(label: "Applies from", value: FinanceFormatters.fullDate(date))
+            FigureRow(label: "Applies from", value: FinanceFormatters.fullDate(date), isAmount: false)
           }
         }
         .cardSurface()

@@ -39,6 +39,9 @@ struct OverviewView: View {
       .titleInPage("Home")
       .toolbar {
         ToolbarItem(placement: .primaryAction) {
+          PrivacyModeButton()
+        }
+        ToolbarItem(placement: .primaryAction) {
           Button("Refresh", systemImage: "arrow.clockwise") {
             Task { await refresh() }
           }

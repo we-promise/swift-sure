@@ -32,6 +32,7 @@ struct BudgetCategoryRow: View {
         Text(caption)
           .font(SureTheme.small)
           .foregroundStyle(isOver ? SureTheme.negative : SureTheme.muted)
+          .amountPrivacy()
       }
     }
     .accessibilityElement(children: .combine)

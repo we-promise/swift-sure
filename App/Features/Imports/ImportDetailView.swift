@@ -48,25 +48,26 @@ struct ImportDetailView: View {
       FigureRow(
         label: "Status", value: ImportText.status(detail.record),
         valueColor: detail.record.status == .failed || detail.record.status == .revertFailed
-          ? SureTheme.negative : SureTheme.text
+          ? SureTheme.negative : SureTheme.text,
+        isAmount: false
       )
       RowRule()
-      FigureRow(label: "Started", value: detail.record.createdAt.formatted(date: .abbreviated, time: .shortened))
+      FigureRow(label: "Started", value: detail.record.createdAt.formatted(date: .abbreviated, time: .shortened), isAmount: false)
       if let id = detail.record.accountID, let name = accountNames[id] {
         RowRule()
-        FigureRow(label: "Into", value: name)
+        FigureRow(label: "Into", value: name, isAmount: false)
       }
       RowRule()
-      FigureRow(label: "Rows read", value: String(detail.stats.rows))
+      FigureRow(label: "Rows read", value: String(detail.stats.rows), isAmount: false)
       RowRule()
-      FigureRow(label: "Ready to import", value: String(detail.stats.validRows))
+      FigureRow(label: "Ready to import", value: String(detail.stats.validRows), isAmount: false)
       if detail.stats.invalidRows > 0 {
         RowRule()
-        FigureRow(label: "With a problem", value: String(detail.stats.invalidRows), valueColor: SureTheme.negative)
+        FigureRow(label: "With a problem", value: String(detail.stats.invalidRows), valueColor: SureTheme.negative, isAmount: false)
       }
       if detail.stats.unassignedMappings > 0 {
         RowRule()
-        FigureRow(label: "Values not matched yet", value: String(detail.stats.unassignedMappings))
+        FigureRow(label: "Values not matched yet", value: String(detail.stats.unassignedMappings), isAmount: false)
       }
     }
     .cardSurface()

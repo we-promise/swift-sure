@@ -19,6 +19,7 @@ struct BudgetSummaryCard: View {
           Text("\(FinanceFormatters.currency(totals.spent)) spent of \(FinanceFormatters.currency(totals.limit))")
             .font(SureTheme.small)
             .foregroundStyle(SureTheme.muted)
+            .amountPrivacy()
         }
         .accessibilityElement(children: .combine)
         PaceBar(

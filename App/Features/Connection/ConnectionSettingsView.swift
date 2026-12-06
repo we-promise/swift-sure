@@ -13,6 +13,7 @@ struct ConnectionSettingsView: View {
   var wallet: AppleCardConnectionStore? = nil
   @Environment(\.accountManagement) private var accountManagement
   @State private var showsAPIKey = false
+  @AppStorage(PrivacyMode.storageKey) private var hidesAmounts = false
 
   var body: some View {
     NavigationStack {
@@ -235,30 +236,41 @@ struct ConnectionSettingsView: View {
 
   // MARK: Privacy
 
-  @ViewBuilder
   private var privacy: some View {
-    #if os(iOS)
-    if analytics != nil || diagnostics != nil {
-      MoreSection(title: "Privacy") {
-        if let analytics {
-          NavigationLink {
-            AnalyticsSettingsView(analytics: analytics, buildDetails: telemetryBuildDetails)
-          } label: {
-            DestinationRow(title: "Usage analytics", detail: "What the app reports about its use", systemImage: "chart.bar.xaxis")
-          }
-          .accessibilityLabel("Usage analytics")
-        }
-        if let diagnostics {
-          NavigationLink {
-            DiagnosticsSettingsView(diagnostics: diagnostics, wallet: wallet)
-          } label: {
-            DestinationRow(title: "Diagnostics", detail: "Logs for when something goes wrong", systemImage: "ladybug")
-          }
-          .accessibilityLabel("Diagnostics")
+    MoreSection(title: "Privacy") {
+      Toggle(isOn: $hidesAmounts) {
+        VStack(alignment: .leading, spacing: 2) {
+          Text("Hide amounts")
+            .font(SureTheme.body)
+            .foregroundStyle(SureTheme.text)
+          Text("Blur every figure, for using the app around others")
+            .font(SureTheme.small)
+            .foregroundStyle(SureTheme.muted)
         }
       }
+      .tint(SureTheme.text)
+      .padding(.horizontal, 16)
+      .frame(minHeight: 56)
+      .accessibilityHint("Blurs every amount in the app")
+      #if os(iOS)
+      if let analytics {
+        NavigationLink {
+          AnalyticsSettingsView(analytics: analytics, buildDetails: telemetryBuildDetails)
+        } label: {
+          DestinationRow(title: "Usage analytics", detail: "What the app reports about its use", systemImage: "chart.bar.xaxis")
+        }
+        .accessibilityLabel("Usage analytics")
+      }
+      if let diagnostics {
+        NavigationLink {
+          DiagnosticsSettingsView(diagnostics: diagnostics, wallet: wallet)
+        } label: {
+          DestinationRow(title: "Diagnostics", detail: "Logs for when something goes wrong", systemImage: "ladybug")
+        }
+        .accessibilityLabel("Diagnostics")
+      }
+      #endif
     }
-    #endif
   }
 
   // MARK: Leaving

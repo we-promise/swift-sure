@@ -26,6 +26,7 @@ struct MoneyText: View {
       .tracking(-0.5)
       .lineLimit(1)
       .minimumScaleFactor(0.6)
+      .amountPrivacy()
       .accessibilityLabel(amount)
   }
 }

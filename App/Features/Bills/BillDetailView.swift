@@ -26,26 +26,26 @@ struct BillDetailView: View {
 
   private var isChanging: Bool { store.changing.contains(bill.id) }
 
-  private var facts: [(label: LocalizedStringKey, value: String)] {
-    var rows: [(LocalizedStringKey, String)] = []
+  private var facts: [FigureFact] {
+    var rows: [FigureFact] = []
     if bill.isMonthly {
-      rows.append(("Repeats", bill.monthlyLine))
+      rows.append(FigureFact("Repeats", bill.monthlyLine))
     } else {
-      rows.append(("Next expected", FinanceFormatters.longDate(bill.nextExpectedDate)))
+      rows.append(FigureFact("Next expected", FinanceFormatters.longDate(bill.nextExpectedDate)))
     }
     if let account = bill.accountName {
-      rows.append((bill.isIncome ? "Arrives in" : "Paid from", account))
+      rows.append(FigureFact(bill.isIncome ? "Arrives in" : "Paid from", account))
     }
     if !bill.isIncome {
-      rows.append(("Autopay", bill.autopay ? String(localized: "On") : String(localized: "Off")))
+      rows.append(FigureFact("Autopay", bill.autopay ? String(localized: "On") : String(localized: "Off")))
     }
     if bill.amountRange.lowerBound != bill.amountRange.upperBound {
       let low = FinanceFormatters.currency(Money(minorUnits: bill.amountRange.lowerBound, currency: bill.amount.currency))
       let high = FinanceFormatters.currency(Money(minorUnits: bill.amountRange.upperBound, currency: bill.amount.currency))
-      rows.append(("Usually", String(localized: "\(low) to \(high)")))
+      rows.append(FigureFact("Usually", String(localized: "\(low) to \(high)"), isAmount: true))
     }
     if bill.occurrenceCount > 0 {
-      rows.append(("Seen", bill.occurrenceCount == 1 ? String(localized: "Once") : String(localized: "\(bill.occurrenceCount) times")))
+      rows.append(FigureFact("Seen", bill.occurrenceCount == 1 ? String(localized: "Once") : String(localized: "\(bill.occurrenceCount) times")))
     }
     return rows
   }
@@ -63,7 +63,7 @@ struct BillDetailView: View {
         VStack(spacing: 14) {
           ForEach(Array(facts.enumerated()), id: \.offset) { index, fact in
             if index > 0 { RowRule() }
-            FigureRow(label: fact.label, value: fact.value)
+            FigureRow(label: fact.label, value: fact.value, isAmount: fact.isAmount)
           }
         }
         .cardSurface()

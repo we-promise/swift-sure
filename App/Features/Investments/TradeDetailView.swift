@@ -15,15 +15,15 @@ struct TradeDetailView: View {
   private var isChanging: Bool { store.changing.contains(trade.id) }
   private var title: String { current.security?.name ?? current.security?.ticker ?? current.name }
 
-  private var facts: [(label: LocalizedStringKey, value: String)] {
+  private var facts: [FigureFact] {
     let trade = current
-    var rows: [(LocalizedStringKey, String)] = []
-    if let kind = trade.activityLabel ?? trade.side?.label { rows.append(("Kind", kind)) }
-    rows.append(("Shares", abs(trade.quantity).shareCount))
-    rows.append(("Price", trade.price))
-    rows.append(("Date", FinanceFormatters.longDate(trade.date)))
-    rows.append(("Account", trade.accountName))
-    if let category = trade.categoryName { rows.append(("Category", category)) }
+    var rows: [FigureFact] = []
+    if let kind = trade.activityLabel ?? trade.side?.label { rows.append(FigureFact("Kind", kind)) }
+    rows.append(FigureFact("Shares", abs(trade.quantity).shareCount))
+    rows.append(FigureFact("Price", trade.price, isAmount: true))
+    rows.append(FigureFact("Date", FinanceFormatters.longDate(trade.date)))
+    rows.append(FigureFact("Account", trade.accountName))
+    if let category = trade.categoryName { rows.append(FigureFact("Category", category)) }
     return rows
   }
 
@@ -34,7 +34,7 @@ struct TradeDetailView: View {
         VStack(spacing: 14) {
           ForEach(Array(facts.enumerated()), id: \.offset) { index, fact in
             if index > 0 { RowRule() }
-            FigureRow(label: fact.label, value: fact.value)
+            FigureRow(label: fact.label, value: fact.value, isAmount: fact.isAmount)
           }
         }
         .cardSurface()

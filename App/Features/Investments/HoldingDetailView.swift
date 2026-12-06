@@ -11,27 +11,27 @@ struct HoldingDetailView: View {
     _detail = State(initialValue: store.securityDetail(id: holding.securityID))
   }
 
-  private var facts: [(label: LocalizedStringKey, value: String)] {
-    var rows: [(LocalizedStringKey, String)] = [
-      ("Shares", holding.quantity.shareCount),
-      ("Price", holding.price)
+  private var facts: [FigureFact] {
+    var rows: [FigureFact] = [
+      FigureFact("Shares", holding.quantity.shareCount),
+      FigureFact("Price", holding.price, isAmount: true)
     ]
-    if let cost = holding.averageCost { rows.append(("Average cost", cost)) }
-    rows.append(("Account", holding.accountName))
-    rows.append(("As of", FinanceFormatters.longDate(holding.date)))
+    if let cost = holding.averageCost { rows.append(FigureFact("Average cost", cost, isAmount: true)) }
+    rows.append(FigureFact("Account", holding.accountName))
+    rows.append(FigureFact("As of", FinanceFormatters.longDate(holding.date)))
     return rows
   }
 
-  private var securityFacts: [(label: LocalizedStringKey, value: String)] {
+  private var securityFacts: [FigureFact] {
     guard let security = detail.security else { return [] }
-    var rows: [(LocalizedStringKey, String)] = [("Ticker", security.ticker)]
-    if security.kind == .cash { rows.append(("Kind", String(localized: "Cash"))) }
-    if let exchange = security.exchange { rows.append(("Exchange", exchange)) }
+    var rows: [FigureFact] = [FigureFact("Ticker", security.ticker)]
+    if security.kind == .cash { rows.append(FigureFact("Kind", String(localized: "Cash"))) }
+    if let exchange = security.exchange { rows.append(FigureFact("Exchange", exchange)) }
     if let country = security.countryCode, !country.isEmpty {
-      rows.append(("Country", Locale.current.localizedString(forRegionCode: country) ?? country))
+      rows.append(FigureFact("Country", Locale.current.localizedString(forRegionCode: country) ?? country))
     }
-    if let first = security.firstPriceOn { rows.append(("Prices since", FinanceFormatters.fullDate(first))) }
-    if security.isOffline { rows.append(("Prices", String(localized: "No longer updated"))) }
+    if let first = security.firstPriceOn { rows.append(FigureFact("Prices since", FinanceFormatters.fullDate(first))) }
+    if security.isOffline { rows.append(FigureFact("Prices", String(localized: "No longer updated"))) }
     return rows
   }
 
@@ -120,11 +120,11 @@ struct HoldingDetailView: View {
     }
   }
 
-  private func card(_ rows: [(label: LocalizedStringKey, value: String)]) -> some View {
+  private func card(_ rows: [FigureFact]) -> some View {
     VStack(spacing: 14) {
       ForEach(Array(rows.enumerated()), id: \.offset) { index, fact in
         if index > 0 { RowRule() }
-        FigureRow(label: fact.label, value: fact.value)
+        FigureRow(label: fact.label, value: fact.value, isAmount: fact.isAmount)
       }
     }
     .cardSurface()

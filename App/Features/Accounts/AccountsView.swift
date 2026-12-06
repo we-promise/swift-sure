@@ -75,6 +75,7 @@ struct AccountsView: View {
             .font(SureTheme.body)
             .monospacedDigit()
             .foregroundStyle(SureTheme.muted)
+            .amountPrivacy()
         }
       }
       .padding(.horizontal, 4)

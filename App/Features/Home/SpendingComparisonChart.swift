@@ -71,6 +71,7 @@ struct SpendingComparisonChart: View {
       // More spending is the bad direction, so it takes the warning colour.
       .foregroundStyle(comparison.delta > 0 ? SureTheme.negative : comparison.delta < 0 ? SureTheme.positive : SureTheme.muted)
       .fixedSize(horizontal: false, vertical: true)
+      .amountPrivacy(comparison.delta != 0)
     }
     .accessibilityElement(children: .combine)
   }
@@ -153,6 +154,7 @@ struct SpendingComparisonChart: View {
             Text(FinanceFormatters.wholeCurrency(DecimalMoney(amount: Decimal(amount), currency: comparison.currency)))
               .font(SureTheme.font(12, relativeTo: .caption))
               .foregroundStyle(SureTheme.muted)
+              .amountPrivacy()
           }
         }
       }
@@ -177,6 +179,7 @@ struct SpendingComparisonChart: View {
     }
     .font(SureTheme.small)
     .foregroundStyle(SureTheme.text)
+    .amountPrivacy()
     .accessibilityElement(children: .combine)
   }
 

@@ -38,6 +38,7 @@ struct ContentView: View {
   @State private var connectionPresentation: ConnectionPresentation?
   @State private var setup: SetupStore?
   @AppStorage(WalletAccessCheck.storageKey) private var walletWasWorking = false
+  @AppStorage(PrivacyMode.storageKey) private var hidesAmounts = false
   /// What to present once the setup cover has come down.
   @State private var afterSetup: ConnectionPresentation?
   /// The kind of sync problem the person swiped away, hidden until it changes.
@@ -72,6 +73,7 @@ struct ContentView: View {
     .onChange(of: setup?.path) { _, path in SetupResume.remember(path) }
     .onAppear(perform: resumeSetup)
     #endif
+    .environment(\.hidesAmounts, hidesAmounts)
   }
 
   private var walletProblem: WalletAccessCheck.Problem? {

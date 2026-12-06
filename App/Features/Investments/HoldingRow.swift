@@ -16,6 +16,7 @@ struct HoldingRow: View {
           Text("\(holding.quantity.shareCount) × \(holding.price)")
             .font(SureTheme.small)
             .foregroundStyle(SureTheme.muted)
+            .amountPrivacy()
             .lineLimit(1)
         }
       } amount: {
