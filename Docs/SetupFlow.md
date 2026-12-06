@@ -18,7 +18,10 @@ My Sure server:
 4. Server address: one field. `ServerProbe` checks the server answers before
    moving on.
 5. Sign in: email and password, a passkey, or the single sign-on providers the
-   server lists. A two-factor code is its own screen.
+   server lists. A two-factor code is its own screen. "Create an account"
+   opens a step for a new account on the server (`SignUpView`). A single
+   sign-on the server does not recognise opens `SSOOnboardingHandoffView`
+   here: make a new account, or sign in once to link the existing one.
 6. Apple Wallet: one step. Allowing Wallet here means syncing it to the
    server. "Not now" skips. Skipped where the phone has no Wallet accounts.
 7. Alerts: a guided step to allow notifications for urgent insights.

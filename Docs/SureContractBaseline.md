@@ -193,12 +193,15 @@ unverified and are never sent until the user explicitly confirms the host and
 the app verifies or replaces them. OAuth tokens and API keys are redacted from
 errors and diagnostics.
 
-This client does not use Sure's separate mobile email/password device-token
-flow. It does use the pinned mobile SSO handoff for the initial Google and Apple
-providers: `google_oauth2` and `apple` respectively. The server redirects through
+This client uses Sure's mobile email/password device-token flow
+(`POST /api/v1/auth/login` and `POST /api/v1/auth/signup`) and the pinned mobile
+SSO handoff for the initial Google and Apple providers: `google_oauth2` and
+`apple` respectively. The server redirects through
 `sureapp://oauth/callback`; existing identities return a single-use code for
 `POST /api/v1/auth/sso_exchange`, while unknown identities return a short-lived
-linking code for the future onboarding flow. The provider route opens in the
+linking code that the onboarding flow spends on `POST /api/v1/auth/sso_link` or
+`POST /api/v1/auth/sso_create_account` (see "Account and sign-in" below). The
+provider route opens in the
 system browser, matching Sure's upstream mobile client, and the app resumes the
 pending authentication when iOS or macOS delivers that callback. Mobile refreshes use
 `POST /api/v1/auth/refresh` with the stable per-install device identifier.
@@ -311,3 +314,51 @@ on 2026-11-07, after the general pin above. A server without it rejects the
 write and the insight stays. See [dismissing an insight](InsightAcknowledgment.md).
 A `204` commits the dismissal; rejected or unsupported writes never become local
 successes. Existing `active`/`read` insight-list fixtures remain unchanged.
+
+## Account and sign-in
+
+These follow the OpenAPI document at the pinned revision. Contract tests with
+inline, made-up fixtures are in `MobileAccountCreationTests` and
+`UserAccountAPIClientTests`; state tests are in `SureConnectionTests` and
+`AccountManagementStoreTests`. None of them reaches a server.
+
+- **Sign up.** `POST /api/v1/auth/signup` sends `user` (`email`, `password`,
+  and `first_name` / `last_name` when given), the full `device` object and
+  `invite_code` when given. `201` returns the same tokens as a login and is
+  committed the same way: one Keychain record with the server URL and the
+  mobile-device token source. The client checks the documented password rule
+  (eight characters, mixed case, a number, a symbol) before sending. `422`
+  shows up to three of the server's own validation sentences; `403` says an
+  invite code is needed. Sign-up is gated like every other way in.
+- **Linking a single sign-on.** `POST /api/v1/auth/sso_link` sends
+  `linking_code`, `email` and `password`. `400` is an expired hand-off, `401`
+  a rejected email or password, `403` an identity an administrator removed.
+  The request has no field for an authenticator code, so a `401` with
+  `mfa_required` cannot be answered: the client says so and commits nothing.
+- **A new account from single sign-on.** `POST /api/v1/auth/sso_create_account`
+  sends `linking_code` and any names, and is offered only when the callback
+  said `allow_account_creation=true`. `400` and `401` are an expired
+  hand-off, `403` means creation is off, `422` carries `errors`.
+- A failed link or creation keeps the hand-off open for another try; any other
+  sign-in, or going back, drops it. Neither request carries device details:
+  the linking code was issued to the provider route, which already sent this
+  install's device identifier, and the tokens refresh with it. The callback's
+  `has_pending_invitation` is parsed and not used; the contract does not say
+  what follows from it.
+- **AI.** `PATCH /api/v1/auth/enable_ai` has no body and returns
+  `user.ai_enabled`, which is what Settings shows. The contract has no read of
+  this setting on its own and no way to turn it off, so the row starts as
+  "Turn on AI" and the app keeps no copy of the answer.
+- **Reset.** `DELETE /api/v1/users/reset` must answer `status: "queued"` with
+  every required field. The client then reads `GET /api/v1/users/reset/status`
+  every two seconds, at most 90 times, with an injected wait. `reset_complete`
+  decides; the sum of `counts` is the progress shown. Stopping the checks
+  does not stop the reset. Once Sure has taken a reset the downloaded server
+  data is cleared and read again. `403` is a credential that is not an admin
+  with read/write scope.
+- **Delete.** `DELETE /api/v1/users/me` is confirmed only by `200` with a
+  `message`. The app then runs the Log Out path: session, credentials and
+  downloaded server data go; the local ledger and Wallet stay. `422` leaves
+  everything as it was.
+- These four account calls go through `GatedAccountManagementClient` and the
+  gated transport. They are never cached, queued or retried.

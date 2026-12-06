@@ -469,6 +469,17 @@ protocols are for meaningful seams and alternate implementations.
   feed. A bill Sure has not spotted is added with New, in
   `BillEditorView`. Suggested payments are tracked from the Suggested screen; a tracked
   one is stopped from its detail screen, behind a `ConfirmSheet`.
+- A new account is made from sign-in: "Create an account" opens
+  `SignUpView`, a setup step on iPhone and iPad and a pushed screen in the
+  Mac's sign-in sheet. It checks Sure's password rule before sending.
+- A single sign-on Sure does not recognise opens
+  `SSOOnboardingHandoffView` in place of sign-in: make a new account when
+  the server allows it, or sign in once to the existing one to link it.
+- Settings has an Account section while a Sure server is connected
+  (`AccountSettingsSection`, from `\.accountManagement`): turn on AI, reset
+  the household's data, delete the account. Reset and delete each sit
+  behind a `ConfirmSheet` that says what is lost. Nothing changes until
+  Sure answers, and a deleted account ends in the same sign-out as Log Out.
 
 ## Wallet on the device
 

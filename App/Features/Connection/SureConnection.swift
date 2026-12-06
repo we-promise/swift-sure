@@ -19,6 +19,11 @@ final class SureConnection {
   var secondFactorCode = "" {
     didSet { if !secondFactorCode.isEmpty { secondFactorRejected = false } }
   }
+  /// Drafts for a new account. The names are also what a new account from
+  /// single sign-on is given.
+  var firstName = ""
+  var lastName = ""
+  var inviteCode = ""
   private(set) var requiresSecondFactor = false
   private(set) var secondFactorRejected = false
   let authentication: any ConnectionAuthenticating
@@ -96,6 +101,62 @@ final class SureConnection {
     }
   }
   func signIn(with provider: SSOProvider) async { await signIn(.provider(provider)) }
+
+  // MARK: New accounts
+
+  private var signUpDetails: SignUpDetails {
+    SignUpDetails(email: email, password: password, firstName: firstName, lastName: lastName, inviteCode: inviteCode)
+  }
+  /// What stops these details being sent, if anything.
+  var signUpProblem: SignUpProblem? { signUpDetails.problem }
+  var canSignUp: Bool { signUpProblem == nil && canSignInWithPasskey }
+
+  /// Makes a new account on the server and signs in to it.
+  func signUp() async {
+    guard canSignUp else { return }
+    await signIn(.signUp(signUpDetails))
+  }
+
+  /// Fills the drafts with what the sign-in provider said about the person.
+  func adoptSSOOnboardingDetails() {
+    guard let onboarding = pendingSSOOnboarding else { return }
+    if email.isEmpty { email = onboarding.email ?? "" }
+    if firstName.isEmpty { firstName = onboarding.firstName ?? "" }
+    if lastName.isEmpty { lastName = onboarding.lastName ?? "" }
+  }
+
+  var canLinkSSOAccount: Bool {
+    pendingSSOOnboarding != nil && !password.isEmpty
+      && !email.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && canSignInWithPasskey
+  }
+
+  /// Signs in to an existing account and ties the pending single sign-on to it.
+  func linkSSOAccount() async {
+    guard canLinkSSOAccount, let onboarding = pendingSSOOnboarding else { return }
+    await signIn(.linkSSO(linkingCode: onboarding.linkingCode,
+      email: email.trimmingCharacters(in: .whitespacesAndNewlines), password: password))
+    // A password that was not accepted is not kept for another go.
+    password = ""
+  }
+
+  var canCreateSSOAccount: Bool {
+    pendingSSOOnboarding?.allowsAccountCreation == true && canSignInWithPasskey
+  }
+
+  /// Makes a new account for the pending single sign-on.
+  func createSSOAccount() async {
+    guard canCreateSSOAccount, let onboarding = pendingSSOOnboarding else { return }
+    let details = SignUpDetails(email: "", password: "", firstName: firstName, lastName: lastName)
+    await signIn(.createSSOAccount(linkingCode: onboarding.linkingCode,
+      firstName: details.firstName, lastName: details.lastName))
+  }
+
+  private func clearAccountDrafts() {
+    firstName = ""
+    lastName = ""
+    inviteCode = ""
+  }
+
   func connectWithAPIKey() async { await signIn(.apiKey(normalizedAPIKey)) }
   func cancelAuthentication() {
     authentication.cancel()
@@ -114,7 +175,11 @@ final class SureConnection {
     secondFactorCode = ""
   }
 
-  func cancelSSOOnboarding() { authentication.cancelOnboarding() }
+  func cancelSSOOnboarding() {
+    authentication.cancel()
+    authentication.cancelOnboarding()
+    password = ""
+  }
 
   func suspendAuthentication() {
     resetSecondFactor()
@@ -122,6 +187,7 @@ final class SureConnection {
     apiKey = ""
     email = ""
     password = ""
+    clearAccountDrafts()
     authentication.cancelOnboarding()
   }
 
@@ -130,6 +196,7 @@ final class SureConnection {
     apiKey = ""
     email = ""
     password = ""
+    clearAccountDrafts()
     await authentication.logOut()
     serverURL = ""
   }
@@ -144,6 +211,7 @@ final class SureConnection {
       serverURL = connectedServerURL?.absoluteString ?? serverURL
       if case .apiKey(let key) = method { apiKey = key } else { apiKey = "" }
       password = ""
+      clearAccountDrafts()
     }
   }
 

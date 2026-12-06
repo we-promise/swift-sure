@@ -12,7 +12,7 @@ struct SignInView: View {
       if let onboarding = connection.pendingSSOOnboarding {
         SSOOnboardingHandoffView(
           context: onboarding,
-          signInWithPasskey: { Task { await connection.signInWithPasskey() } },
+          connection: connection,
           goBack: connection.cancelSSOOnboarding
         )
       } else {
@@ -141,6 +141,18 @@ struct SignInView: View {
 
             googleSSOButton
             passkeyButton
+            NavigationLink {
+              SignUpView(connection: connection, leading: .none)
+            } label: {
+              Text("Create an account")
+                .font(.headline)
+                .frame(maxWidth: .infinity, minHeight: 48)
+                .foregroundStyle(.primary)
+                .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .disabled(!connection.canSignInWithPasskey || connection.status == .connecting)
+            .accessibilityHint("Makes a new account on this Sure server")
           }
 
           statusView

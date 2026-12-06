@@ -42,6 +42,21 @@ struct SetupStoreTests {
     #expect(store.step == .signIn)
   }
 
+  @Test func aNewAccountIsItsOwnStepBehindSignIn() async {
+    let store = makeStore()
+    store.showSignUp()
+    #expect(store.step == .server)
+    await store.submitServer("https://sure.example")
+    store.showSignUp()
+    #expect(store.step == .signUp)
+    #expect(store.canGoBack)
+    store.back()
+    #expect(store.step == .signIn)
+    store.showSignUp()
+    store.signedIn()
+    #expect(store.step == .wallet)
+  }
+
   @Test func losingTheSubscriptionPartWayComesBackToThePaywall() async {
     var hasAccess = true
     var signedIn = false

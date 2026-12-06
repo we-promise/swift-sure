@@ -74,5 +74,8 @@ struct ApplicationView: View {
       guard services.subscriptionAccess.hasAccess || connection.isDemoServer else { return }
       services.mobileSSOService.handleOpenURL(url)
     }
+    // The account is managed on a Sure server only, and starts over with the session.
+    .environment(\.accountManagement, connection.connectedServerURL == nil ? nil : finance.accountManagement)
+    .onChange(of: connection.sessionGeneration) { finance.accountManagement.resetForSessionChange() }
   }
 }

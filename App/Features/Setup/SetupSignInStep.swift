@@ -8,6 +8,8 @@ struct SetupSignInStep: View {
   var providers: [SSOProvider] = []
   var leading: SetupLeading
   var showOtherWays: () -> Void
+  /// Opens the step for making a new account; nil where there is none.
+  var showSignUp: (() -> Void)? = nil
   @FocusState private var focus: Field?
   /// A failure left over from before this screen, such as a sign-out, is not
   /// this sign-in's problem and is not shown.
@@ -84,6 +86,10 @@ struct SetupSignInStep: View {
         Label("Continue with Passkey", systemImage: "person.badge.key.fill")
       }
       .accessibilityHint("Opens Sure’s secure passkey sign-in page")
+      if let showSignUp {
+        Button("Create an account", action: showSignUp)
+          .accessibilityHint("Makes a new account on this Sure server")
+      }
     }
     .buttonStyle(SetupGlassButtonStyle())
     .disabled(!providersEnabled)
