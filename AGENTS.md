@@ -469,6 +469,23 @@ protocols are for meaningful seams and alternate implementations.
   feed. A bill Sure has not spotted is added with New, in
   `BillEditorView`. Suggested payments are tracked from the Suggested screen; a tracked
   one is stopped from its detail screen, behind a `ConfirmSheet`.
+- Imports and Exports (`App/Features/Imports`, `App/Features/Exports`) are
+  rows in More under "Your data", for a connected Sure server only. An
+  import is a CSV of transactions or a Sure export (NDJSON), picked with the
+  system file picker and read off the main actor. Sure checks the file
+  first (preflight) and the screen shows its answer; changing a setting
+  discards that answer. Nothing is imported until the person confirms in a
+  `ConfirmSheet`. A Sure export goes up in ordered parts
+  (`ImportChunker`, never splitting a line) under one session identifier,
+  so sending again carries on instead of starting over.
+- An export is asked for, watched with `TransferPollingPolicy` (bounded,
+  injected sleep, stopped when the screen is left), then downloaded and
+  handed to `ShareLink`. Sure answers the download with a redirect: the
+  file is fetched from there without the credentials sent to Sure
+  (`RedirectLocationHTTPDataTransport`). The file is the person's
+  financial data: it waits in `TemporaryExportFileStore`, is never logged,
+  and is removed when the screen is left, on another download and when the
+  session changes.
 
 ## Wallet on the device
 

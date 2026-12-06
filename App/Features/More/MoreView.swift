@@ -26,6 +26,18 @@ struct MoreView: View {
               DestinationRow(title: "Bills", detail: "What is due and what repeats", systemImage: "calendar")
             }
           }
+          MoreSection(title: "Your data") {
+            NavigationLink {
+              ImportsView(hasSyncAccess: hasSyncAccess)
+            } label: {
+              DestinationRow(title: "Imports", detail: "Bring a file of transactions into Sure", systemImage: "square.and.arrow.down")
+            }
+            NavigationLink {
+              ExportsView(hasSyncAccess: hasSyncAccess)
+            } label: {
+              DestinationRow(title: "Exports", detail: "A copy of everything you keep in Sure", systemImage: "archivebox")
+            }
+          }
           // A connected server is managed in Settings; only the way in is here.
           if !connection.isConfigured {
             MoreSection(title: "Sure") {

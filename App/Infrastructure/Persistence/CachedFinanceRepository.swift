@@ -332,4 +332,18 @@ final class CachedFinanceRepository: RemoteAssistantClient, FinanceDataClient, T
     FinanceDataSnapshot(serverURL: server, connectionIdentity: id, balanceSheet: nil,
       accounts: [], transactions: [], budgets: [], insights: [], lastUpdated: nil)
   }
+
+  /// Imports, exports and family settings keep their clients in their own
+  /// files (`DataTransferRepository`). Their calls run here, under the same
+  /// session checks as `live`, and are never cached.
+  func liveSession<Value>(_ call: () async throws -> Value) async throws -> Value {
+    guard identity() != nil else { throw DataFailure.authentication }
+    let permit = try gate.permit(for: identity()?.0)
+    let scope = currentScope
+    let value = try await call()
+    try gate.validate(permit, for: identity()?.0)
+    // The answer belongs to the server that was connected when it was asked.
+    guard scope == currentScope else { throw CancellationError() }
+    return value
+  }
 }

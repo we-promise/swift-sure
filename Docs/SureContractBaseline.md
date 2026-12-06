@@ -311,3 +311,50 @@ on 2026-11-07, after the general pin above. A server without it rejects the
 write and the insight stays. See [dismissing an insight](InsightAcknowledgment.md).
 A `204` commits the dismissal; rejected or unsupported writes never become local
 successes. Existing `active`/`read` insight-list fixtures remain unchanged.
+
+## Imports, exports and family settings
+
+Read from the OpenAPI document at the pinned revision. All calls are live:
+none is cached.
+
+| Operation | Use |
+| --- | --- |
+| `GET /api/v1/imports` | The list, every page (`per_page=100`). Its page block says `current_page`, not `page`. |
+| `GET /api/v1/imports/{id}` | Status and row counts. `configuration` and `verification` are not read. |
+| `GET /api/v1/imports/{id}/rows` | Rows with their errors, one page of 100 at a time. `mappings` is not read. |
+| `POST /api/v1/imports/preflight` | Checks a file. `200` with `valid`, counts, `headers`, `errors`, `warnings`. |
+| `POST /api/v1/imports` | Uploads a CSV with `publish: "true"`. `201`. |
+| `POST /api/v1/import_sessions` | Opens a `SureImport` session with `client_session_id` and `expected_chunks`. `201`. |
+| `POST /api/v1/import_sessions/{id}/chunks` | One part: `sequence` (from 1), `client_chunk_id`, `raw_file_content`. `201`. |
+| `POST /api/v1/import_sessions/{id}/publish` | Starts processing. `202`. |
+| `GET /api/v1/import_sessions/{id}` | Polled until `complete` or `failed`. |
+| `GET /api/v1/family_exports`, `/{id}` | The list (every page) and one export's status. |
+| `POST /api/v1/family_exports` | Queues an export. No body. `202`. |
+| `GET /api/v1/family_exports/{id}/download` | `302` to the file. `409` means not ready. |
+| `GET /api/v1/family_settings` | Read-only. Its `date_format` is the first date format offered for a CSV. |
+
+- Every body is JSON, with the file as text in `raw_file_content`. The
+  contract documents multipart beside it for sessions and preflight, but
+  names no file field for `POST /api/v1/imports`, so a binary file (a PDF
+  statement) cannot be sent and is not offered.
+- The app starts `TransactionImport` and `SureImport` only. The other kinds
+  are listed and shown. Trade columns, `rows_to_skip`, `entity_type` and
+  the `amount_type_*` fields are not sent.
+- A CSV is at most 10 MB; so is one part of a Sure export. The app cuts
+  parts at 8 MB, on line breaks, in file order: Sure requires that earlier
+  dependencies carry lower sequence numbers.
+- Idempotency: one `client_session_id` per picked file, and
+  `client_chunk_id` is that identifier with the sequence. Sending again
+  reopens the same session and skips the sequences Sure already lists.
+- There is no call to publish, revert or delete an existing import. A
+  `422` or `500` from `POST /api/v1/imports` can leave an unpublished
+  upload behind (`import_id` in the error); the app reloads the list and
+  points to Sure on the web. The error's `import_id` is not read.
+- The download's redirect is not followed with credentials. The app reads
+  `Location`, requires HTTPS (or the server's own origin), and fetches the
+  file with no `Authorization` or `X-Api-Key` header, still through the
+  access gate. On the free demo host a file kept on another host is
+  therefore refused by the gate.
+- An unknown import, session or export `status` is a decoding failure, not
+  a guess.
+
