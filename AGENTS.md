@@ -489,8 +489,9 @@ protocols are for meaningful seams and alternate implementations.
   sells only.
 - A bill is edited and deleted from its detail screen: Edit in the top bar
   opens `BillEditorView` with the bill, Delete sits behind a `ConfirmSheet`.
-  Sure's update takes only the day, autopay, the payment link and notes, so
-  the name, amount and account are shown but not offered for change. After
+  Sure's update takes the day, the next expected date, the status, autopay,
+  the payment link and notes, but not the name, amount or account, so those
+  three are shown but not offered for change. After
   either write `BillsStore` redraws its lists in place from the server's
   answer instead of loading again, so the pushed screen stays up.
 - Rules (`App/Features/Rules`) is a row in More. It lists Sure's rules in
@@ -513,8 +514,10 @@ protocols are for meaningful seams and alternate implementations.
   Sure wrote it and is entered as what is owed.
 - Sync status is a row in More, shown only with a Sure server
   (`SyncStatusView`): the last sync, `BankConnectionsSection`, and the
-  recent syncs. It is read-only and read live; Sure's API cannot start a
-  sync, so there is no "sync now".
+  recent syncs. It is read-only and read live, with no "sync now". Sure's
+  OpenAPI document has no call that starts a sync. Its code has `POST
+  /api/v1/sync`, which syncs the whole family and runs every active rule;
+  the app does not use it (issue #57).
 - A new account is made from sign-in: "Create an account" opens
   `SignUpView`, a setup step on iPhone and iPad and a pushed screen in the
   Mac's sign-in sheet. It checks Sure's password rule before sending.

@@ -439,7 +439,11 @@ written live, never cached.
   the list's order: the app sorts the page by `created_at`. A status outside
   `pending`, `syncing`, `completed`, `failed`, `stale` fails the read. Syncs
   with a `parent_id` are left out of the list when their parents are on it.
-- No operation starts a sync, so the app has no "sync now".
+- The OpenAPI document has no operation that starts a sync, so the app has
+  no "sync now". Sure's code does route `POST /api/v1/sync`
+  (`Api::V1::SyncController#create`, write scope, 202): it syncs the whole
+  family, applies every active rule and auto-matches transfers. It is not in
+  the document, cannot target one connection, and is not used (issue #57).
 - Inline sanitized fixtures in `AccountValuesAPIClientTests` cover these.
 ## Account and sign-in
 
