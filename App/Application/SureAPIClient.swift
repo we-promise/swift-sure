@@ -177,3 +177,37 @@ struct SureAPIClient {
 }
 
 extension SureAPIClient: FinanceDataClient, RemoteAssistantClient, TransactionHistoryClient, TransactionEditingClient, BillsClient, BankConnectionsClient { }
+
+extension SureAPIClient: InvestmentsClient {
+  func fetchHoldings(accountID: UUID?, from start: LocalDate) async throws -> [Holding] {
+    try await HoldingsAPIClient(transport: transport).fetchAll(accountID: accountID, from: start)
+  }
+
+  func fetchTrades(accountID: UUID?, from start: LocalDate) async throws -> [Trade] {
+    try await TradesAPIClient(transport: transport).fetchAll(accountID: accountID, from: start)
+  }
+
+  func createTrade(_ draft: TradeDraft) async throws {
+    try await TradesAPIClient(transport: transport).create(draft)
+  }
+
+  func updateTrade(id: UUID, _ change: TradeChange) async throws -> Trade {
+    try await TradesAPIClient(transport: transport).update(id: id, change)
+  }
+
+  func deleteTrade(id: UUID) async throws {
+    try await TradesAPIClient(transport: transport).delete(id: id)
+  }
+
+  func fetchSecurities() async throws -> [InvestmentSecurity] {
+    try await SecuritiesAPIClient(transport: transport).fetchAll()
+  }
+
+  func fetchSecurity(id: UUID) async throws -> InvestmentSecurity {
+    try await SecuritiesAPIClient(transport: transport).fetch(id: id)
+  }
+
+  func fetchSecurityPrices(securityID: UUID, from start: LocalDate) async throws -> [SecurityPrice] {
+    try await SecurityPricesAPIClient(transport: transport).fetchAll(securityID: securityID, from: start)
+  }
+}

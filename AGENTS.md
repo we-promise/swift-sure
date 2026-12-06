@@ -473,6 +473,19 @@ protocols are for meaningful seams and alternate implementations.
   feed. A bill Sure has not spotted is added with New, in
   `BillEditorView`. Suggested payments are tracked from the Suggested screen; a tracked
   one is stopped from its detail screen, behind a `ConfirmSheet`.
+- Investments (`App/Features/Investments`) is reached from More and exists
+  only while a Sure server is connected (`\.investmentsStore`). It lists
+  what each account holds on the latest day Sure has holdings for it, then
+  the trades of the last year. "Open" beside an account's name shows that
+  account alone (`InvestmentAccountView`), read with Sure's account filter.
+- Sure sends a holding's and a trade's price and value as formatted text.
+  Show them as they are: never parse them, and never add holdings up. Only
+  share counts and `SecurityPrice.amount` are numbers.
+- A holding opens `HoldingDetailView`: the security's facts and ninety days
+  of its prices, in the currency of the latest price. A trade opens
+  `TradeDetailView`, with Edit in the toolbar and Delete behind a
+  `ConfirmSheet`. New and Edit are `TradeEditorView`; the app writes buys and
+  sells only.
 
 ## Wallet on the device
 
