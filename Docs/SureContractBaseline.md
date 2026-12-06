@@ -77,19 +77,26 @@ All of this is in the pinned OpenAPI document.
 
 ## Bank connection sync times
 
-- Accounts shows when each bank feed last synced, from `GET
+- Settings shows when each bank feed last synced, from `GET
   /api/v1/provider_connections` (read scope). The response is one unpaginated
   `data` array.
 - Sure syncs a connection as a whole and reports only how many accounts it
-  feeds, not which. The time is therefore shown per connection, never against
-  an account. `AccountDetail.updated_at` changes on any edit, so it is not a
-  sync time.
+  feeds (`accounts.linked_count`), not which. Accounts dates an account with
+  its connection's sync time only when the account's `institution_name`
+  matches the connection's `institution.name` (ignoring case and accents),
+  exactly `linked_count` accounts match, and no other connection has that
+  name (`BankConnectionMatch`). An account's `institution_name` can be typed
+  in Sure, and aggregators name themselves rather than the bank, so many
+  accounts match nothing and show no time. `AccountDetail.updated_at`
+  changes on any edit, so it is not a sync time. A connection or account ID
+  on either side would remove the guess; upstream sends neither at the
+  pinned revision.
 - `sync.last_synced_at` is when the last sync finished. `requires_update`
   means the bank needs signing in again, which the app cannot do; it
   outranks `sync.syncing`. A `latest.status` of `failed` or `stale` is a
   failed sync. A connection with `scheduled_for_deletion` is left out.
 - Read live, never cached: a downloaded copy could show a failed bank as
-  fine. A 403 or 404 hides the section.
+  fine. A 403 or 404 hides the section and the times on accounts.
 - Fixtures: `provider-connections-success`, `-empty` and `-malformed`.
 
 ## Password second-factor authentication

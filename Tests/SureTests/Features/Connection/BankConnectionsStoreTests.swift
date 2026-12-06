@@ -78,6 +78,18 @@ struct BankConnectionsStoreTests {
     #expect(BankConnectionStatusText.accounts(3) == "3 accounts")
   }
 
+  @Test("Beside an account the state is short")
+  func shortStatusText() {
+    #expect(BankConnectionStatusText.short(for: Self.connection("A", .ok, syncedHoursAgo: 2), now: Self.now)
+      == "Synced \(Self.relative(hours: 2))")
+    #expect(BankConnectionStatusText.short(for: Self.connection("A", .ok, syncedHoursAgo: nil), now: Self.now)
+      == "Not synced yet")
+    #expect(BankConnectionStatusText.short(for: Self.connection("A", .syncing), now: Self.now) == "Syncing now")
+    #expect(BankConnectionStatusText.short(for: Self.connection("A", .failed), now: Self.now) == "Sync failed")
+    #expect(BankConnectionStatusText.short(for: Self.connection("A", .needsReconnect), now: Self.now)
+      == "Sign in again")
+  }
+
   private static func relative(hours: Double) -> String {
     let formatter = RelativeDateTimeFormatter()
     formatter.dateTimeStyle = .named

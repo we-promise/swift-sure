@@ -1,8 +1,8 @@
 import SwiftUI
 
-/// When each bank feed last synced. Sure syncs a connection as a whole and
-/// does not say which accounts it feeds, so the time sits with the bank, not
-/// with an account.
+/// When each bank feed last synced, in Settings under the Sure server. Sure
+/// syncs a connection as a whole. Accounts shows the same time on an account
+/// only where it can tell which connection feeds it (`BankConnectionMatch`).
 struct BankConnectionsSection: View {
   var store: BankConnectionsStore
 
@@ -84,6 +84,18 @@ enum BankConnectionStatusText {
     case .ok:
       guard let synced else { return String(localized: "Not synced yet") }
       return String(localized: "Synced \(synced)")
+    }
+  }
+
+  /// The same, short enough to sit beside an account's institution.
+  static func short(for connection: BankConnection, now: Date) -> String {
+    switch connection.health {
+    case .syncing: return String(localized: "Syncing now")
+    case .needsReconnect: return String(localized: "Sign in again")
+    case .failed: return String(localized: "Sync failed")
+    case .ok:
+      guard let date = connection.lastSyncedAt else { return String(localized: "Not synced yet") }
+      return String(localized: "Synced \(ago(date, now: now))")
     }
   }
 

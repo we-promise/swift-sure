@@ -20,6 +20,16 @@ struct AccountsListingTests {
     #expect(listing.sections.first?.rows.map(\.source) == [.wallet])
   }
 
+  @Test("A Sure account carries the bank connection matched to it, and only that one")
+  func connections() throws {
+    let checking = sure("Checking", .cash, 1)
+    let savings = sure("Savings", .cash, 1)
+    let bank = BankConnection(id: UUID(), name: "Bank", linkedAccountCount: 1, lastSyncedAt: nil, health: .ok)
+    let listing = AccountsListing(local: [], sure: [checking, savings], connections: [checking.id: bank])
+    let rows = try #require(listing.sections.first?.rows)
+    #expect(rows.map(\.connection) == [bank, nil])
+  }
+
   @Test("Kinds with no accounts are left out, and nothing at all gives no sections")
   func emptyKinds() {
     #expect(AccountsListing(local: [], sure: []).sections.isEmpty)

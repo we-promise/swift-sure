@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// Settings, in the app's own look: the Sure server and how the app signs in
-/// to it, the subscription, and privacy. Wallet sync is with the accounts it
+/// Settings, in the app's own look: the Sure server, how the app signs in to
+/// it and when its bank connections last synced, the subscription, and privacy. Wallet sync is with the accounts it
 /// sends, in Accounts.
 struct ConnectionSettingsView: View {
   @Environment(\.dismiss) private var dismiss
@@ -11,6 +11,8 @@ struct ConnectionSettingsView: View {
   var telemetryBuildDetails = TelemetryBuildDetails(postHogProjectToken: nil, sentryDSN: nil)
   var diagnostics: (any DiagnosticsControlling)? = nil
   var wallet: AppleCardConnectionStore? = nil
+  /// The Sure server's bank connections; nil without a connected server.
+  var bankConnections: BankConnectionsStore? = nil
   @State private var showsAPIKey = false
 
   var body: some View {
@@ -18,6 +20,7 @@ struct ConnectionSettingsView: View {
       ScrollView {
         VStack(alignment: .leading, spacing: SureTheme.gap) {
           server
+          if let bankConnections { BankConnectionsSection(store: bankConnections) }
           MoreSection(title: "Subscription") {
             NavigationLink {
               SubscriptionAccessView(access: subscriptionAccess)
@@ -43,6 +46,7 @@ struct ConnectionSettingsView: View {
         .padding(.bottom, SureTheme.gap)
       }
       .screenBackground()
+      .task { await bankConnections?.load() }
       .navigationTitle("Settings")
       #if os(iOS)
       .navigationBarTitleDisplayMode(.inline)

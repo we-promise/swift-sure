@@ -64,7 +64,8 @@ struct UITestApp: App {
       postHogProjectToken: "phc_ui_fixture",
       sentryDSN: URL(string: "https://publickey@o1.ingest.example/42")
     )
-    bankConnections = scenario == "accounts-connections"
+    client.showsLinkedAccounts = scenario == "accounts-connections"
+    bankConnections = scenario == "accounts-connections" || scenario == "settings-connections"
       ? BankConnectionsStore(client: FixtureBankConnections()) : nil
     if scenario.hasPrefix("sign-in-progress") || scenario.hasPrefix("sign-in-mfa") { sureConnection.prepareDemoSignIn() }
   }
@@ -154,7 +155,7 @@ struct UITestApp: App {
       } else if scenario.hasPrefix("settings-") {
         ConnectionSettingsView(subscriptionAccess: subscriptionAccess, connection: sureConnection,
           analytics: analytics, telemetryBuildDetails: telemetryBuildDetails,
-          diagnostics: FixtureDiagnostics())
+          diagnostics: FixtureDiagnostics(), bankConnections: bankConnections)
           .task { await subscriptionAccess.refresh() }
           .preferredColorScheme(scenario == "settings-paid-dark" ? .dark : .light)
       } else if scenario == "wallet-consent" {
@@ -377,7 +378,10 @@ private final class FixtureClient: FinanceDataClient, TransactionHistoryClient, 
   private var failFirst: Bool
   private var syncedWallet: Bool
   init(failFirst: Bool, syncedWallet: Bool = false) { self.failFirst = failFirst; self.syncedWallet = syncedWallet }
+  /// Accounts fed by `FixtureBankConnections`, plus one entered by hand.
+  var showsLinkedAccounts = false
   func fetchAccounts() async throws -> [FinanceAccount] {
+    if showsLinkedAccounts { return FixtureBankConnections.accounts }
     if syncedWallet {
       return [.init(id: UUID(uuidString: "00000000-0000-4000-8000-000000000002")!, name: "Synchronized Apple Card",
         institution: "Institution unavailable", kind: .credit,

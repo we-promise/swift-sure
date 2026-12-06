@@ -8,6 +8,7 @@ struct ConnectionPresentationModifier: ViewModifier {
   var telemetryBuildDetails = TelemetryBuildDetails(postHogProjectToken: nil, sentryDSN: nil)
   var diagnostics: (any DiagnosticsControlling)? = nil
   var wallet: AppleCardConnectionStore? = nil
+  var bankConnections: BankConnectionsStore? = nil
   /// Where setup is full screen, signing in starts it instead of the sheet.
   var startSetup: (() -> Void)? = nil
   @State private var setupIsWaiting = false
@@ -23,7 +24,7 @@ struct ConnectionPresentationModifier: ViewModifier {
           ConnectionSettingsView(
             subscriptionAccess: subscriptionAccess, connection: connection, analytics: analytics,
             telemetryBuildDetails: telemetryBuildDetails, diagnostics: diagnostics,
-            wallet: wallet
+            wallet: wallet, bankConnections: bankConnections
           )
           .environment(\.startOver, closingSettings(startOver))
           .environment(\.showSignIn, showSignIn)

@@ -13,12 +13,7 @@ struct AccountRow: View {
             .font(SureTheme.body)
             .foregroundStyle(SureTheme.text)
             .lineLimit(1)
-          if !row.institution.isEmpty, row.institution != row.name {
-            Text(row.institution)
-              .font(SureTheme.small)
-              .foregroundStyle(SureTheme.muted)
-              .lineLimit(1)
-          }
+          subtitle
         }
       } amount: {
         if let balance = row.balance {
@@ -40,6 +35,27 @@ struct AccountRow: View {
     .frame(minHeight: 68)
     .contentShape(.rect)
     .accessibilityElement(children: .combine)
+  }
+
+  private var showsInstitution: Bool { !row.institution.isEmpty && row.institution != row.name }
+
+  /// The institution, and under it when its bank connection last synced.
+  @ViewBuilder
+  private var subtitle: some View {
+    if showsInstitution {
+      Text(row.institution)
+        .font(SureTheme.small)
+        .foregroundStyle(SureTheme.muted)
+        .lineLimit(1)
+    }
+    if let connection = row.connection {
+      TimelineView(.periodic(from: .now, by: 60)) { timeline in
+        Text(BankConnectionStatusText.short(for: connection, now: timeline.date))
+          .font(SureTheme.small)
+          .foregroundStyle(connection.needsAttention ? SureTheme.negative : SureTheme.muted)
+          .lineLimit(1)
+      }
+    }
   }
 
   @ViewBuilder

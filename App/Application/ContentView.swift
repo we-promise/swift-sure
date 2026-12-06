@@ -53,7 +53,9 @@ struct ContentView: View {
       presentation: $connectionPresentation,
       subscriptionAccess: subscriptionAccess, connection: connection, analytics: analytics,
       telemetryBuildDetails: telemetryBuildDetails, diagnostics: diagnostics,
-      wallet: appleCardConnection, startSetup: startSetup
+      wallet: appleCardConnection,
+      bankConnections: connection.connectedServerURL == nil ? nil : bankConnections,
+      startSetup: startSetup
     ))
     #if os(iOS)
     .fullScreenCover(isPresented: .constant(coverIsUp), onDismiss: presentAfterSetup) { cover }
