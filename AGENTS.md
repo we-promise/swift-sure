@@ -402,8 +402,7 @@ protocols are for meaningful seams and alternate implementations.
 - A screen without a tab goes in `MoreView` as a `DestinationRow`, grouped
   under a `MoreSection`. Accounts and Bills are reached from More. Home has no Accounts row; it opens
   Accounts only from the Wallet notice.
-- Chat opens on the list of chats. A chat is pushed with the tab bar hidden.
-  A chat stays with whoever answered first: Sure when a server is connected
+- A chat stays with whoever answered first: Sure when a server is connected
   (the person can pick the device instead before the first message), the
   device otherwise.
 - A screen at the top of a tab names itself with `PageTitle("…")` in the page
