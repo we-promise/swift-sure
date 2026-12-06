@@ -333,3 +333,34 @@ final class CachedFinanceRepository: RemoteAssistantClient, FinanceDataClient, T
       accounts: [], transactions: [], budgets: [], insights: [], lastUpdated: nil)
   }
 }
+
+// Investments are read and written live, like transactions: a downloaded
+// holding or trade could show a write that never went through. The cast
+// leaves the live client's type as it was; the production client conforms.
+extension CachedFinanceRepository: InvestmentsClient {
+  func fetchHoldings(accountID: UUID?, from start: LocalDate) async throws -> [Holding] {
+    try await investments { try await $0.fetchHoldings(accountID: accountID, from: start) }
+  }
+  func fetchTrades(accountID: UUID?, from start: LocalDate) async throws -> [Trade] {
+    try await investments { try await $0.fetchTrades(accountID: accountID, from: start) }
+  }
+  func createTrade(_ draft: TradeDraft) async throws { try await investments { try await $0.createTrade(draft) } }
+  func updateTrade(id: UUID, _ change: TradeChange) async throws -> Trade {
+    try await investments { try await $0.updateTrade(id: id, change) }
+  }
+  func deleteTrade(id: UUID) async throws { try await investments { try await $0.deleteTrade(id: id) } }
+  func fetchSecurities() async throws -> [InvestmentSecurity] { try await investments { try await $0.fetchSecurities() } }
+  func fetchSecurity(id: UUID) async throws -> InvestmentSecurity {
+    try await investments { try await $0.fetchSecurity(id: id) }
+  }
+  func fetchSecurityPrices(securityID: UUID, from start: LocalDate) async throws -> [SecurityPrice] {
+    try await investments { try await $0.fetchSecurityPrices(securityID: securityID, from: start) }
+  }
+
+  private func investments<Value>(_ call: (any InvestmentsClient) async throws -> Value) async throws -> Value {
+    try await live { client in
+      guard let client = client as? any InvestmentsClient else { throw DataFailure.unavailable }
+      return try await call(client)
+    }
+  }
+}

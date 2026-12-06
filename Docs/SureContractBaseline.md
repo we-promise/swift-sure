@@ -311,3 +311,49 @@ on 2026-11-07, after the general pin above. A server without it rejects the
 write and the insight stays. See [dismissing an insight](InsightAcknowledgment.md).
 A `204` commits the dismissal; rejected or unsupported writes never become local
 successes. Existing `active`/`read` insight-list fixtures remain unchanged.
+
+## Investments
+
+Holdings, trades, securities and security prices follow the copy of Sure's
+OpenAPI document that this work was given on 2026-12-05. Whether the general
+pin above already has `GET /api/v1/securities` and `GET
+/api/v1/security_prices` was not checked. On a server without them the
+security's facts are absent and its price history says it failed; the
+holdings and trades still show.
+
+- Every list is read across every page, 100 at a time, and none of it is
+  taken unless the pages add up to the promised total.
+- Holdings come from `GET /api/v1/holdings` with `start_date` 31 days back,
+  and `account_id` for one account. Each holding carries a `date`, so each
+  account keeps only its latest day. An account whose last holding is older
+  than 31 days shows none.
+- A holding's `price` is documented as formatted text, and `amount` and
+  `avg_cost` are strings of the same kind. The app shows all three as sent
+  and never calculates with them, so it shows no totals: the API gives none.
+  `qty` is read as an exact decimal and a `qty` that is not one fails the
+  read.
+- Trades come from `GET /api/v1/trades` with `start_date` 365 days back. A
+  trade's `price` and `amount` are shown as sent. `security` and `category`
+  may be null.
+- A new trade posts `trade` with `account_id`, `date`, `type` (`buy` or
+  `sell`), `qty`, `price`, and either `security_id` or `ticker`. `qty` is
+  positive; `type` carries the direction. The app does not send `fee`,
+  `currency`, `manual_ticker`, `amount`, or the other trade types. Create
+  answers 201 with the transaction schema, not the trade schema, so the
+  list is read again.
+- An edit patches `date` and `notes`, and `type`, `qty` and `price` together
+  only when one of them changed. Update answers 200 with the trade. Delete
+  answers 200 with a message.
+- The trade schema has no field for buy or sell. The app reads it from
+  `investment_activity_label` when that says "Buy" or "Sell", otherwise from
+  the sign of `qty`, taking shares sold to be negative. That sign is not in
+  the OpenAPI document and was not checked against a server; it only chooses
+  what a row says and what the edit form opens on.
+- A security's `kind` is `standard` or `cash`; an unknown kind fails the
+  read. Prices come from `GET /api/v1/security_prices` with `security_id`
+  and `start_date` 90 days back. `price_amount` is the exact decimal and the
+  only price the chart uses; a price for another security fails the read.
+  Prices in a currency other than the latest price's are left out.
+- All of it is read live, never cached. A 403 on a write means the
+  credential can only read.
+- Inline sanitized fixtures in `InvestmentsAPIClientTests` cover these.

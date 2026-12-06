@@ -25,6 +25,11 @@ struct MoreView: View {
             } label: {
               DestinationRow(title: "Bills", detail: "What is due and what repeats", systemImage: "calendar")
             }
+            NavigationLink {
+              InvestmentsView(hasSyncAccess: hasSyncAccess)
+            } label: {
+              DestinationRow(title: "Investments", detail: "Holdings, trades and prices", systemImage: "chart.line.uptrend.xyaxis")
+            }
           }
           // A connected server is managed in Settings; only the way in is here.
           if !connection.isConfigured {
