@@ -440,7 +440,7 @@ protocols are for meaningful seams and alternate implementations.
 - Settings has one way in, the row in More. No gear on the tab screens.
   Settings is drawn in the app's look (`MoreSection`, `DestinationRow`), not
   a `Form`: Sure server (status, address, API key closed until asked for),
-  Subscription, Privacy, Log Out. Wallet sync is in Accounts, with the
+  Subscription, Appearance (app icon), Privacy, Log Out. Wallet sync is in Accounts, with the
   accounts it sends.
 - Content that is on its way is a ghost: `LoadingLines` (`.lines` for a
   card, `.rows` for a list), which carries `shimmer()`. No spinners in the

@@ -33,6 +33,7 @@ struct ConnectionSettingsView: View {
             }
             .accessibilityLabel(subscriptionAccess.hasAccess ? "Manage subscription" : "View subscription plans")
           }
+          appearance
           privacy
           if connection.canLogOut { logOut }
         }
@@ -204,6 +205,24 @@ struct ConnectionSettingsView: View {
         .foregroundStyle(SureTheme.muted)
         .fixedSize(horizontal: false, vertical: true)
     }
+  }
+
+  // MARK: Appearance
+
+  @ViewBuilder
+  private var appearance: some View {
+    #if os(iOS)
+    if AppIconSwitcher.supportsAlternateIcons {
+      MoreSection(title: "Appearance") {
+        NavigationLink {
+          AppIconSettingsView()
+        } label: {
+          DestinationRow(title: "App icon", detail: "Sure's wordmark in other colours", systemImage: "app.badge")
+        }
+        .accessibilityLabel("App icon")
+      }
+    }
+    #endif
   }
 
   // MARK: Privacy
