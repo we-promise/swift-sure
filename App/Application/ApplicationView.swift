@@ -43,7 +43,7 @@ struct ApplicationView: View {
       rules: finance.rules,
       budgetOverview: finance.budgetOverview,
       accountValues: finance.accountValues,
-      syncStatus: finance.syncStatus,
+      syncHistory: finance.syncStatus,
       tags: finance.tags,
       transfers: finance.transfers,
       makeAssistantMessageID: { UUID() },
