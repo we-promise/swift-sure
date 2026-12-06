@@ -37,6 +37,11 @@ final class TransactionHistoryStoreFactory {
     stores.forEach { $0.value?.apply(change) }
   }
 
+  /// Passes a tag's rename or removal on to every list that is still open.
+  func apply(_ change: TagChange) {
+    stores.forEach { $0.value?.apply(change) }
+  }
+
   private struct WeakStore {
     weak var value: TransactionHistoryStore?
   }

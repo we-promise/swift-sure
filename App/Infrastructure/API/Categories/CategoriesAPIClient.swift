@@ -27,4 +27,15 @@ struct CategoriesAPIClient {
       page += 1
     }
   }
+
+  /// Adds a top-level category. The server picks its colour and icon.
+  func create(name: String) async throws -> TransactionCategory {
+    let response = try await transport.send(APIRequest<CategoryCollectionDTO.CategoryDTO>(
+      method: .post,
+      pathComponents: ["api", "v1", "categories"],
+      body: CategoryCreateRequestDTO(category: .init(name: name)),
+      expectedStatusCodes: [201]
+    ))
+    return TransactionCategory(id: response.id, name: response.name)
+  }
 }

@@ -469,6 +469,22 @@ protocols are for meaningful seams and alternate implementations.
   feed. A bill Sure has not spotted is added with New, in
   `BillEditorView`. Suggested payments are tracked from the Suggested screen; a tracked
   one is stopped from its detail screen, behind a `ConfirmSheet`.
+- Tags (`TagsView`, in More) are Sure's tags: added, renamed and deleted
+  through `TagsStore`, the delete behind a `ConfirmSheet`. A rename or delete
+  is passed to open lists as a `TagChange`
+  (`TransactionHistoryStoreFactory.apply`), like a `TransactionChange`.
+- A Sure transaction's Merchant and Tags rows on the detail screen open
+  `TransactionMerchantSheet` and `TransactionTagsSheet`; the editor pushes
+  the same pickers and sends what changed with Save. Sure takes new
+  merchants only as a CSV file, so the app picks from the list and adds
+  none, and it cannot clear a merchant. `TransactionDetail.merchantID` and
+  `tagIDs` are what make these rows editable.
+- "New category…" sits at the end of every category menu
+  (`TransactionCategoryChoices`, the editor). A name is asked for with
+  `NameEntrySheet`, which stays up until the server takes it.
+- Transfers (`App/Features/Transfers`, in More) lists what Sure has matched
+  and what was marked as not a transfer. Read only: Sure documents no write
+  for them.
 
 ## Wallet on the device
 

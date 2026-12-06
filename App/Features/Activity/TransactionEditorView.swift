@@ -27,6 +27,9 @@ struct TransactionEditorView: View {
   @State private var date: Date
   @State private var categoryID: UUID?
   @State private var notes: String
+  @State private var merchantID: UUID?
+  @State private var tagIDs: Set<UUID>
+  @State private var isNamingCategory = false
   @State private var isWorking = false
   @State private var errorMessage: String?
   @State private var confirmingDelete = false
@@ -47,6 +50,8 @@ struct TransactionEditorView: View {
     } ?? .now)
     _categoryID = State(initialValue: existing?.detail.categoryID)
     _notes = State(initialValue: existing?.detail.notes ?? "")
+    _merchantID = State(initialValue: existing?.detail.merchantID)
+    _tagIDs = State(initialValue: Set(existing?.detail.tagIDs ?? []))
   }
 
   private var currency: CurrencyCode? {
@@ -66,6 +71,28 @@ struct TransactionEditorView: View {
       list.append(TransactionCategory(id: id, name: existing.category))
     }
     return list
+  }
+
+  private var categoryName: String {
+    categories.first { $0.id == categoryID }?.name ?? String(localized: "None")
+  }
+
+  private var merchantName: String {
+    guard let merchantID else { return String(localized: "None") }
+    if let merchant = store.merchants.first(where: { $0.id == merchantID }) { return merchant.name }
+    // Not loaded yet: the transaction's own merchant, whose name is dropped
+    // when it only repeats the title.
+    if let existing, existing.detail.merchantID == merchantID {
+      return existing.detail.merchantName ?? existing.merchant
+    }
+    return String(localized: "Chosen")
+  }
+
+  private var tagSummary: String {
+    guard !tagIDs.isEmpty else { return String(localized: "None") }
+    let known = (store.tagsStore?.tags ?? []) + (existing?.knownTags ?? [])
+    let names = tagIDs.compactMap { id in known.first { $0.id == id }?.name }.sorted()
+    return names.count == tagIDs.count ? names.joined(separator: ", ") : String(localized: "\(tagIDs.count) chosen")
   }
 
   var body: some View {
@@ -112,6 +139,17 @@ struct TransactionEditorView: View {
           action: "Delete transaction",
           confirm: delete
         )
+      }
+      .sheet(isPresented: $isNamingCategory) {
+        NameEntrySheet(title: "New category", action: "Add category") { name in
+          do {
+            categoryID = try await store.createCategory(name: name).id
+            return nil
+          } catch {
+            let failure = (error as? TransactionEditingFailure) ?? TransactionEditingFailure(error)
+            return failure.isCancellation ? nil : failure.message
+          }
+        }
       }
       .interactiveDismissDisabled(isWorking)
       .task {
@@ -163,16 +201,48 @@ struct TransactionEditorView: View {
       }
       RowRule(inset: .text)
       FormRow("Category") {
-        Picker("Category", selection: $categoryID) {
-          Text("None").tag(UUID?.none)
-          ForEach(categories) { category in
-            Text(category.name).tag(UUID?.some(category.id))
+        Menu {
+          Picker("Category", selection: $categoryID) {
+            Text("None").tag(UUID?.none)
+            ForEach(categories) { category in
+              Text(category.name).tag(UUID?.some(category.id))
+            }
           }
+          .pickerStyle(.inline)
+          Button("New category…", systemImage: "plus") { isNamingCategory = true }
+        } label: {
+          HStack(spacing: 6) {
+            Text(categoryName)
+            Image(systemName: "chevron.up.chevron.down")
+              .font(SureTheme.glyphSmall)
+              .accessibilityHidden(true)
+          }
+          .foregroundStyle(SureTheme.text)
         }
-        .labelsHidden()
-        .tint(SureTheme.text)
+        .accessibilityLabel("Category")
+        .accessibilityValue(categoryName)
       }
       RowRule(inset: .text)
+      NavigationLink {
+        pickerPage("Merchant") {
+          TransactionMerchantPicker(store: store, currentID: merchantID, goesBackOnPick: true) { merchantID = $0.id }
+        }
+      } label: {
+        FormRow("Merchant") { linkValue(merchantName) }
+      }
+      .buttonStyle(RowButtonStyle())
+      RowRule(inset: .text)
+      if let tags = store.tagsStore {
+        NavigationLink {
+          pickerPage("Tags") {
+            TransactionTagPicker(store: tags, selection: $tagIDs, known: existing?.knownTags ?? [])
+          }
+        } label: {
+          FormRow("Tags") { linkValue(tagSummary) }
+        }
+        .buttonStyle(RowButtonStyle())
+        RowRule(inset: .text)
+      }
       TextField("Notes", text: $notes, axis: .vertical)
         .lineLimit(1...5)
         .padding(.horizontal, 16)
@@ -181,6 +251,35 @@ struct TransactionEditorView: View {
     .font(SureTheme.body)
     .textFieldStyle(.plain)
     .rowGroup()
+  }
+
+  private func linkValue(_ value: String) -> some View {
+    HStack(spacing: 8) {
+      Text(value)
+        .foregroundStyle(SureTheme.text)
+        .lineLimit(1)
+      DisclosureChevron()
+    }
+  }
+
+  /// A picker pushed inside the sheet. What is chosen is kept here and sent
+  /// with Save.
+  private func pickerPage<Content: View>(
+    _ title: LocalizedStringKey, @ViewBuilder content: () -> Content
+  ) -> some View {
+    ScrollView {
+      content()
+        .frame(maxWidth: 640, alignment: .leading)
+        .frame(maxWidth: .infinity)
+        .padding(.horizontal, SureTheme.margin)
+        .padding(.vertical, SureTheme.gap)
+    }
+    .scrollDismissesKeyboard(.interactively)
+    .screenBackground()
+    .navigationTitle(title)
+    #if os(iOS)
+    .navigationBarTitleDisplayMode(.inline)
+    #endif
   }
 
   /// A new transaction opened away from an account starts on the one used last.
@@ -200,7 +299,11 @@ struct TransactionEditorView: View {
     }
     let draft = TransactionDraft(
       name: trimmedName, amount: amount, classification: isIncome ? .income : .expense,
-      date: day, categoryID: categoryID, notes: notes.trimmingCharacters(in: .whitespacesAndNewlines)
+      date: day, categoryID: categoryID, notes: notes.trimmingCharacters(in: .whitespacesAndNewlines),
+      // Sent only when changed here, so an edit never drops a merchant or
+      // tags this screen did not know about.
+      merchantID: merchantID == existing?.detail.merchantID ? nil : merchantID,
+      tagIDs: tagIDs == Set(existing?.detail.tagIDs ?? []) ? nil : tagIDs.sorted { $0.uuidString < $1.uuidString }
     )
     run {
       if let existing {

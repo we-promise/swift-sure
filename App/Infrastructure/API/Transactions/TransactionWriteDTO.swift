@@ -17,11 +17,18 @@ struct TransactionWriteDTO: Encodable {
     /// An edit sends an empty category as `null` to clear it. Left out, the
     /// old category would stay.
     var clearsCategory = false
+    /// Left out, the old merchant stays. The pinned contract has no way to
+    /// clear one.
+    var merchantID: UUID?
+    /// Left out, the old tags stay; `[]` clears them.
+    var tagIDs: [UUID]?
 
     enum CodingKeys: String, CodingKey {
       case accountID = "account_id"
       case date, amount, name, nature, notes
       case categoryID = "category_id"
+      case merchantID = "merchant_id"
+      case tagIDs = "tag_ids"
     }
 
     func encode(to encoder: any Encoder) throws {
@@ -37,6 +44,8 @@ struct TransactionWriteDTO: Encodable {
       } else if clearsCategory {
         try container.encodeNil(forKey: .categoryID)
       }
+      try container.encodeIfPresent(merchantID?.uuidString.lowercased(), forKey: .merchantID)
+      try container.encodeIfPresent(tagIDs?.map { $0.uuidString.lowercased() }, forKey: .tagIDs)
     }
   }
 }
@@ -52,5 +61,7 @@ extension TransactionWriteDTO.Fields {
     notes = draft.notes.isEmpty && !isEdit ? nil : draft.notes
     categoryID = draft.categoryID
     clearsCategory = isEdit
+    merchantID = draft.merchantID
+    tagIDs = draft.tagIDs
   }
 }

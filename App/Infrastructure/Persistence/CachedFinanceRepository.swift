@@ -92,6 +92,21 @@ final class CachedFinanceRepository: RemoteAssistantClient, FinanceDataClient, T
   // Sync times are read live too: a downloaded copy would claim a bank
   // looked fine when it may have failed since.
   func fetchBankConnections() async throws -> [BankConnection] { try await live { try await $0.fetchBankConnections() } }
+  // Tags, merchants, new categories and transfers are live for the same reason as transactions.
+  func createCategory(name: String) async throws -> TransactionCategory { try await live { try await $0.createCategory(name: name) } }
+  func setTransactionTags(id: UUID, tagIDs: [UUID]) async throws -> FinanceTransaction {
+    try await live { try await $0.setTransactionTags(id: id, tagIDs: tagIDs) }
+  }
+  func setTransactionMerchant(id: UUID, merchantID: UUID) async throws -> FinanceTransaction {
+    try await live { try await $0.setTransactionMerchant(id: id, merchantID: merchantID) }
+  }
+  func fetchTags() async throws -> [TransactionTag] { try await live { try await $0.fetchTags() } }
+  func createTag(name: String) async throws -> TransactionTag { try await live { try await $0.createTag(name: name) } }
+  func renameTag(id: UUID, name: String) async throws -> TransactionTag { try await live { try await $0.renameTag(id: id, name: name) } }
+  func deleteTag(id: UUID) async throws { try await live { try await $0.deleteTag(id: id) } }
+  func fetchMerchants() async throws -> [TransactionMerchant] { try await live { try await $0.fetchMerchants() } }
+  func fetchTransfers() async throws -> [MatchedTransfer] { try await live { try await $0.fetchTransfers() } }
+  func fetchRejectedTransfers() async throws -> [RejectedTransfer] { try await live { try await $0.fetchRejectedTransfers() } }
 
   private func live<Value>(_ call: (any TransactionEditingClient & BillsClient & BankConnectionsClient) async throws -> Value) async throws -> Value {
     guard let writes else { throw DataFailure.unavailable }

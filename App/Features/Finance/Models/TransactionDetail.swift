@@ -20,4 +20,9 @@ struct TransactionDetail: Equatable, Sendable {
   var tags: [String] = []
   /// Authorized or pending: the amount can still change.
   var isPending = false
+  /// Sure's identifier for the merchant, for setting another.
+  var merchantID: UUID?
+  /// Sure's identifiers for `tags`, in the same order. Empty when the source
+  /// gives names only.
+  var tagIDs: [UUID] = []
 }

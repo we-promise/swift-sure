@@ -13,6 +13,9 @@ struct TransactionDetailView: View {
   @State private var changed: FinanceTransaction?
   @State private var isEditing = false
   @State private var categoryError: String?
+  @State private var isNamingCategory = false
+  @State private var isPickingMerchant = false
+  @State private var isPickingTags = false
 
   init(transaction: FinanceTransaction, siblings: [FinanceTransaction]) {
     original = transaction
@@ -76,8 +79,36 @@ struct TransactionDetailView: View {
         }
       }
     }
+    .sheet(isPresented: $isNamingCategory) {
+      NameEntrySheet(title: "New category", action: "Add category", save: addCategory)
+    }
+    .sheet(isPresented: $isPickingMerchant) {
+      if let editor {
+        TransactionMerchantSheet(editing: editor, transaction: transaction) { changed = $0 }
+      }
+    }
+    .sheet(isPresented: $isPickingTags) {
+      if let editor, let tags = editor.tagsStore {
+        TransactionTagsSheet(editing: editor, tags: tags, transaction: transaction) { changed = $0 }
+      }
+    }
     .task {
       if let editor, editor.categories.isEmpty { await editor.loadCategories() }
+    }
+  }
+
+  /// Adds a category and files this transaction under it. Returns why it did
+  /// not go through, or nil.
+  private func addCategory(named name: String) async -> String? {
+    guard let editor else { return nil }
+    do {
+      let category = try await editor.createCategory(name: name)
+      changed = try await editor.setCategory(category, for: transaction)
+      categoryError = nil
+      return nil
+    } catch {
+      let failure = (error as? TransactionEditingFailure) ?? TransactionEditingFailure(error)
+      return failure.isCancellation ? nil : failure.message
     }
   }
 
@@ -118,23 +149,40 @@ struct TransactionDetailView: View {
 
   private var facts: some View {
     let facts = TransactionFacts(
-      transaction: transaction, accountName: accountNames[transaction.accountID]
+      transaction: transaction, accountName: accountNames[transaction.accountID], isEditable: editor != nil
     ).facts
     return VStack(spacing: 14) {
       ForEach(Array(facts.enumerated()), id: \.element.id) { index, fact in
         if index > 0 { RowRule() }
-        if fact.isCategory, let editor, !editor.categories.isEmpty {
+        if fact.isCategory, let editor {
           Menu {
             TransactionCategoryChoices(
               store: editor, transaction: transaction,
               moved: { changed = $0; categoryError = nil },
-              failed: { categoryError = $0 }
+              failed: { categoryError = $0 },
+              newCategory: { isNamingCategory = true }
             )
           } label: {
             factRow(fact, isMenu: true)
           }
           .buttonStyle(.plain)
           .accessibilityHint("Moves this transaction to another category")
+        } else if fact.isMerchant, editor != nil {
+          Button {
+            isPickingMerchant = true
+          } label: {
+            factRow(fact, isMenu: true)
+          }
+          .buttonStyle(.plain)
+          .accessibilityHint("Sets who this transaction was with")
+        } else if fact.isTags, editor?.tagsStore != nil {
+          Button {
+            isPickingTags = true
+          } label: {
+            factRow(fact, isMenu: true)
+          }
+          .buttonStyle(.plain)
+          .accessibilityHint("Changes the tags on this transaction")
         } else {
           factRow(fact)
         }

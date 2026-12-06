@@ -135,6 +135,12 @@ final class TransactionHistoryStore {
     }
   }
 
+  /// Follows a tag being renamed or deleted, on every transaction that has it.
+  func apply(_ change: TagChange) {
+    guard state == .loaded else { return }
+    transactions = transactions.map { $0.applying(change) }
+  }
+
   private static func isCancellation(_ error: Error) -> Bool {
     if error is CancellationError || Task.isCancelled { return true }
     return (error as? URLError)?.code == .cancelled

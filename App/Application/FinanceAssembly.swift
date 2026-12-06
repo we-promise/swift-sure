@@ -14,6 +14,8 @@ struct FinanceAssembly {
   let transactionEditing: TransactionEditingStore
   let bills: BillsStore
   let bankConnections: BankConnectionsStore
+  let tags: TagsStore
+  let transfers: TransfersStore
   /// Nil when the ledger file could not be opened.
   let localLedger: (any LocalLedger)?
 
@@ -106,6 +108,11 @@ struct FinanceAssembly {
     )
     self.bills = bills
     bankConnections = BankConnectionsStore(client: repository)
+    // A renamed or deleted tag is followed by the lists already on screen.
+    let tags = TagsStore(client: repository, didChange: { transactionHistoryStoreFactory.apply($0) })
+    transactionEditing.tagsStore = tags
+    self.tags = tags
+    transfers = TransfersStore(client: repository)
     remoteAssistant = repository
     self.localLedger = localLedger
     self.financeData = financeData
