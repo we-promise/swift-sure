@@ -9,6 +9,8 @@ struct TransactionCategoryChoices: View {
   var moved: (FinanceTransaction) -> Void = { _ in }
   /// Called when a move did not go through, with why.
   var failed: (String) -> Void = { _ in }
+  /// Asks for a name for a new category. Nil where there is nowhere to ask.
+  var newCategory: (() -> Void)? = nil
 
   var body: some View {
     ForEach(store.categories) { category in
@@ -28,6 +30,10 @@ struct TransactionCategoryChoices: View {
           Text(category.name)
         }
       }
+    }
+    if let newCategory {
+      Divider()
+      Button("New category…", systemImage: "plus", action: newCategory)
     }
   }
 }

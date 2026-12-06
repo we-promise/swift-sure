@@ -488,3 +488,30 @@ inline, made-up fixtures are in `MobileAccountCreationTests` and
   everything as it was.
 - These four account calls go through `GatedAccountManagementClient` and the
   gated transport. They are never cached, queued or retried.
+## Tags, merchants, new categories and transfers
+
+All of this is in the pinned OpenAPI document. Inline sanitized fixtures in
+`TransactionEnrichmentAPIClientTests` cover it.
+
+- Tags come from `GET /api/v1/tags`, one unpaginated array. `POST
+  /api/v1/tags` answers 201, `PATCH /api/v1/tags/:id` 200 and `DELETE` 204.
+  The client sends a name only; the server picks the colour and keeps it on
+  a rename.
+- A transaction's tags are set with `tag_ids` on `POST` and `PATCH
+  /api/v1/transactions`. Left out, the tags stay; `[]` clears them. The
+  editor sends `tag_ids` and `merchant_id` only when the person changed them,
+  so an edit of a downloaded transaction never drops what it did not show.
+- Merchants come from `GET /api/v1/merchants`, one unpaginated array. `POST
+  /api/v1/merchants` is a multipart CSV import, not a way to add one, so the
+  client does not use it. `merchant_id` is documented as a UUID with no way
+  to clear it, so the client sets a merchant and never sends `null`.
+- `POST /api/v1/categories` answers 201. The client sends `name` alone:
+  colour, icon and parent are left to the server. A 422 is shown as a name
+  the server did not accept.
+- `GET /api/v1/transfers` and `GET /api/v1/rejected_transfers` are read on
+  every page. `status` is `pending` or `confirmed`; an unknown one fails the
+  read. An unknown `transfer_type` is shown as a plain transfer. Money comes
+  from `amount_cents` (never negative on a transfer, signed on each side).
+  The fee fields are strings with no minor-unit form and are not shown. The document has
+  no write for either, so the screen is read only.
+- These are read live, never cached, like transactions and bills.

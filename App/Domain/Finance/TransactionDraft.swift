@@ -9,4 +9,8 @@ struct TransactionDraft: Equatable, Sendable {
   var date: LocalDate
   var categoryID: UUID?
   var notes: String
+  /// Nil leaves the merchant as it is. Sure documents no way to clear one.
+  var merchantID: UUID? = nil
+  /// Nil leaves the tags as they are; an empty list clears them.
+  var tagIDs: [UUID]? = nil
 }

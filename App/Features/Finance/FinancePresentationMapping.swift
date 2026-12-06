@@ -46,7 +46,9 @@ enum FinancePresentationMapping {
           let trimmed = note.trimmingCharacters(in: .whitespacesAndNewlines)
           return trimmed.isEmpty ? nil : trimmed
         },
-        tags: record.tags
+        tags: record.tags,
+        merchantID: record.merchantID,
+        tagIDs: record.tagIDs
       )
     )
   }

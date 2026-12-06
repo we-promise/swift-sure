@@ -198,6 +198,50 @@ struct SureAPIClient {
   func fetchRecentSyncs() async throws -> SyncHistoryPage {
     try await SyncsAPIClient(transport: transport).fetchRecent()
   }
+
+  func createCategory(name: String) async throws -> TransactionCategory {
+    try await CategoriesAPIClient(transport: transport).create(name: name)
+  }
+
+  func setTransactionTags(id: UUID, tagIDs: [UUID]) async throws -> FinanceTransaction {
+    try FinancePresentationMapping.transaction(
+      from: await TransactionsAPIClient(transport: transport).setTags(id: id, tagIDs: tagIDs)
+    )
+  }
+
+  func setTransactionMerchant(id: UUID, merchantID: UUID) async throws -> FinanceTransaction {
+    try FinancePresentationMapping.transaction(
+      from: await TransactionsAPIClient(transport: transport).setMerchant(id: id, merchantID: merchantID)
+    )
+  }
+
+  func fetchTags() async throws -> [TransactionTag] {
+    try await TagsAPIClient(transport: transport).fetchAll()
+  }
+
+  func createTag(name: String) async throws -> TransactionTag {
+    try await TagsAPIClient(transport: transport).create(name: name)
+  }
+
+  func renameTag(id: UUID, name: String) async throws -> TransactionTag {
+    try await TagsAPIClient(transport: transport).rename(id: id, name: name)
+  }
+
+  func deleteTag(id: UUID) async throws {
+    try await TagsAPIClient(transport: transport).delete(id: id)
+  }
+
+  func fetchMerchants() async throws -> [TransactionMerchant] {
+    try await MerchantsAPIClient(transport: transport).fetchAll()
+  }
+
+  func fetchTransfers() async throws -> [MatchedTransfer] {
+    try await TransfersAPIClient(transport: transport).fetchTransfers()
+  }
+
+  func fetchRejectedTransfers() async throws -> [RejectedTransfer] {
+    try await TransfersAPIClient(transport: transport).fetchRejectedTransfers()
+  }
 }
 
 extension SureAPIClient: FinanceDataClient, RemoteAssistantClient, TransactionHistoryClient, TransactionEditingClient, BillsClient, BankConnectionsClient { }

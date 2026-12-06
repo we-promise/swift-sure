@@ -13,4 +13,7 @@ struct TransactionRecord: Equatable, Sendable {
   var classification: TransactionClassification
   var notes: String? = nil
   var tags: [String] = []
+  var merchantID: UUID? = nil
+  /// One for each of `tags`, in the same order.
+  var tagIDs: [UUID] = []
 }

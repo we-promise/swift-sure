@@ -199,6 +199,9 @@ private struct TransactionPayload: Codable {
     var notes: String?
     var tags: [String]?
     var isPending: Bool?
+    /// Absent in snapshots written before merchants and tags could be set.
+    var merchantID: UUID?
+    var tagIDs: [UUID]?
   }
 
   init(_ transaction: FinanceTransaction) {
@@ -222,7 +225,9 @@ private struct TransactionPayload: Codable {
       statementDescription: source.statementDescription,
       notes: source.notes,
       tags: source.tags.isEmpty ? nil : source.tags,
-      isPending: source.isPending ? true : nil
+      isPending: source.isPending ? true : nil,
+      merchantID: source.merchantID,
+      tagIDs: source.tagIDs.isEmpty ? nil : source.tagIDs
     )
   }
 
@@ -251,7 +256,9 @@ private struct TransactionPayload: Codable {
           statementDescription: payload.statementDescription,
           notes: payload.notes,
           tags: payload.tags ?? [],
-          isPending: payload.isPending ?? false
+          isPending: payload.isPending ?? false,
+          merchantID: payload.merchantID,
+          tagIDs: payload.tagIDs ?? []
         )
       } ?? TransactionDetail()
     )

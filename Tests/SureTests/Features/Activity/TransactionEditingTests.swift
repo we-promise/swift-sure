@@ -115,6 +115,18 @@ private final class EditingFake: TransactionEditingClient {
 
   func deleteTransaction(id: UUID) async throws { try write() }
 
+  // Tags, merchants, new categories and transfers have their own tests.
+  func createCategory(name: String) async throws -> TransactionCategory { throw DataFailure.unavailable }
+  func setTransactionTags(id: UUID, tagIDs: [UUID]) async throws -> FinanceTransaction { throw DataFailure.unavailable }
+  func setTransactionMerchant(id: UUID, merchantID: UUID) async throws -> FinanceTransaction { throw DataFailure.unavailable }
+  func fetchTags() async throws -> [TransactionTag] { [] }
+  func createTag(name: String) async throws -> TransactionTag { throw DataFailure.unavailable }
+  func renameTag(id: UUID, name: String) async throws -> TransactionTag { throw DataFailure.unavailable }
+  func deleteTag(id: UUID) async throws { throw DataFailure.unavailable }
+  func fetchMerchants() async throws -> [TransactionMerchant] { [] }
+  func fetchTransfers() async throws -> [MatchedTransfer] { [] }
+  func fetchRejectedTransfers() async throws -> [RejectedTransfer] { [] }
+
   private func write() throws {
     if let failure { throw failure }
     writes += 1

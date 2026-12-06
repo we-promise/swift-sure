@@ -8,6 +8,8 @@ struct TransactionRows: View {
   var siblings: [FinanceTransaction]
   var showsDate = false
   @Environment(\.transactionEditing) private var editing
+  /// The transaction a new category is being named for.
+  @State private var categorizing: FinanceTransaction?
 
   var body: some View {
     VStack(spacing: 0) {
@@ -22,15 +24,29 @@ struct TransactionRows: View {
         .accessibilityHint("Shows this transaction")
         .contextMenu {
           // Press and hold to re-file a transaction without opening it.
-          if let editing, transaction.isEditable, !editing.categories.isEmpty {
+          if let editing, transaction.isEditable {
             Section("Move to category") {
-              TransactionCategoryChoices(store: editing, transaction: transaction)
+              TransactionCategoryChoices(
+                store: editing, transaction: transaction, newCategory: { categorizing = transaction }
+              )
             }
           }
         }
       }
     }
     .rowGroup()
+    .sheet(item: $categorizing) { transaction in
+      NameEntrySheet(title: "New category", action: "Add category") { name in
+        guard let editing else { return nil }
+        do {
+          _ = try await editing.setCategory(try await editing.createCategory(name: name), for: transaction)
+          return nil
+        } catch {
+          let failure = (error as? TransactionEditingFailure) ?? TransactionEditingFailure(error)
+          return failure.isCancellation ? nil : failure.message
+        }
+      }
+    }
     .task {
       if let editing, editing.categories.isEmpty { await editing.loadCategories() }
     }

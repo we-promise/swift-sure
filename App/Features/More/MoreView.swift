@@ -44,6 +44,16 @@ struct MoreView: View {
                 DestinationRow(title: "Sync status", detail: "When Sure last fetched fresh data", systemImage: "arrow.triangle.2.circlepath")
               }
             }
+            NavigationLink {
+              TagsView(hasSyncAccess: hasSyncAccess)
+            } label: {
+              DestinationRow(title: "Tags", detail: "Your own labels for transactions", systemImage: "tag")
+            }
+            NavigationLink {
+              TransfersView(hasSyncAccess: hasSyncAccess)
+            } label: {
+              DestinationRow(title: "Transfers", detail: "Money moved between your accounts", systemImage: "arrow.left.arrow.right")
+            }
           }
           // A connected server is managed in Settings; only the way in is here.
           if !connection.isConfigured {

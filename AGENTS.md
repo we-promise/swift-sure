@@ -525,6 +525,22 @@ protocols are for meaningful seams and alternate implementations.
   the household's data, delete the account. Reset and delete each sit
   behind a `ConfirmSheet` that says what is lost. Nothing changes until
   Sure answers, and a deleted account ends in the same sign-out as Log Out.
+- Tags (`TagsView`, in More) are Sure's tags: added, renamed and deleted
+  through `TagsStore`, the delete behind a `ConfirmSheet`. A rename or delete
+  is passed to open lists as a `TagChange`
+  (`TransactionHistoryStoreFactory.apply`), like a `TransactionChange`.
+- A Sure transaction's Merchant and Tags rows on the detail screen open
+  `TransactionMerchantSheet` and `TransactionTagsSheet`; the editor pushes
+  the same pickers and sends what changed with Save. Sure takes new
+  merchants only as a CSV file, so the app picks from the list and adds
+  none, and it cannot clear a merchant. `TransactionDetail.merchantID` and
+  `tagIDs` are what make these rows editable.
+- "New category…" sits at the end of every category menu
+  (`TransactionCategoryChoices`, the editor). A name is asked for with
+  `NameEntrySheet`, which stays up until the server takes it.
+- Transfers (`App/Features/Transfers`, in More) lists what Sure has matched
+  and what was marked as not a transfer. Read only: Sure documents no write
+  for them.
 
 ## Wallet on the device
 

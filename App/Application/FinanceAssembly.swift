@@ -20,6 +20,8 @@ struct FinanceAssembly {
   let accountValues: AccountValuesStoreFactory
   let syncStatus: SyncStatusStore
   let accountManagement: AccountManagementStore
+  let tags: TagsStore
+  let transfers: TransfersStore
   /// Nil when the ledger file could not be opened.
   let localLedger: (any LocalLedger)?
 
@@ -125,6 +127,11 @@ struct FinanceAssembly {
     syncStatus = SyncStatusStore(client: repository)
     accountManagement = Self.makeAccountManagement(connection: services, financeData: financeData,
       transactionHistory: transactionHistoryStoreFactory, bills: bills)
+    // A renamed or deleted tag is followed by the lists already on screen.
+    let tags = TagsStore(client: repository, didChange: { transactionHistoryStoreFactory.apply($0) })
+    transactionEditing.tagsStore = tags
+    self.tags = tags
+    transfers = TransfersStore(client: repository)
     remoteAssistant = repository
     self.localLedger = localLedger
     self.financeData = financeData

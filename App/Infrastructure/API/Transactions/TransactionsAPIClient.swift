@@ -69,6 +69,17 @@ struct TransactionsAPIClient {
     try await patch(id: id, .init(categoryID: categoryID))
   }
 
+  /// Replaces a transaction's tags and leaves the rest of it alone. An empty
+  /// list clears them.
+  func setTags(id: UUID, tagIDs: [UUID]) async throws -> TransactionRecord {
+    try await patch(id: id, .init(tagIDs: tagIDs))
+  }
+
+  /// Sets a transaction's merchant and leaves the rest of it alone.
+  func setMerchant(id: UUID, merchantID: UUID) async throws -> TransactionRecord {
+    try await patch(id: id, .init(merchantID: merchantID))
+  }
+
   func delete(id: UUID) async throws {
     try await transport.send(APIRequest<Void>(
       method: .delete,
@@ -164,7 +175,9 @@ struct TransactionsAPIClient {
       signedAmount: Money(minorUnits: signedMinorUnits, currency: currency),
       classification: classification,
       notes: dto.notes,
-      tags: dto.tags.map(\.name)
+      tags: dto.tags.map(\.name),
+      merchantID: dto.merchant?.id,
+      tagIDs: dto.tags.map(\.id)
     )
   }
 }

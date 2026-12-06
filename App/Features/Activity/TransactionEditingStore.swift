@@ -8,6 +8,11 @@ import Observation
 final class TransactionEditingStore {
   /// Every category, by name. Empty until loaded.
   private(set) var categories: [TransactionCategory] = []
+  /// Every merchant, by name. Empty until loaded.
+  private(set) var merchants: [TransactionMerchant] = []
+  /// The server's tags, for putting on a transaction. Nil where tags are not
+  /// offered.
+  var tagsStore: TagsStore?
 
   private let client: any TransactionEditingClient
   private let accountsProvider: () -> [FinanceAccount]
@@ -34,7 +39,37 @@ final class TransactionEditingStore {
     categories = loaded.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
   }
 
+  /// A failure leaves the list as it was and is tried again on the next ask.
+  func loadMerchants() async {
+    guard let loaded = try? await client.fetchMerchants() else { return }
+    merchants = loaded.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+  }
+
   // Every write throws a `TransactionEditingFailure`.
+  /// Adds a category and puts it in the list.
+  func createCategory(name: String) async throws -> TransactionCategory {
+    let category: TransactionCategory
+    do {
+      category = try await client.createCategory(name: name)
+    } catch {
+      throw TransactionEditingFailure.naming(error)
+    }
+    categories = (categories.filter { $0.id != category.id } + [category])
+      .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+    return category
+  }
+
+  /// Replaces the transaction's tags. An empty list clears them.
+  func setTags(_ tagIDs: [UUID], for transaction: FinanceTransaction) async throws -> FinanceTransaction {
+    guard Set(transaction.detail.tagIDs) != Set(tagIDs) else { return transaction }
+    return try await saved { try await client.setTransactionTags(id: transaction.id, tagIDs: tagIDs) }
+  }
+
+  func setMerchant(_ merchant: TransactionMerchant, for transaction: FinanceTransaction) async throws -> FinanceTransaction {
+    guard transaction.detail.merchantID != merchant.id else { return transaction }
+    return try await saved { try await client.setTransactionMerchant(id: transaction.id, merchantID: merchant.id) }
+  }
+
   func create(_ draft: TransactionDraft, accountID: UUID) async throws -> FinanceTransaction {
     try await saved { try await client.createTransaction(draft, accountID: accountID) }
   }
