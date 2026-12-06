@@ -79,12 +79,8 @@ struct InsightRow: View {
         .background(tint.background, in: .rect(cornerRadius: SureTheme.tileRadius))
         .accessibilityHidden(true)
       VStack(alignment: .leading, spacing: 4) {
-        Text(insight.title)
-          .font(SureTheme.bodyStrong)
-          .foregroundStyle(SureTheme.text)
-        Text(insight.body)
-          .font(SureTheme.small)
-          .foregroundStyle(SureTheme.muted)
+        PrivateProse(insight.title, font: SureTheme.bodyStrong, color: SureTheme.text)
+        PrivateProse(insight.body, font: SureTheme.small, color: SureTheme.muted)
       }
       .fixedSize(horizontal: false, vertical: true)
     }
