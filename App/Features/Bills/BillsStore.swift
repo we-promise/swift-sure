@@ -59,6 +59,9 @@ final class BillsStore {
   private let now: () -> Date
   private let accountsProvider: () -> [FinanceAccount]
   private var generation = 0
+  /// What the last load brought, kept so a change can redraw the lists
+  /// without asking the server for everything again.
+  private var loaded: (bills: [Bill], transactions: [FinanceTransaction], date: Date)?
 
   init(
     client: any BillsClient, history: any TransactionHistoryClient,
@@ -83,7 +86,14 @@ final class BillsStore {
     state = .idle
     actionError = nil
     changing = []
+    loaded = nil
   }
+
+  /// A bill as it stands after the last load or change.
+  func bill(_ id: UUID) -> Bill? { loaded?.bills.first { $0.id == id } }
+
+  /// Where a monthly bill stands this month, after the last load or change.
+  func status(_ id: UUID) -> BillStatus? { snapshot?.statuses.first { $0.bill.id == id } }
 
   func load() async {
     let request = generation
@@ -98,11 +108,7 @@ final class BillsStore {
         transactions = try await history.fetchTransactions(TransactionHistoryRequest(dateWindow: window))
       }
       guard request == generation else { return }
-      state = .loaded(Snapshot(
-        statuses: BillSchedule.statuses(bills: bills, transactions: transactions, now: date, calendar: calendar),
-        others: bills.filter { $0.status == .active && !$0.isMonthly },
-        suggestions: BillSchedule.suggestions(from: bills)
-      ))
+      show(bills: bills, transactions: transactions, date: date)
     } catch {
       guard request == generation else { return }
       let failure = DataFailure(error)
@@ -112,6 +118,15 @@ final class BillsStore {
         state = .failed(failure.localizedDescription)
       }
     }
+  }
+
+  private func show(bills: [Bill], transactions: [FinanceTransaction], date: Date) {
+    loaded = (bills, transactions, date)
+    state = .loaded(Snapshot(
+      statuses: BillSchedule.statuses(bills: bills, transactions: transactions, now: date, calendar: calendar),
+      others: bills.filter { $0.status == .active && !$0.isMonthly },
+      suggestions: BillSchedule.suggestions(from: bills)
+    ))
   }
 
   /// The accounts a new bill can be paid from, by name.
@@ -152,6 +167,66 @@ final class BillsStore {
       return false
     }
     await load()
+    return true
+  }
+
+  /// Sends what changed on a bill and puts Sure's answer in its place in the
+  /// lists. Returns why it did not go through, or nil when the server took it
+  /// or nothing was changed.
+  func update(_ bill: Bill, dayOfMonth: Int, autopay: Bool, notes: String, paymentLink: String) async -> String? {
+    var changes = BillChanges()
+    if bill.isMonthly, dayOfMonth != bill.expectedDayOfMonth {
+      guard let cycle = BillSchedule.cycle(day: dayOfMonth, now: now(), calendar: calendar) else {
+        return DataFailure.unknown.localizedDescription
+      }
+      changes.dayOfMonth = dayOfMonth
+      changes.nextExpectedDate = cycle.next
+    }
+    if autopay != bill.autopay { changes.autopay = autopay }
+    let notes = notes.trimmingCharacters(in: .whitespacesAndNewlines)
+    if notes != (bill.notes ?? "") { changes.notes = notes }
+    let link = paymentLink.trimmingCharacters(in: .whitespacesAndNewlines)
+    if link != (bill.paymentURL?.absoluteString ?? "") { changes.paymentLink = link }
+    guard !changes.isEmpty else { return nil }
+
+    let request = generation
+    do {
+      let updated = try await client.updateBill(id: bill.id, changes)
+      guard request == generation else { return nil }
+      if var loaded, let index = loaded.bills.firstIndex(where: { $0.id == bill.id }) {
+        loaded.bills[index] = updated
+        show(bills: loaded.bills, transactions: loaded.transactions, date: loaded.date)
+      } else {
+        await load()
+      }
+      return nil
+    } catch {
+      let failure = TransactionEditingFailure(error)
+      return DataFailure(error) == .validation
+        ? String(localized: "Sure did not accept that. Check the payment link.")
+        : failure.message
+    }
+  }
+
+  /// Deletes a bill on the server, then takes it out of the lists. Returns
+  /// true when the server took the change.
+  @discardableResult
+  func delete(_ bill: Bill) async -> Bool {
+    guard changing.insert(bill.id).inserted else { return false }
+    defer { changing.remove(bill.id) }
+    actionError = nil
+    let request = generation
+    do {
+      try await client.deleteBill(id: bill.id)
+    } catch {
+      let failure = TransactionEditingFailure(error)
+      if !failure.isCancellation { actionError = failure.message }
+      return false
+    }
+    guard request == generation else { return true }
+    if let loaded {
+      show(bills: loaded.bills.filter { $0.id != bill.id }, transactions: loaded.transactions, date: loaded.date)
+    }
     return true
   }
 }

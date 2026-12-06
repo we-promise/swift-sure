@@ -14,6 +14,8 @@ struct FinanceAssembly {
   let transactionEditing: TransactionEditingStore
   let bills: BillsStore
   let bankConnections: BankConnectionsStore
+  let rules: RulesStore
+  let budgetOverview: BudgetOverviewStore
   /// Nil when the ledger file could not be opened.
   let localLedger: (any LocalLedger)?
 
@@ -106,6 +108,8 @@ struct FinanceAssembly {
     )
     self.bills = bills
     bankConnections = BankConnectionsStore(client: repository)
+    rules = RulesStore(client: repository, accounts: { financeData.accounts })
+    budgetOverview = BudgetOverviewStore(client: repository)
     remoteAssistant = repository
     self.localLedger = localLedger
     self.financeData = financeData

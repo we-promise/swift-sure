@@ -177,3 +177,34 @@ struct SureAPIClient {
 }
 
 extension SureAPIClient: FinanceDataClient, RemoteAssistantClient, TransactionHistoryClient, TransactionEditingClient, BillsClient, BankConnectionsClient { }
+
+// Bill edits, rules and the budget overview. Kept in one block of their own.
+extension SureAPIClient: RulesClient, BudgetOverviewClient {
+  func updateBill(id: UUID, _ changes: BillChanges) async throws -> Bill {
+    try await RecurringTransactionsAPIClient(transport: transport).update(id: id, changes)
+  }
+
+  func deleteBill(id: UUID) async throws {
+    try await RecurringTransactionsAPIClient(transport: transport).delete(id: id)
+  }
+
+  func fetchRules() async throws -> [TransactionRule] {
+    try await RulesAPIClient(transport: transport).fetchAll()
+  }
+
+  func fetchRule(id: UUID) async throws -> TransactionRule {
+    try await RulesAPIClient(transport: transport).fetch(id: id)
+  }
+
+  func fetchRuleRuns(ruleID: UUID?) async throws -> [TransactionRuleRun] {
+    try await RulesAPIClient(transport: transport).fetchRuns(ruleID: ruleID)
+  }
+
+  func fetchRuleNames() async throws -> [UUID: String] {
+    try await RuleNamesAPIClient(transport: transport).fetchAll()
+  }
+
+  func fetchBudgetOverview() async throws -> BudgetOverview? {
+    try await BudgetsAPIClient(transport: transport).fetchCurrentBudgetOverview()
+  }
+}
