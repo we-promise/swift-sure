@@ -18,6 +18,7 @@ struct UITestApp: App {
   private let sureConnection: SureConnection
   private let telemetryBuildDetails: TelemetryBuildDetails
   private let bankConnections: BankConnectionsStore?
+  @State private var showsSyncDetails = false
 
   init() {
     #if os(iOS)
@@ -128,13 +129,16 @@ struct UITestApp: App {
               refreshWalletAccess: {}, notificationManager: FixtureInsightNotifications(),
               transactionHistoryStoreFactory: factory, accounts: accounts)
               .syncStatusAccessory(finance.syncStatus, hiddenKind: .constant(nil),
-                retry: { await finance.refresh() }, showDetails: {})
+                retry: { await finance.refresh() }, showDetails: { showsSyncDetails = true })
           }
           Tab("Plan", systemImage: "calendar", value: AppSection.plan) {
             PlanView(data: finance, hasSyncAccess: connection.isConfigured)
               .syncStatusAccessory(finance.syncStatus, hiddenKind: .constant(nil),
-                retry: { await finance.refresh() }, showDetails: {})
+                retry: { await finance.refresh() }, showDetails: { showsSyncDetails = true })
           }
+        }
+        .sheet(isPresented: $showsSyncDetails) {
+          SyncStatusSheet(status: finance.syncStatus, retry: { await finance.refresh() }, fix: { _ in })
         }
         .task {
           // Loads once, then loses the server, so the sync capsule shows.

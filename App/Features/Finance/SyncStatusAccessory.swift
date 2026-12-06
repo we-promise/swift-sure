@@ -142,10 +142,12 @@ private struct SyncStatusCapsule: View {
 }
 
 private extension View {
-  /// Glass where the system draws its own bars in glass, a raised surface before.
+  /// Glass where the system draws its own bars in glass, a raised surface
+  /// before. The glass is tinted near-solid: plain glass lets the page's
+  /// text show through the capsule's words.
   @ViewBuilder func capsuleSurface() -> some View {
     if #available(iOS 26, macOS 26, *) {
-      glassEffect(.regular, in: .capsule)
+      glassEffect(.regular.tint(SureTheme.raised.opacity(0.85)), in: .capsule)
     } else {
       background(SureTheme.raised, in: .capsule)
         .overlay(Capsule().strokeBorder(SureTheme.rule))
