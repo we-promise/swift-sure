@@ -1,4 +1,5 @@
 import Testing
+import SureKit
 @testable import Sure
 
 @MainActor
@@ -47,6 +48,19 @@ struct SetupStoreTests {
     failure = .serverError
     await store.submitServer("https://sure.tail0000.ts.net")
     #expect(store.serverProblem?.contains("502") == true)
+  }
+
+  @Test func aSignInGatewayLinksToTheSetupGuide() async {
+    var failure = ServerCheckFailure.signInGateway
+    let store = makeStore(checkServer: { _ in
+      ServerCheck(providers: nil, report: ServerCheckReport(failure: failure, attempts: 1, duration: .zero))
+    })
+    await store.submitServer("https://sure.example")
+    #expect(store.serverProblem?.contains("sign-in gateway") == true)
+    #expect(store.serverGuide == InterceptedAnswer.setupGuideURL)
+    failure = .timedOut
+    await store.submitServer("https://sure.example")
+    #expect(store.serverGuide == nil)
   }
 
   @Test func aCheckThatWasCancelledSaysNothing() async {

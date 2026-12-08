@@ -27,6 +27,14 @@ struct SetupServerStep: View {
             .setupField(isFocused: isFocused)
             .accessibilityHint("The HTTPS address of your Sure server")
           if let problem = store.serverProblem { SetupProblem(message: problem) }
+          if let guide = store.serverGuide {
+            Link("Open the setup guide", destination: guide)
+              .font(SureTheme.small)
+              .foregroundStyle(SetupPalette.ink)
+              .underline()
+              .frame(maxWidth: .infinity, alignment: .leading)
+              .accessibilityHint("Shows which paths to leave outside the sign-in gateway")
+          }
         }
       },
       actions: {

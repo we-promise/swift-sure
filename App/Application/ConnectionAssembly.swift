@@ -42,7 +42,7 @@ struct ConnectionAssembly {
     }
     let dataTransport = SubscriptionHTTPDataTransport(
       base: URLSessionHTTPDataTransport(session: URLSession(
-        configuration: configuration, delegate: DemoRedirectPolicy(), delegateQueue: nil
+        configuration: configuration, delegate: SureRedirectPolicy(), delegateQueue: nil
       )), gate: accessGate
     )
     let oauthClient = OAuthHTTPClient(

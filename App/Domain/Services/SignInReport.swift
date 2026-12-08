@@ -32,5 +32,8 @@ enum SignInFailure: String, Equatable, Sendable, CaseIterable {
   case invalidResponse = "invalid_response"
   case server
   case storage
+  /// A sign-in gateway (a forward-auth proxy) answered in Sure's place.
+  case signInGateway = "sign_in_gateway"
+  case movedAddress = "moved_address"
   case unknown
 }

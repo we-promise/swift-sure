@@ -1,4 +1,5 @@
 import Foundation
+import SureKit
 
 enum SureAPIError: Error, Equatable, LocalizedError {
   case invalidURL
@@ -18,6 +19,8 @@ enum SureAPIError: Error, Equatable, LocalizedError {
 
   case backend
   case responseTimeout
+  /// Something in front of Sure answered instead of Sure.
+  case intercepted(InterceptedAnswer)
 
   var errorDescription: String? {
     switch self {
@@ -53,6 +56,8 @@ enum SureAPIError: Error, Equatable, LocalizedError {
       "Sure could not generate a response."
     case .responseTimeout:
       "Sure is still working on that response. Try again in a moment."
+    case .intercepted(let answer):
+      answer.message
     }
   }
 }

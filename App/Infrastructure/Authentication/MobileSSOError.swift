@@ -1,4 +1,5 @@
 import Foundation
+import SureKit
 
 enum MobileSSOError: Equatable, LocalizedError {
   case invalidCallback
@@ -18,6 +19,12 @@ enum MobileSSOError: Equatable, LocalizedError {
   case linkExpired
   case linkUnavailable
   case accountCreationUnavailable
+  /// Something in front of Sure answered instead of Sure.
+  case intercepted(InterceptedAnswer)
+
+  var intercepted: InterceptedAnswer? {
+    if case .intercepted(let answer) = self { answer } else { nil }
+  }
 
   var errorDescription: String? {
     switch self {
@@ -40,6 +47,7 @@ enum MobileSSOError: Equatable, LocalizedError {
     case .linkExpired: "This sign-in took too long and has expired. Go back and start again."
     case .linkUnavailable: "An administrator removed this sign-in from Sure. Ask them to restore it."
     case .accountCreationUnavailable: "This Sure server doesn’t allow new accounts from this sign-in."
+    case .intercepted(let answer): answer.message
     }
   }
 }
