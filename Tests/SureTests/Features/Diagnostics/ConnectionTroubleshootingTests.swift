@@ -57,10 +57,10 @@ struct ConnectionTroubleshootingTests {
 
   @Test func theDetailsNeverCarryTheAddress() {
     let troubleshooting = ConnectionTroubleshooting(diagnostics: nil, analytics: nil, build: build)
-    let url = URL(string: "https://sure.tail6bcba3.ts.net:8443/finance")!
+    let url = URL(string: "https://sure.tail1a2b3c.ts.net:8443/finance")!
     troubleshooting.record(ServerCheckReport(failure: .hostNotFound, attempts: 1, duration: .seconds(1),
       address: ServerAddressShape(url)))
-    #expect(!troubleshooting.details.contains("tail6bcba3"))
+    #expect(!troubleshooting.details.contains("tail1a2b3c"))
     #expect(!troubleshooting.details.contains("finance"))
     #expect(!troubleshooting.details.contains("8443"))
     #expect(troubleshooting.details.contains("Address: tailscale, own port, with a path"))
