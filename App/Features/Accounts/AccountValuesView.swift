@@ -52,9 +52,7 @@ struct AccountValuesView: View {
     }
     .screenBackground()
     .navigationTitle(store.account.name)
-    #if os(iOS)
     .navigationBarTitleDisplayMode(.inline)
-    #endif
     .toolbar {
       ToolbarItem(placement: .primaryAction) {
         Button("New value", systemImage: "plus") { editing = .new }

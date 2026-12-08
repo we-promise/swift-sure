@@ -1,7 +1,7 @@
 # iOS usage analytics
 
 The iPhone and iPad app uses PostHog iOS 3.59.3 for explicit usage events.
-Mac and Watch do not initialize PostHog. The rules agents must keep are in
+Watch does not initialize PostHog. The rules agents must keep are in
 `AGENTS.md` under "Usage analytics"; the App Privacy label is worked out in
 [PostHogAppPrivacy.md](PostHogAppPrivacy.md).
 

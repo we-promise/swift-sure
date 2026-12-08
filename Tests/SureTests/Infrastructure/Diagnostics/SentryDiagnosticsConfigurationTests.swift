@@ -54,7 +54,6 @@ struct SentryDiagnosticsConfigurationTests {
     #expect(UserDefaultsDiagnosticsPreferences(defaults: defaults).diagnosticsEnabled)
   }
 
-  #if os(iOS)
   @Test func disablesEveryAutomaticCollector() throws {
     let configuration = try #require(SentryDiagnosticsConfiguration(dsn: "https://key@o1.ingest.example/1"))
     let options = SentryDiagnosticsClient.makeOptions(for: configuration)
@@ -77,7 +76,6 @@ struct SentryDiagnosticsConfigurationTests {
     #expect(options.sessionReplay.sessionSampleRate == 0)
     #expect(options.sessionReplay.onErrorSampleRate == 0)
   }
-  #endif
 }
 
 private final class DiagnosticsBundleMarker {}

@@ -1,6 +1,6 @@
 import Foundation
 
-#if os(iOS) && FINANCEKIT_ENABLED
+#if FINANCEKIT_ENABLED
 import FinanceKit
 
 struct FinanceKitAppleCardConnector: AppleCardConnecting, TransactionHistoryClient, WalletSpendingTransactionProviding {

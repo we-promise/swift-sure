@@ -28,19 +28,16 @@ struct DiagnosticsSettingsView: View {
       }
       Section {
         Toggle("Wallet without a Sure server", isOn: $walletOnlyIsOpen)
-        #if os(iOS)
         Button("Preview setup screen") { previewsSetup = true }
           .fullScreenCover(isPresented: $previewsSetup) {
             SetupImportPreview { previewsSetup = false }
           }
-        #endif
       } header: {
         Text("Early access")
       } footer: {
         Text("Off, Apple Wallet reads “Coming soon” until a Sure server is connected. Wallet access already given is not affected.")
       }
       if let startOver {
-        #if os(iOS)
         if wallet?.state == .authorized {
           Section {
             Button("Turn off Wallet access") {
@@ -51,7 +48,6 @@ struct DiagnosticsSettingsView: View {
             Text("iOS keeps Sure’s Wallet access until you turn it off in Settings. A reset cannot remove it, so do this first for a clean start.")
           }
         }
-        #endif
         Section {
           Button("Reset onboarding", role: .destructive) { confirmsStartingOver = true }
         } footer: {

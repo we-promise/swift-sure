@@ -120,9 +120,7 @@ struct TransactionEditorView: View {
       .scrollDismissesKeyboard(.interactively)
       .screenBackground()
       .navigationTitle(existing == nil ? "New transaction" : "Edit transaction")
-      #if os(iOS)
       .navigationBarTitleDisplayMode(.inline)
-      #endif
       .toolbar {
         ToolbarItem(placement: .cancellationAction) {
           Button("Cancel") { dismiss() }
@@ -185,9 +183,7 @@ struct TransactionEditorView: View {
           TextField("0.00", text: $amountText)
             .multilineTextAlignment(.trailing)
             .monospacedDigit()
-            #if os(iOS)
             .keyboardType(.decimalPad)
-            #endif
             .accessibilityIdentifier("transaction-amount-field")
           if let currency {
             Text(currency.rawValue).foregroundStyle(SureTheme.muted)
@@ -277,9 +273,7 @@ struct TransactionEditorView: View {
     .scrollDismissesKeyboard(.interactively)
     .screenBackground()
     .navigationTitle(title)
-    #if os(iOS)
     .navigationBarTitleDisplayMode(.inline)
-    #endif
   }
 
   /// A new transaction opened away from an account starts on the one used last.

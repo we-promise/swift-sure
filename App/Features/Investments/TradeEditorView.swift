@@ -85,9 +85,7 @@ struct TradeEditorView: View {
       .scrollDismissesKeyboard(.interactively)
       .screenBackground()
       .navigationTitle(existing == nil ? "New trade" : "Edit trade")
-      #if os(iOS)
       .navigationBarTitleDisplayMode(.inline)
-      #endif
       .toolbar {
         ToolbarItem(placement: .cancellationAction) {
           Button("Cancel") { dismiss() }
@@ -137,9 +135,7 @@ struct TradeEditorView: View {
             TextField("Such as AAPL", text: $ticker)
               .multilineTextAlignment(.trailing)
               .autocorrectionDisabled()
-              #if os(iOS)
               .textInputAutocapitalization(.characters)
-              #endif
               .accessibilityIdentifier("trade-ticker-field")
           }
           RowRule(inset: .text)
@@ -149,9 +145,7 @@ struct TradeEditorView: View {
         TextField("0", text: $quantityText)
           .multilineTextAlignment(.trailing)
           .monospacedDigit()
-          #if os(iOS)
           .keyboardType(.decimalPad)
-          #endif
           .accessibilityIdentifier("trade-quantity-field")
       }
       RowRule(inset: .text)
@@ -160,9 +154,7 @@ struct TradeEditorView: View {
           TextField(existing?.price ?? "0.00", text: $priceText)
             .multilineTextAlignment(.trailing)
             .monospacedDigit()
-            #if os(iOS)
             .keyboardType(.decimalPad)
-            #endif
             .accessibilityIdentifier("trade-price-field")
           if let currencyLabel {
             Text(currencyLabel).foregroundStyle(SureTheme.muted)

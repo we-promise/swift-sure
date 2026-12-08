@@ -61,9 +61,7 @@ struct BillEditorView: View {
       .scrollDismissesKeyboard(.interactively)
       .screenBackground()
       .navigationTitle(editing == nil ? Text("New bill") : Text("Edit bill"))
-      #if os(iOS)
       .navigationBarTitleDisplayMode(.inline)
-      #endif
       .toolbar {
         ToolbarItem(placement: .cancellationAction) {
           Button("Cancel") { dismiss() }
@@ -96,9 +94,7 @@ struct BillEditorView: View {
           TextField("0.00", text: $amountText)
             .multilineTextAlignment(.trailing)
             .monospacedDigit()
-            #if os(iOS)
             .keyboardType(.decimalPad)
-            #endif
             .accessibilityIdentifier("bill-amount-field")
           if let account {
             Text(account.balance.currency.rawValue).foregroundStyle(SureTheme.muted)
@@ -172,10 +168,8 @@ struct BillEditorView: View {
         TextField("Where you pay it", text: $paymentLink)
           .multilineTextAlignment(.trailing)
           .autocorrectionDisabled()
-          #if os(iOS)
           .keyboardType(.URL)
           .textInputAutocapitalization(.never)
-          #endif
           .accessibilityIdentifier("bill-link-field")
       }
       RowRule(inset: .text)

@@ -27,11 +27,6 @@ struct InsightRow: View {
             .controlSize(.small)
             .accessibilityLabel("Dismissing insight")
         }
-        #if os(macOS)
-        Button("Dismiss", action: acknowledge)
-          .buttonStyle(PillButtonStyle())
-          .disabled(isAcknowledging)
-        #endif
       }
       .frame(maxWidth: .infinity, alignment: .leading)
       .background(SureTheme.surface)

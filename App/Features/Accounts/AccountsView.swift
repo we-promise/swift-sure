@@ -134,7 +134,7 @@ struct AccountsView: View {
   /// Wallet sync lives with the accounts it sends.
   @ViewBuilder
   private var walletSyncRow: some View {
-    #if os(iOS) && FINANCEKIT_ENABLED
+    #if FINANCEKIT_ENABLED
     if let walletSync, hasSyncAccess, appleCardConnection.state == .authorized {
       NavigationLink {
         FinanceKitSyncView(sync: walletSync, wallet: appleCardConnection)

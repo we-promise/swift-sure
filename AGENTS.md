@@ -91,7 +91,7 @@ changing it, and update it in the same change:
 ## Project layout
 
 ```text
-App/                  The iOS, iPadOS, and macOS app
+App/                  The iPhone and iPad app
   Application/        App entry points, composition root, platform delegates
   Domain/             UI-independent financial types and rules
   Features/           Screens and their state, one folder per feature
@@ -267,7 +267,7 @@ protocols are for meaningful seams and alternate implementations.
 ## Usage analytics
 
 - iOS usage analytics uses PostHog and is enabled by default with a persisted
-  in-app opt-out. Mac and Watch must not initialize the SDK.
+  in-app opt-out. Watch must not initialize the SDK.
 - Keep the SDK behind injected analytics protocols. Use the closed usage-event
   vocabulary; never attach financial data, Sure identifiers, server URLs,
   credentials, chat content, or free-form error messages.
@@ -286,7 +286,7 @@ protocols are for meaningful seams and alternate implementations.
 ## Diagnostics
 
 - iOS crash and diagnostics reporting uses Sentry and is enabled by default with
-  a persisted in-app opt-out. Mac and Watch must not initialize the SDK.
+  a persisted in-app opt-out. Watch must not initialize the SDK.
 - Keep the SDK behind the injected diagnostics protocols. Emit only the closed
   `DiagnosticRecord` vocabulary; never route an error description, a server
   response, or a caller-supplied string to a diagnostics destination.
@@ -408,12 +408,12 @@ protocols are for meaningful seams and alternate implementations.
 - A screen at the top of a tab names itself with `PageTitle("…")` in the page
   and `titleInPage("…")` on the screen, and leaves the navigation title empty.
   On a narrow iPhone the title sits in the top bar beside the actions; on a
-  wide screen (iPhone Duo, iPad, Mac) it stays in the page. A pushed screen does not own a
+  wide screen (iPhone Duo, iPad) it stays in the page. A pushed screen does not own a
   `NavigationStack`.
 - A screen's actions (search, filter, new, refresh) are `.toolbar` items with
   `.primaryAction` placement, labelled with a title and an SF Symbol and left
   unstyled. The system then places them: the top bar on an iPhone, the side
-  strip on an iPhone Duo, the window toolbar on a Mac. Never draw them in the
+  strip on an iPhone Duo. Never draw them in the
   page header. Buttons that belong to a piece of content (a retry, a month
   stepper, Send) stay with that content.
 - Search is `searchButton(text:prompt:)`: a toolbar button that opens a field
@@ -527,8 +527,7 @@ protocols are for meaningful seams and alternate implementations.
   /api/v1/sync`, which syncs the whole family and runs every active rule;
   the app does not use it (issue #57).
 - A new account is made from sign-in: "Create an account" opens
-  `SignUpView`, a setup step on iPhone and iPad and a pushed screen in the
-  Mac's sign-in sheet. It checks Sure's password rule before sending.
+  `SignUpView`, a setup step. It checks Sure's password rule before sending.
 - A single sign-on Sure does not recognise opens
   `SSOOnboardingHandoffView` in place of sign-in: make a new account when
   the server allows it, or sign in once to the existing one to link it.
@@ -604,9 +603,10 @@ protocols are for meaningful seams and alternate implementations.
 
 ## SwiftUI and platform support
 
-- Support the deployment targets in `Project.json`: iOS 18, macOS 15, and
-  watchOS 11. The background extension alone targets iOS 26. CI builds with
-  Xcode 26.2, so do not use SDK 27 APIs even when a newer Xcode is installed.
+- Support the deployment targets in `Project.json`: iOS 18 and watchOS 11.
+  There is no Mac app. The background extension alone targets iOS 26. CI
+  builds with Xcode 26.2, so do not use SDK 27 APIs even when a newer Xcode
+  is installed.
 - Guard newer platform APIs with the appropriate availability checks and keep
   substantial platform-specific implementations in separate files rather than
   large conditional-compilation blocks.
@@ -620,7 +620,7 @@ protocols are for meaningful seams and alternate implementations.
   meaning. Respect Reduce Motion and avoid animation as the only indication of
   state.
 - Do not add `PreviewProvider` or `#Preview` declarations in this Bitrig project.
-- Keep iPhone, iPad, Mac, and Watch behavior in mind. A successful iPhone build
+- Keep iPhone, iPad, and Watch behavior in mind. A successful iPhone build
   alone is not sufficient validation for shared app code.
 
 ## Testing
@@ -667,8 +667,6 @@ Match CI's unsigned builds when validating outside Bitrig:
 ```sh
 xcodebuild -project Sure.xcodeproj -scheme Sure -configuration Debug \
   -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
-xcodebuild -project Sure.xcodeproj -scheme Sure -configuration Debug \
-  -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO build
 xcodebuild -project Sure.xcodeproj -scheme 'Sure Watch' -configuration Debug \
   -destination 'generic/platform=watchOS Simulator' CODE_SIGNING_ALLOWED=NO build
 ```
@@ -676,8 +674,7 @@ xcodebuild -project Sure.xcodeproj -scheme 'Sure Watch' -configuration Debug \
 Run the isolated `Sure UI Host` scheme for production-view state changes; its
 in-memory fixtures must not initialize live services.
 
-Run the `Sure` scheme test action on an available iOS simulator and macOS
-destination. Run the `Sure Watch` scheme test action on a paired Watch
+Run the `Sure` scheme test action on an available iOS simulator. Run the `Sure Watch` scheme test action on a paired Watch
 simulator for Watch-owned state changes. A change is not complete when tests
 were not run without clearly stating why.
 

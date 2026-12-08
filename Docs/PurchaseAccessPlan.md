@@ -130,7 +130,7 @@ subscription. Make that temporary limitation clear in the connection flow.
    Explain that purchase unlocks the client and a separate Sure server/account is
    required. Show localized StoreKit prices, restoration, retry, and subscription
    management/terms where applicable. Resume the intended connection after access
-   is granted. Support Dynamic Type, VoiceOver, iPad, and Mac. Keep Watch purchasing
+   is granted. Support Dynamic Type, VoiceOver, and iPad. Keep Watch purchasing
    on the companion app and explain access state on Watch.
 6. Configure real products through `appStoreConnect/` using the App Store Connect
    skill; verify bundle identity, platform availability, metadata, and review
@@ -157,7 +157,7 @@ subscription. Make that temporary limitation clear in the connection flow.
   across devices. Verify retained data after relaunch and that free Wallet and
   on-device Assistant work without a subscription. Prove both upload and download
   entry points reject non-demo backend work when suspended (uploads when introduced).
-- Build affected iOS, macOS, and Watch targets; run relevant iOS/macOS tests and
+- Build affected iOS and Watch targets; run relevant iOS tests and
   Watch tests for changed Watch state. Inspect paywall interactions/accessibility.
 - Exercise real sandbox purchases/restoration on a device through Run on… or
   TestFlight; Bitrig's built-in simulator cannot complete real sandbox purchases.
@@ -190,7 +190,7 @@ backup-excluded files; cached responses are never used for authentication.
 Each resource retains its own source and timestamp. Transaction drill-downs retain
 complete windows keyed by account and exact inclusive dates across launches,
 with an explicit downloaded-data label. Unfetched data remains unavailable.
-Mac writes use private permissions; iOS writes retain complete file protection.
+Writes retain complete file protection.
 Foreground backend notifications are suppressed while access is suspended; the
 server can still send previously registered pushes until cleanup is possible.
 

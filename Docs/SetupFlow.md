@@ -51,7 +51,7 @@ The rules agents must keep are in `AGENTS.md` under "Look". The reasoning:
 - **The sky** is `SetupCanvas`: a `SureSky`, a slowly drifting grainy field of
   Sure greens drawn with Metal. There are four (`forest`, `mint`, `lagoon`,
   `dusk`) so steps differ; `mint` is for good news. It holds still under Reduce
-  Motion and Low Power Mode, and is a still gradient on macOS or without Metal.
+  Motion and Low Power Mode, and is a still gradient without Metal.
   No repeated photo.
 - **The chooser is where the sky comes in**: the lake fades to the `forest` sky
   as the choice slides in.
@@ -129,6 +129,9 @@ the importing screen.
 
 - Quitting after signing in but before the end does not come back to the
   Wallet and Alerts steps: a signed-in launch goes straight to the app.
+- The old `SignInView` sheet is no longer reached by the app, but the UI
+  host's sign-in tests still cover it. Move those tests to setup's sign-in
+  step, then remove the sheet.
 - An account that must finish SSO onboarding still sees the old
   `SSOOnboardingHandoffView` inside setup.
 - No UI tests drive the new screens yet. Setup's text is English only.

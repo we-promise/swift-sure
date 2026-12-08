@@ -4,19 +4,14 @@ import SwiftUI
 /// screen's other actions, so the system places it with them: the top bar on
 /// an iPhone, the side strip on an iPhone Duo. The system's own search button
 /// stays in the top bar on a Duo, which is why this one is ours.
-///
-/// On a Mac search is the window's own search field.
 struct SearchButtonModifier: ViewModifier {
   @Binding var text: String
   var prompt: LocalizedStringKey
-  #if os(iOS)
   @State private var isSearching = false
   @FocusState private var isFocused: Bool
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
-  #endif
 
   func body(content: Content) -> some View {
-    #if os(iOS)
     content
       .safeAreaInset(edge: .top, spacing: 0) {
         if isSearching {
@@ -29,12 +24,8 @@ struct SearchButtonModifier: ViewModifier {
           Button("Search", systemImage: "magnifyingglass", action: start)
         }
       }
-    #else
-    content.searchable(text: $text, prompt: prompt)
-    #endif
   }
 
-  #if os(iOS)
   private func start() {
     withAnimation(reduceMotion ? nil : .snappy(duration: 0.2)) { isSearching = true }
     // Already open: the button brings the keyboard back.
@@ -46,7 +37,6 @@ struct SearchButtonModifier: ViewModifier {
     text = ""
     withAnimation(reduceMotion ? nil : .snappy(duration: 0.2)) { isSearching = false }
   }
-  #endif
 }
 
 extension View {

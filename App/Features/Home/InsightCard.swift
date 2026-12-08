@@ -60,7 +60,6 @@ struct InsightCard: View {
             .accessibilityIdentifier("insight-dismissal-error")
         }
 
-        #if os(iOS)
         RowRule()
         Toggle("Notify me about urgent insights", isOn: $notificationsEnabled)
           .font(SureTheme.body)
@@ -79,18 +78,15 @@ struct InsightCard: View {
               }
             }
           }
-        #endif
       }
       .frame(maxWidth: .infinity, alignment: .leading)
       .cardSurface()
     }
     .animation(reduceMotion ? nil : .snappy, value: visibleInsights.map(\.id))
-    #if os(iOS)
     .alert("Notifications are off", isPresented: $showingNotificationFailure) {
       Button("OK", role: .cancel) { }
     } message: {
       Text("You can allow notifications for Sure in System Settings.")
     }
-    #endif
   }
 }
