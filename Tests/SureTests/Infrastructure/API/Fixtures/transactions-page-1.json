@@ -26,7 +26,8 @@
       },
       "merchant": {
         "id": "00000000-0000-4000-8000-000000000401",
-        "name": "Neighborhood Market"
+        "name": "Neighborhood Market",
+        "logo_url": "https://images.example.com/market.png"
       },
       "tags": [
         {

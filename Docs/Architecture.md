@@ -113,3 +113,22 @@ not instantiate production services. A separate UI test executable renders
 production views with memory-only fixtures and checks source boundaries, retry,
 and accessibility descriptions on iPhone and iPad. CI runs those tests, the app
 and Watch suites/builds, and a focused SwiftLint correctness gate.
+
+## Merchant artwork
+
+Merchant `logo_url` is optional decoration, decoded as a string and admitted only
+as an absolute HTTPS URL without URL credentials or a fragment. No name lookup is
+performed. Transaction mappings and downloaded snapshots preserve the URL; Wallet
+rows do not load it. Rows and detail use the same decorative `MerchantLogoTile`,
+with a letter while loading, on failure, or without a usable URL. Artwork is
+thumbnail-decoded to 128 pixels and does not change the accessible transaction name.
+
+`MerchantLogoAssembly` supplies a separate anonymous URLSession: no credential
+store, cookies, Sure authorization or referrer, and a 10 MiB memory-only HTTP cache
+that obeys server cache headers. Connection-generation changes cancel the old
+session and discard its cache. The loader validates every redirect before making a
+fresh request, limits redirect chains, checks image MIME types and rejects bodies
+larger than 5 MiB after receipt. Image requests still pass the subscription gate:
+as with export files, free-demo access does not permit another host. Those images
+retain the letter fallback when that gate refuses them. No production loader is
+installed by default in previews or test hosts.
