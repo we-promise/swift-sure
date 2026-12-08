@@ -21,7 +21,7 @@ body:
     attributes:
       label: Platform
       multiple: true
-      options: [iPhone, iPad, Mac, Apple Watch]
+      options: [iPhone, iPad, Apple Watch]
     validations:
       required: true
   - type: dropdown

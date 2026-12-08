@@ -24,7 +24,6 @@ pull requests that touch the app, and on pushes to `main`. It pins Xcode 26.2.
 | --- | --- |
 | Unit tests | Tests the CI scripts, runs SwiftLint, generates the project, checks the generated FinanceKit extension configuration, then runs the `Sure` scheme's tests on an iOS simulator. |
 | Isolated view and accessibility tests | Runs the `Sure UI Host` scheme: production views on in-memory fixtures. |
-| Mac unit tests | Runs the `Sure` scheme's tests on macOS. |
 | Watch unit tests | Runs the `Sure Watch` scheme's tests on a paired Watch simulator. |
 | Build | Unsigned builds for iPhone and iPad, Mac, and Apple Watch. |
 

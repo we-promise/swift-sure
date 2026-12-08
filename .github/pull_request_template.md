@@ -9,7 +9,6 @@ Closes #
 - [ ] Unit tests (`Sure` scheme)
 - [ ] iPhone
 - [ ] iPad
-- [ ] Mac
 - [ ] Watch
 - [ ] VoiceOver and Dynamic Type, for anything on screen
 
