@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// The account on the connected Sure server, in Settings: turning AI on,
-/// resetting the household's data, and deleting the account. The two that
+/// and, in a danger zone, resetting the household's data and deleting the
+/// account. The two that
 /// cannot be undone each ask first, on the app's own sheet.
 struct AccountSettingsSection: View {
   var store: AccountManagementStore
@@ -16,7 +17,7 @@ struct AccountSettingsSection: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: 12) {
-      MoreSection(title: "Account") {
+      MoreSection(title: "AI") {
         Button {
           Task { await store.enableAI() }
         } label: {
@@ -25,7 +26,10 @@ struct AccountSettingsSection: View {
         .disabled(store.ai == .working || store.ai == .on)
         .accessibilityLabel(aiTitle)
         .accessibilityValue(Text(aiDetail))
-
+      }
+      // Apple requires an app that makes accounts to delete them too
+      // (App Review Guideline 5.1.1(v)); sign-up is in the app.
+      MoreSection(title: "Danger zone") {
         Button {
           confirmation = .reset
         } label: {

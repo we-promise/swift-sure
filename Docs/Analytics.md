@@ -8,7 +8,7 @@ Mac and Watch do not initialize PostHog. The rules agents must keep are in
 ## The switch
 
 Analytics is on by default. It is turned off under **More → Settings →
-Privacy → Usage analytics → Share usage analytics**, and the choice persists
+Privacy → Usage analytics**, and the choice persists
 across launches. The switch stays available when Sure sync is
 subscription-gated.
 
@@ -65,12 +65,12 @@ it silences installed builds that still carry the old one.
 
 ## Checking a build
 
-Debug builds show the configured PostHog token and Sentry DSN on the **Usage
-analytics** screen. That section is absent from Release builds.
+Debug builds show the configured PostHog token and Sentry DSN under **More →
+Settings → Developer → Build keys**. That section is absent from Release
+builds, TestFlight included.
 
 After a Bitrig upload, install the TestFlight build and open **More →
-Settings → Privacy → Usage analytics** and **Diagnostics**. Neither should say
-it is not configured. If one does, check that `Config/Release.local.xcconfig`
+Settings → Privacy**. Neither switch should say "Not set up in this build". If one does, check that `Config/Release.local.xcconfig`
 exists in the checkout Bitrig archived, then make a new build: changing the
 file cannot repair a build that is already uploaded.
 

@@ -100,11 +100,12 @@ the Wallet row in Accounts is held back while no Sure server is
 connected. Wallet beside a connected Sure server is never held back, and
 Wallet access someone already gave keeps working.
 
-`WalletOnlyAccess` holds the switch. It is off by default and "Reset
-onboarding" turns it off again. To open it for testing:
+`WalletOnlyAccess` holds the switch. It is off by default and Log Out
+turns it off again. To open it for testing:
 
 - tap the "Soon" row in first run five times;
-- More → Settings → Diagnostics → "Wallet without a Sure server";
+- More → Settings → Developer → "Wallet without a Sure server" (Debug and
+  TestFlight builds only);
 - or launch with `-sureWalletOnlyEarlyAccess YES`.
 
 To release the mode, make `WalletOnlyAccess.isOpen` return true and remove the

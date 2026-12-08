@@ -34,7 +34,7 @@ installation-scoped identifier, app/device/OS metadata,
 and, for crashes, stack traces and device state at the time of the crash.
 
 Collection is enabled by default. The persistent opt-out is at More → Settings →
-Privacy → Diagnostics → Share diagnostics.
+Privacy → Crash reports.
 
 The app does not identify users to Sentry and sends no Sure IDs, server
 addresses, credentials, financial content, or conversations. `sendDefaultPii` is

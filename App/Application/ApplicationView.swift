@@ -4,6 +4,7 @@ import SureKit
 struct ApplicationView: View {
   @Environment(\.scenePhase) private var scenePhase
   @State private var firstRun: FirstRunStore?
+  @State private var isPrerelease = false
   private let assembly: ApplicationAssembly
 
   init(
@@ -52,10 +53,8 @@ struct ApplicationView: View {
       serverProviders: { await services.serverProbe.providers(at: $0) },
       transactionTotal: { try? await TransactionsAPIClient(transport: services.transport).totalCount() }
     )
-    .environment(\.startOver) {
-      await assembly.startOver()
-      firstRun = assembly.makeFirstRun()
-    }
+    .environment(\.showsDeveloperSettings, isPrerelease)
+    .task { isPrerelease = await PrereleaseBuild.detect() }
     .task(id: scenePhase) {
       guard scenePhase == .active else { return }
       await finance.appleCardConnection.refresh()
