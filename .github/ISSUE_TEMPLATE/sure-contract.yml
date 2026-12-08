@@ -1,0 +1,25 @@
+name: Sure contract change
+description: Sure's API changed, or the app should use a part of it it does not use yet.
+labels: [enhancement]
+body:
+  - type: input
+    id: operation
+    attributes:
+      label: Operation
+      placeholder: GET /api/v1/…
+    validations:
+      required: true
+  - type: input
+    id: revision
+    attributes:
+      label: Sure revision
+      description: The upstream commit or release that has it. Docs/SureContractBaseline.md has the one the app targets now.
+    validations:
+      required: true
+  - type: textarea
+    id: change
+    attributes:
+      label: What changes for the app
+      description: New or changed fields, status codes, pagination, and which screens use it.
+    validations:
+      required: true

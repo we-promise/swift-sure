@@ -694,6 +694,23 @@ Validate in proportion to the change:
   an accessibility pass.
 - Project configuration change: regenerate and build every affected target.
 
+## Issues, branches and pull requests
+
+`CONTRIBUTING.md` has the workflow. What it means for an agent:
+
+- Work from an issue. If there is none, ask before writing code, or open one
+  when asked to. A product decision belongs in the issue, not in code that
+  presumes it.
+- Branch from the latest `main` as `kind/issue-slug`. Never commit to `main`,
+  and never push to a branch someone else opened unless asked to.
+- One change per pull request, small enough to review in one sitting. When a
+  task grows, stop and propose splitting it into issues instead of widening
+  the pull request.
+- Open pull requests as drafts, fill in the template, and link the issue
+  with `Closes #`. A pull request that needs another names it ("Stacked on
+  #92") and uses that branch as its base.
+- Do not merge, approve your own work, or mark a draft ready unless asked.
+
 ## Change hygiene
 
 - Keep commits small and cohesive. Separate mechanical moves/renames from logic
