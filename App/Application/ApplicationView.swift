@@ -58,10 +58,6 @@ struct ApplicationView: View {
       connectionTroubleshooting: assembly.connectionTroubleshooting,
       transactionTotal: { try? await TransactionsAPIClient(transport: services.transport).totalCount() }
     )
-    .environment(\.startOver) {
-      await assembly.startOver()
-      firstRun = assembly.makeFirstRun()
-    }
     .environment(\.showsDeveloperSettings, isPrerelease)
     .environment(\.connectionTroubleshooting, assembly.connectionTroubleshooting)
     .task { isPrerelease = await PrereleaseBuild.detect() }

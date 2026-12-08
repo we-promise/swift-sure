@@ -170,9 +170,12 @@ struct UITestApp: App {
         }
         .task { await subscriptionAccess.refresh() }
       } else if scenario.hasPrefix("settings-") {
-        ConnectionSettingsView(subscriptionAccess: subscriptionAccess, connection: sureConnection,
-          analytics: analytics, telemetryBuildDetails: telemetryBuildDetails,
-          diagnostics: FixtureDiagnostics())
+        NavigationStack {
+          ConnectionSettingsView(services: SettingsServices(
+            subscriptionAccess: subscriptionAccess, connection: sureConnection,
+            analytics: analytics, telemetryBuildDetails: telemetryBuildDetails,
+            diagnostics: FixtureDiagnostics()))
+        }
           .environment(\.showsDeveloperSettings, true)
           .task { await subscriptionAccess.refresh() }
           .preferredColorScheme(scenario == "settings-paid-dark" ? .dark : .light)

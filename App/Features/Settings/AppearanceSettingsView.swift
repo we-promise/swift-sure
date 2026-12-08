@@ -1,11 +1,11 @@
 import SwiftUI
 
 /// How the app draws: amounts hidden or shown, and the home-screen icon.
-struct DisplaySettingsView: View {
+struct AppearanceSettingsView: View {
   @AppStorage(PrivacyMode.storageKey) private var hidesAmounts = false
 
   var body: some View {
-    SettingsPage(title: "Display") {
+    SettingsPage(title: "Appearance") {
       MoreSection(title: "Amounts") {
         SettingsToggleRow(
           title: "Hide amounts",

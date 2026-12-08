@@ -2,44 +2,35 @@ import SwiftUI
 
 /// Settings, in the app's own look: a short list of what can be set, each
 /// opening its own page. Sure (the server, the subscription, the account),
-/// then the app (display, privacy, and the developer tools that only
-/// prerelease builds show), then Log Out. Wallet sync is with the accounts it
-/// sends, in Accounts.
+/// then the app (appearance, privacy, and the developer tools that only
+/// prerelease builds show), then Log Out. More pushes it; sign-in's gear
+/// shows it in a sheet with Done. Wallet sync is with the accounts it sends,
+/// in Accounts.
 struct ConnectionSettingsView: View {
-  @Environment(\.dismiss) private var dismiss
-  var subscriptionAccess: SubscriptionAccessStore
-  var connection: SureConnection
-  var analytics: (any UsageAnalyticsControlling)? = nil
-  var telemetryBuildDetails = TelemetryBuildDetails(postHogProjectToken: nil, sentryDSN: nil)
-  var diagnostics: (any DiagnosticsControlling)? = nil
-  var wallet: AppleCardConnectionStore? = nil
+  var services: SettingsServices
   @Environment(\.accountManagement) private var accountManagement
   @Environment(\.showsDeveloperSettings) private var showsDeveloperSettings
 
+  private var connection: SureConnection { services.connection }
+  private var subscriptionAccess: SubscriptionAccessStore { services.subscriptionAccess }
+
   var body: some View {
-    NavigationStack {
-      ScrollView {
-        VStack(alignment: .leading, spacing: SureTheme.gap) {
-          sure
-          app
-          if connection.canLogOut { logOut }
-        }
-        .frame(maxWidth: 640, alignment: .leading)
-        .frame(maxWidth: .infinity)
-        .padding(.horizontal, SureTheme.margin)
-        .padding(.bottom, SureTheme.gap)
+    ScrollView {
+      VStack(alignment: .leading, spacing: SureTheme.gap) {
+        sure
+        app
+        if connection.canLogOut { logOut }
       }
-      .screenBackground()
-      .navigationTitle("Settings")
-      #if os(iOS)
-      .navigationBarTitleDisplayMode(.inline)
-      #endif
-      .toolbar {
-        ToolbarItem(placement: .confirmationAction) {
-          Button("Done") { dismiss() }
-        }
-      }
+      .frame(maxWidth: 640, alignment: .leading)
+      .frame(maxWidth: .infinity)
+      .padding(.horizontal, SureTheme.margin)
+      .padding(.bottom, SureTheme.gap)
     }
+    .screenBackground()
+    .navigationTitle("Settings")
+    #if os(iOS)
+    .navigationBarTitleDisplayMode(.inline)
+    #endif
   }
 
   // MARK: Sure
@@ -49,26 +40,26 @@ struct ConnectionSettingsView: View {
       NavigationLink {
         SureServerSettingsView(subscriptionAccess: subscriptionAccess, connection: connection)
       } label: {
-        DestinationRow(title: "Sure server", detail: "\(serverDetail)", systemImage: "server.rack")
+        DestinationRow(title: "Server", detail: "\(serverDetail)", systemImage: "server.rack")
       }
-      .accessibilityLabel("Sure server")
+      .accessibilityLabel("Server")
       .accessibilityValue(Text(serverDetail))
       NavigationLink {
         SubscriptionAccessView(access: subscriptionAccess)
           .navigationTitle("Subscription")
       } label: {
         DestinationRow(
-          title: subscriptionAccess.hasAccess ? "Manage subscription" : "View subscription plans",
+          title: "Subscription",
           detail: subscriptionAccess.hasAccess
             ? "Your plan and when it renews"
             : "Needed to connect your own Sure server",
           systemImage: "creditcard"
         )
       }
-      .accessibilityLabel(subscriptionAccess.hasAccess ? "Manage subscription" : "View subscription plans")
+      .accessibilityLabel("Subscription")
       if connection.isConfigured, let accountManagement {
         NavigationLink {
-          SettingsPage(title: "Sure account") {
+          SettingsPage(title: "Account") {
             AccountSettingsSection(
               store: accountManagement,
               serverName: connection.connectedServerURL?.host ?? connection.serverDisplayName
@@ -76,9 +67,9 @@ struct ConnectionSettingsView: View {
             .disabled(connection.status == .connecting)
           }
         } label: {
-          DestinationRow(title: "Sure account", detail: "Turn on AI, reset your data or delete the account", systemImage: "person.crop.circle")
+          DestinationRow(title: "Account", detail: "Sure’s AI, and resetting or deleting the account", systemImage: "person.crop.circle")
         }
-        .accessibilityLabel("Sure account")
+        .accessibilityLabel("Account")
       }
     }
     .padding(.top, 8)
@@ -96,15 +87,15 @@ struct ConnectionSettingsView: View {
   private var app: some View {
     MoreSection(title: "App") {
       NavigationLink {
-        DisplaySettingsView()
+        AppearanceSettingsView()
       } label: {
-        DestinationRow(title: "Display", detail: "Hide amounts and the app icon", systemImage: "eye")
+        DestinationRow(title: "Appearance", detail: "Hide amounts and the app icon", systemImage: "eye")
       }
-      .accessibilityLabel("Display")
+      .accessibilityLabel("Appearance")
       #if os(iOS)
-      if analytics != nil || diagnostics != nil {
+      if services.analytics != nil || services.diagnostics != nil {
         NavigationLink {
-          PrivacySettingsView(analytics: analytics, diagnostics: diagnostics)
+          PrivacySettingsView(analytics: services.analytics, diagnostics: services.diagnostics)
         } label: {
           DestinationRow(title: "Privacy", detail: "Usage analytics and crash reports", systemImage: "hand.raised")
         }
@@ -112,9 +103,9 @@ struct ConnectionSettingsView: View {
       }
       if showsDeveloperSettings {
         NavigationLink {
-          DeveloperSettingsView(wallet: wallet, buildDetails: telemetryBuildDetails)
+          DeveloperSettingsView(buildDetails: services.telemetryBuildDetails)
         } label: {
-          DestinationRow(title: "Developer", detail: "Early access, start over and build keys", systemImage: "hammer")
+          DestinationRow(title: "Developer", detail: "Early access, connection details and build keys", systemImage: "hammer")
         }
         .accessibilityLabel("Developer")
       }
@@ -124,6 +115,8 @@ struct ConnectionSettingsView: View {
 
   // MARK: Leaving
 
+  /// Logging out erases what the app saved for the session and the finished
+  /// first run with it, so the app goes back to the start of onboarding.
   private var logOut: some View {
     Button(role: .destructive) {
       Task { await connection.logOut() }

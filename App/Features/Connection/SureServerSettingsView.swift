@@ -1,56 +1,107 @@
 import SwiftUI
 
-/// The Sure server, pushed from Settings: whether the app is connected, the
-/// address, and the API key, closed until asked for.
+/// The Sure server, pushed from Settings: a card that says whether the app
+/// is connected and how, the address, and the API key in a section of its
+/// own, closed until asked for.
 struct SureServerSettingsView: View {
   var subscriptionAccess: SubscriptionAccessStore
   @Bindable var connection: SureConnection
   @State private var showsAPIKey = false
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   var body: some View {
-    SettingsPage(title: "Sure server") {
-      VStack(alignment: .leading, spacing: 0) {
-        status
-        RowRule(inset: .text)
+    SettingsPage(title: "Server") {
+      statusCard
+        .padding(.top, 8)
+      VStack(alignment: .leading, spacing: 8) {
+        heading("Address")
         serverField
-        RowRule(inset: .text)
-        apiKeyRow
-        if showsAPIKey {
-          apiKeyControls
-            .padding(.horizontal, 16)
-            .padding(.bottom, 16)
-        }
+          .rowGroup()
       }
-      .rowGroup()
-      .padding(.top, 8)
+      VStack(alignment: .leading, spacing: 8) {
+        heading("API key")
+        VStack(alignment: .leading, spacing: 0) {
+          apiKeyRow
+          if showsAPIKey {
+            apiKeyControls
+              .padding(.horizontal, 16)
+              .padding(.bottom, 16)
+          }
+        }
+        .rowGroup()
+      }
     }
   }
 
   private var allowsCredentialEntry: Bool { subscriptionAccess.hasAccess || connection.isDemoServer }
 
-  private var status: some View {
-    HStack(spacing: 10) {
-      Circle()
-        .fill(statusColor)
-        .frame(width: 8, height: 8)
+  // MARK: Status
+
+  private var statusCard: some View {
+    HStack(spacing: 14) {
+      Image(systemName: statusSymbol)
+        .font(.system(size: 22, weight: .semibold))
+        .foregroundStyle(statusColor)
+        .frame(width: 52, height: 52)
+        .background(statusColor.opacity(0.14), in: .circle)
+        .symbolEffect(.pulse, isActive: connection.status == .connecting && !reduceMotion)
         .accessibilityHidden(true)
-      Text(connection.settingsStatusText)
-        .font(SureTheme.body)
-        .foregroundStyle(SureTheme.text)
-        .fixedSize(horizontal: false, vertical: true)
+      VStack(alignment: .leading, spacing: 3) {
+        Text(connection.settingsStatusText)
+          .font(SureTheme.bodyStrong)
+          .foregroundStyle(SureTheme.text)
+          .fixedSize(horizontal: false, vertical: true)
+        if let detail = statusDetail {
+          Text(detail)
+            .font(SureTheme.small)
+            .foregroundStyle(SureTheme.muted)
+            .fixedSize(horizontal: false, vertical: true)
+        }
+      }
       Spacer(minLength: 0)
     }
-    .padding(.horizontal, 16)
-    .frame(minHeight: 56)
+    .padding(16)
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .rowGroup()
     .accessibilityElement(children: .combine)
+  }
+
+  private var statusSymbol: String {
+    switch connection.status {
+    case .connected: "checkmark.shield.fill"
+    case .connecting: "arrow.triangle.2.circlepath"
+    case .requiresSecondFactor: "lock.fill"
+    case .failed: "exclamationmark.triangle.fill"
+    case .notConnected: "bolt.horizontal.circle"
+    }
   }
 
   private var statusColor: Color {
     switch connection.status {
     case .connected: SureTheme.positive
     case .failed: SureTheme.negative
-    default: SureTheme.track
+    default: SureTheme.muted
     }
+  }
+
+  /// The host and how the app signed in, once there is a connection.
+  private var statusDetail: String? {
+    guard connection.status == .connected else {
+      return connection.isConfigured ? nil : String(localized: "Add your server’s address to sign in.")
+    }
+    let host = connection.connectedServerURL?.host ?? connection.serverDisplayName
+    let method = connection.isOAuthConnected
+      ? String(localized: "signed in with your Sure login")
+      : String(localized: "signed in with an API key")
+    return "\(host) · \(method)"
+  }
+
+  private func heading(_ title: LocalizedStringKey) -> some View {
+    Text(title)
+      .font(SureTheme.section)
+      .foregroundStyle(SureTheme.text)
+      .padding(.horizontal, 4)
+      .accessibilityAddTraits(.isHeader)
   }
 
   private var serverField: some View {

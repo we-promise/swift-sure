@@ -3,7 +3,7 @@ import SwiftUI
 /// The More tab: every screen that has no tab of its own, named and grouped
 /// in plain view.
 struct MoreView: View {
-  @Environment(\.showConnectionSettings) private var showConnectionSettings
+  @Environment(\.settingsServices) private var settingsServices
   @Environment(\.showSignIn) private var showSignIn
   @Environment(\.syncStatus) private var syncStatus
   var connection: SureConnection
@@ -84,11 +84,14 @@ struct MoreView: View {
               .accessibilityHint(hasSyncAccess ? "Opens Sure sign-in" : "Shows subscription options")
             }
           }
-          MoreSection(title: "App") {
-            Button {
-              showConnectionSettings()
-            } label: {
-              DestinationRow(title: "Settings", detail: "Sure server, subscription and privacy", systemImage: "gearshape")
+          if let settingsServices {
+            MoreSection(title: "App") {
+              NavigationLink {
+                ConnectionSettingsView(services: settingsServices)
+              } label: {
+                DestinationRow(title: "Settings", detail: "Server, subscription and privacy", systemImage: "gearshape")
+              }
+              .accessibilityLabel("Settings")
             }
           }
         }

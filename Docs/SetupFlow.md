@@ -89,7 +89,7 @@ for Mailussi and reused. The credit is in `SureSkyRenderer` and
 - **Setup survives the app closing.** `SetupResume` stores the path while setup
   is open. iOS closes the app when Wallet access is changed in Settings; the
   next launch reopens setup, and a signed-in server path lands on the Wallet
-  step. Reset onboarding clears it.
+  step. Log Out clears it.
 - **Reopened setup catches up.** `SetupView` reads the subscription and the
   session once when it appears, because a setup reopened at launch is made
   before either has loaded.
@@ -129,8 +129,7 @@ is charged. That line is waiting on Jason.
 
 `SetupStoreTests` covers the paths. The UI host has the scenarios
 `setup-step-subscribe`, `-server`, `-sign-in`, `-code`, `-wallet`, `-alerts`,
-`setup-import`, `setup-import-done` and `setup-sky-*`. Settings → Developer
-can preview the importing screen.
+`setup-import`, `setup-import-done` and `setup-sky-*`.
 
 ## Left
 
