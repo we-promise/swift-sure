@@ -67,7 +67,7 @@ struct ConnectionSettingsView: View {
             .disabled(connection.status == .connecting)
           }
         } label: {
-          DestinationRow(title: "Account", detail: "Sure’s AI, and resetting or deleting the account", systemImage: "person.crop.circle")
+          DestinationRow(title: "Account", detail: "Sure’s AI, and deleting the account", systemImage: "person.crop.circle")
         }
         .accessibilityLabel("Account")
       }
