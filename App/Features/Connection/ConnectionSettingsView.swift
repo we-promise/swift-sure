@@ -53,9 +53,7 @@ struct ConnectionSettingsView: View {
       }
       .screenBackground()
       .navigationTitle("Settings")
-      #if os(iOS)
       .navigationBarTitleDisplayMode(.inline)
-      #endif
       .toolbar {
         ToolbarItem(placement: .confirmationAction) {
           Button("Done") { dismiss() }
@@ -133,12 +131,10 @@ struct ConnectionSettingsView: View {
         .foregroundStyle(SureTheme.text)
         .accessibilityLabel("Server URL")
         .accessibilityIdentifier("settings-server-url")
-        #if os(iOS)
         .keyboardType(.URL)
         .textContentType(.URL)
         .textInputAutocapitalization(.never)
         .autocorrectionDisabled()
-        #endif
     }
     .padding(.horizontal, 16)
     .padding(.vertical, 12)
@@ -191,9 +187,7 @@ struct ConnectionSettingsView: View {
           .font(SureTheme.body)
           .accessibilityLabel("API key")
           .accessibilityIdentifier("settings-api-key")
-          #if os(iOS)
           .textContentType(.password)
-          #endif
           .padding(.horizontal, 14)
           .frame(minHeight: 48)
           .background(SureTheme.raised, in: .rect(cornerRadius: 12))
@@ -220,7 +214,6 @@ struct ConnectionSettingsView: View {
 
   @ViewBuilder
   private var appearance: some View {
-    #if os(iOS)
     if AppIconSwitcher.supportsAlternateIcons {
       MoreSection(title: "Appearance") {
         NavigationLink {
@@ -231,7 +224,6 @@ struct ConnectionSettingsView: View {
         .accessibilityLabel("App icon")
       }
     }
-    #endif
   }
 
   // MARK: Privacy
@@ -252,7 +244,6 @@ struct ConnectionSettingsView: View {
       .padding(.horizontal, 16)
       .frame(minHeight: 56)
       .accessibilityHint("Blurs every amount in the app")
-      #if os(iOS)
       if let analytics {
         NavigationLink {
           AnalyticsSettingsView(analytics: analytics, buildDetails: telemetryBuildDetails)
@@ -269,7 +260,6 @@ struct ConnectionSettingsView: View {
         }
         .accessibilityLabel("Diagnostics")
       }
-      #endif
     }
   }
 

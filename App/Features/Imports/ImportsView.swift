@@ -30,9 +30,7 @@ struct ImportsView: View {
     }
     .screenBackground()
     .navigationTitle("Imports")
-    #if os(iOS)
     .navigationBarTitleDisplayMode(.inline)
-    #endif
     .toolbar {
       if let store {
         ToolbarItem(placement: .primaryAction) {

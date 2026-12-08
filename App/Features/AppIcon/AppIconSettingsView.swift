@@ -1,4 +1,3 @@
-#if os(iOS)
 import SwiftUI
 
 /// Picks the home-screen icon from a grid of the choices, the current one
@@ -93,4 +92,3 @@ struct AppIconSettingsView: View {
     }
   }
 }
-#endif

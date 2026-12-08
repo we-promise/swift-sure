@@ -58,11 +58,9 @@ struct SignInView: View {
                 .focused($focusedField, equals: .email)
                 .submitLabel(.next)
                 .onSubmit { focusedField = .password }
-                #if os(iOS)
                 .keyboardType(.emailAddress)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
-                #endif
                 .padding(.horizontal, 16)
                 .padding(.vertical, 12)
                 .frame(minHeight: 48)
@@ -215,11 +213,9 @@ struct SignInView: View {
           guard connection.canSignInWithPassword, connection.status != .connecting else { return }
           Task { await connection.signInWithPassword() }
         }
-        #if os(iOS)
         .keyboardType(.numberPad)
         .textInputAutocapitalization(.never)
         .autocorrectionDisabled()
-        #endif
         .padding(.horizontal, 16)
         .padding(.vertical, 12)
         .frame(minHeight: 48)
@@ -245,11 +241,9 @@ struct SignInView: View {
         .focused($focusedField, equals: .server)
         .submitLabel(.next)
         .onSubmit { focusedField = .email }
-        #if os(iOS)
         .keyboardType(.URL)
         .textInputAutocapitalization(.never)
         .autocorrectionDisabled()
-        #endif
         .padding(.horizontal, 16)
         .padding(.vertical, 12)
         .frame(minHeight: 48)

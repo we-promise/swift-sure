@@ -1,4 +1,3 @@
-#if os(iOS)
 import Foundation
 import WatchConnectivity
 
@@ -89,4 +88,3 @@ final class WatchConnectivityInsightsSender: NSObject, WatchInsightsSendingTrans
 enum WatchInsightsSendingTransportError: Error {
   case inactiveSession
 }
-#endif

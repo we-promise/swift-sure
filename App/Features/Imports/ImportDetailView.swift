@@ -33,9 +33,7 @@ struct ImportDetailView: View {
     }
     .screenBackground()
     .navigationTitle(ImportText.kind(record.typeName))
-    #if os(iOS)
     .navigationBarTitleDisplayMode(.inline)
-    #endif
     .task {
       if store.state == .idle { await store.load() }
     }

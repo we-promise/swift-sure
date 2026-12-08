@@ -30,9 +30,7 @@ struct TransfersView: View {
     }
     .screenBackground()
     .navigationTitle("Transfers")
-    #if os(iOS)
     .navigationBarTitleDisplayMode(.inline)
-    #endif
     .task {
       if store?.state == .idle { await store?.load() }
     }

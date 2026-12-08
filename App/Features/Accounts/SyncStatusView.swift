@@ -28,9 +28,7 @@ struct SyncStatusView: View {
     }
     .screenBackground()
     .navigationTitle("Sync status")
-    #if os(iOS)
     .navigationBarTitleDisplayMode(.inline)
-    #endif
     .toolbar {
       ToolbarItem(placement: .primaryAction) {
         Button("Refresh", systemImage: "arrow.clockwise") {

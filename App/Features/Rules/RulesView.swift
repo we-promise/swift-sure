@@ -30,9 +30,7 @@ struct RulesView: View {
     }
     .screenBackground()
     .navigationTitle("Rules")
-    #if os(iOS)
     .navigationBarTitleDisplayMode(.inline)
-    #endif
     .task {
       if store?.state == .idle { await store?.load() }
     }

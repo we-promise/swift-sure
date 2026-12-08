@@ -1,4 +1,3 @@
-#if os(iOS)
 import UIKit
 import UserNotifications
 
@@ -52,4 +51,3 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
     await notificationEventHandler?.receiveNotificationResponse(insightID: insightID)
   }
 }
-#endif

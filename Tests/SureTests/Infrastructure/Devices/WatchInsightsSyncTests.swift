@@ -1,4 +1,3 @@
-#if os(iOS)
 import Foundation
 import Testing
 @testable import Sure
@@ -143,4 +142,3 @@ private final class WatchInsightsSendingTransportFake: WatchInsightsSendingTrans
 private enum WatchInsightsSyncTestError: Error {
   case expected
 }
-#endif

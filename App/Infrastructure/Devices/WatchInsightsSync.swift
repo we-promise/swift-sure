@@ -1,4 +1,3 @@
-#if os(iOS)
 import Foundation
 
 @MainActor
@@ -69,4 +68,3 @@ final class WatchInsightsSync {
     }
   }
 }
-#endif

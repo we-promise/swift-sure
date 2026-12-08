@@ -58,9 +58,7 @@ struct RuleDetailView: View {
     }
     .screenBackground()
     .navigationTitle("Rule")
-    #if os(iOS)
     .navigationBarTitleDisplayMode(.inline)
-    #endif
     .task {
       await store.refresh(opened.id)
       await store.loadRuns(.rule(opened.id))

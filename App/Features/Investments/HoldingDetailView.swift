@@ -60,9 +60,7 @@ struct HoldingDetailView: View {
     }
     .screenBackground()
     .navigationTitle("Holding")
-    #if os(iOS)
     .navigationBarTitleDisplayMode(.inline)
-    #endif
     .task { await detail.load() }
   }
 

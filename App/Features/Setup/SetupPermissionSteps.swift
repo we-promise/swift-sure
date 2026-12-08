@@ -37,9 +37,7 @@ struct SetupWalletStep: View {
   }
 
   private func openSettings() {
-    #if os(iOS)
     if let settings = URL(string: UIApplication.openSettingsURLString) { openURL(settings) }
-    #endif
   }
 }
 

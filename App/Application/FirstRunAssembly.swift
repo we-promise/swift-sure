@@ -7,7 +7,6 @@ struct FirstRunAssembly {
   let store: FirstRunStore?
 
   init(connection services: ConnectionAssembly, finance: FinanceAssembly) {
-    #if os(iOS)
     let preferences = UserDefaultsFirstRunPreferences()
     let isFirstRun = !preferences.hasCompletedFirstRun() && !services.connection.isConfigured
     guard isFirstRun || preferences.alwaysShowsFirstRun() else {
@@ -36,8 +35,5 @@ struct FirstRunAssembly {
       },
       markCompleted: { preferences.setHasCompletedFirstRun(true) }
     )
-    #else
-    store = nil
-    #endif
   }
 }
