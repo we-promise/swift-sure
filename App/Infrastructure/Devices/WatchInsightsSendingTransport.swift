@@ -1,4 +1,3 @@
-#if os(iOS)
 @MainActor
 protocol WatchInsightsSendingTransport: AnyObject {
   var sessionState: WatchInsightsSessionState { get }
@@ -8,4 +7,3 @@ protocol WatchInsightsSendingTransport: AnyObject {
   )
   func updateApplicationContext(_ applicationContext: [String: Any]) throws
 }
-#endif

@@ -47,8 +47,6 @@ struct BillSuggestionsView: View {
     }
     .screenBackground()
     .navigationTitle("Suggested")
-    #if os(iOS)
     .navigationBarTitleDisplayMode(.inline)
-    #endif
   }
 }

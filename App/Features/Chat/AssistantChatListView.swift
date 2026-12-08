@@ -22,9 +22,7 @@ struct AssistantChatListView: View {
     }
     .screenBackground()
     .navigationTitle("Chats")
-    #if os(iOS)
     .navigationBarTitleDisplayMode(.inline)
-    #endif
     .refreshable { await store.refreshHistory() }
     .task { await store.refreshHistory() }
     .sheet(item: $renaming) { entry in

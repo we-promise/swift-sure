@@ -82,7 +82,6 @@ enum SureTheme {
   }
 }
 
-#if os(iOS)
 import UIKit
 
 extension SureTheme {
@@ -98,4 +97,3 @@ extension SureTheme {
     UINavigationBar.appearance().titleTextAttributes = [.font: title]
   }
 }
-#endif

@@ -1,8 +1,6 @@
 import Foundation
 
-#if os(iOS)
 import UIKit
-#endif
 
 @MainActor
 struct MobileDeviceInformationProvider {
@@ -41,8 +39,6 @@ struct MobileDeviceInformationProvider {
   }
 
   private var deviceName: String {
-    #if os(iOS)
     UIDevice.current.name
-    #endif
   }
 }

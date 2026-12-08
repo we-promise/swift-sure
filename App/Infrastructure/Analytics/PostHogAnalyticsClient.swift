@@ -1,4 +1,3 @@
-#if os(iOS)
 import PostHog
 
 @MainActor
@@ -89,4 +88,3 @@ final class PostHogAnalyticsClient: AnalyticsClient {
     case financeKitSyncFailed = "financekit_sync_failed"
   }
 }
-#endif

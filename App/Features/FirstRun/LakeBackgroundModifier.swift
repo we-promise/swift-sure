@@ -17,9 +17,7 @@ private struct LakeBackgroundModifier: ViewModifier {
       }
       .background(FirstRunPalette.night)
       .environment(\.colorScheme, .dark)
-      #if os(iOS)
       .toolbarColorScheme(.dark, for: .navigationBar, .tabBar)
-      #endif
   }
 }
 

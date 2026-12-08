@@ -7,14 +7,11 @@ import SwiftUI
 struct SearchButtonModifier: ViewModifier {
   @Binding var text: String
   var prompt: LocalizedStringKey
-  #if os(iOS)
   @State private var isSearching = false
   @FocusState private var isFocused: Bool
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
-  #endif
 
   func body(content: Content) -> some View {
-    #if os(iOS)
     content
       .safeAreaInset(edge: .top, spacing: 0) {
         if isSearching {
@@ -27,12 +24,8 @@ struct SearchButtonModifier: ViewModifier {
           Button("Search", systemImage: "magnifyingglass", action: start)
         }
       }
-    #else
-    content.searchable(text: $text, prompt: prompt)
-    #endif
   }
 
-  #if os(iOS)
   private func start() {
     withAnimation(reduceMotion ? nil : .snappy(duration: 0.2)) { isSearching = true }
     // Already open: the button brings the keyboard back.
@@ -44,7 +37,6 @@ struct SearchButtonModifier: ViewModifier {
     text = ""
     withAnimation(reduceMotion ? nil : .snappy(duration: 0.2)) { isSearching = false }
   }
-  #endif
 }
 
 extension View {

@@ -16,7 +16,6 @@ struct TitleInPageModifier: ViewModifier {
   func body(content: Content) -> some View {
     content
       .navigationTitle("")
-      #if os(iOS)
       .navigationBarTitleDisplayMode(.inline)
       .toolbar(.visible, for: .navigationBar)
       .toolbar {
@@ -24,7 +23,6 @@ struct TitleInPageModifier: ViewModifier {
           PlainToolbarItem(placement: .topBarLeading) { barTitle(title) }
         }
       }
-      #endif
   }
 
   private func barTitle(_ title: Text) -> some View {
@@ -64,11 +62,7 @@ struct PageTitle: View {
 
   /// True where the top bar holds the screen's actions: a narrow iPhone.
   static func isInBar(_ sizeClass: UserInterfaceSizeClass?) -> Bool {
-    #if os(iOS)
     sizeClass == .compact
-    #else
-    false
-    #endif
   }
 }
 

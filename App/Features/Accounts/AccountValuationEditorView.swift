@@ -49,9 +49,7 @@ struct AccountValuationEditorView: View {
       .scrollDismissesKeyboard(.interactively)
       .screenBackground()
       .navigationTitle(existing == nil ? "New value" : "Correct value")
-      #if os(iOS)
       .navigationBarTitleDisplayMode(.inline)
-      #endif
       .toolbar {
         ToolbarItem(placement: .cancellationAction) {
           Button("Cancel") { dismiss() }
@@ -85,9 +83,7 @@ struct AccountValuationEditorView: View {
           TextField("0.00", text: $amountText)
             .multilineTextAlignment(.trailing)
             .monospacedDigit()
-            #if os(iOS)
             .keyboardType(.decimalPad)
-            #endif
             .accessibilityLabel(Text(amountLabel))
             .accessibilityIdentifier("valuation-amount-field")
           Text(store.account.currency.rawValue).foregroundStyle(SureTheme.muted)

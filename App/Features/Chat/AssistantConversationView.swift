@@ -57,18 +57,14 @@ struct AssistantConversationView: View {
       .padding(.vertical, 12)
     }
     .defaultScrollAnchor(.bottom)
-    #if os(iOS)
     .scrollDismissesKeyboard(.immediately)
-    #endif
     .accessibilityIdentifier("assistant-transcript")
     .screenBackground()
     .safeAreaInset(edge: .bottom) {
       composer
     }
     .navigationTitle(title)
-    #if os(iOS)
     .navigationBarTitleDisplayMode(.inline)
-    #endif
     .toolbar {
       if choosesDestination {
         ToolbarItem(placement: .primaryAction) {

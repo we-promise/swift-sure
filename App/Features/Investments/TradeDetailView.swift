@@ -61,9 +61,7 @@ struct TradeDetailView: View {
     }
     .screenBackground()
     .navigationTitle("Trade")
-    #if os(iOS)
     .navigationBarTitleDisplayMode(.inline)
-    #endif
     .toolbar {
       ToolbarItem(placement: .primaryAction) {
         Button("Edit", systemImage: "pencil") { isEditing = true }

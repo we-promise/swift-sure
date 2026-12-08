@@ -21,11 +21,9 @@ struct SetupServerStep: View {
             .focused($isFocused)
             .submitLabel(.continue)
             .onSubmit(submit)
-            #if os(iOS)
             .keyboardType(.URL)
             .textInputAutocapitalization(.never)
             .autocorrectionDisabled()
-            #endif
             .setupField(isFocused: isFocused)
             .accessibilityHint("The HTTPS address of your Sure server")
           if let problem = store.serverProblem { SetupProblem(message: problem) }

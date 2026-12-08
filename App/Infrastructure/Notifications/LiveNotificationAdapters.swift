@@ -1,9 +1,7 @@
 import Foundation
 import UserNotifications
 
-#if os(iOS)
 import UIKit
-#endif
 
 @MainActor
 final class SystemNotificationAuthorizationProvider: NotificationAuthorizationProviding {
@@ -38,9 +36,7 @@ final class SystemNotificationAuthorizationProvider: NotificationAuthorizationPr
 @MainActor
 final class SystemRemoteNotificationRegistrar: RemoteNotificationRegistering {
   func registerForRemoteNotifications() {
-    #if os(iOS)
     UIApplication.shared.registerForRemoteNotifications()
-    #endif
   }
 }
 

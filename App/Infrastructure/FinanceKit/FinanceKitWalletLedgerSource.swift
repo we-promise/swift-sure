@@ -1,6 +1,6 @@
 import Foundation
 
-#if os(iOS) && FINANCEKIT_ENABLED
+#if FINANCEKIT_ENABLED
 import FinanceKit
 
 /// Reads every account Wallet shares with the app, one history token per

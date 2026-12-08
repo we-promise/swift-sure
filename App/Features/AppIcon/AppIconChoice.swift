@@ -1,8 +1,6 @@
 import SwiftUI
 
-#if os(iOS)
 import UIKit
-#endif
 
 /// The home-screen icons the app can wear. All are Sure's own wordmark in
 /// other colours; the default is the official icon.
@@ -48,7 +46,6 @@ enum AppIconChoice: String, CaseIterable, Identifiable, Sendable {
   }
 }
 
-#if os(iOS)
 /// Reads and changes the icon on the home screen.
 @MainActor
 enum AppIconSwitcher {
@@ -64,4 +61,3 @@ enum AppIconSwitcher {
     try await UIApplication.shared.setAlternateIconName(choice.alternateIconName)
   }
 }
-#endif

@@ -1,7 +1,5 @@
 import SwiftUI
-#if canImport(UIKit)
 import UIKit
-#endif
 
 /// Builds colours that differ between light and dark appearance.
 ///
@@ -10,13 +8,9 @@ import UIKit
 /// to the main actor.
 enum AdaptiveColor {
   static func make(light: Color, dark: Color) -> Color {
-    #if canImport(UIKit) && !os(watchOS)
     let light = UIColor(light)
     let dark = UIColor(dark)
     return Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? dark : light })
-    #else
-    return light
-    #endif
   }
 }
 

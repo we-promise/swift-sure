@@ -4,9 +4,7 @@ import Foundation
 import Security
 import SureKit
 
-#if os(iOS)
 import UIKit
-#endif
 
 @MainActor
 final class PasskeyOAuthService: NSObject, ASWebAuthenticationPresentationContextProviding {
@@ -101,12 +99,10 @@ final class PasskeyOAuthService: NSObject, ASWebAuthenticationPresentationContex
   }
 
   func presentationAnchor(for session: ASWebAuthenticationSession) -> ASPresentationAnchor {
-    #if os(iOS)
     return UIApplication.shared.connectedScenes
       .compactMap { $0 as? UIWindowScene }
       .flatMap(\.windows)
       .first(where: \.isKeyWindow) ?? ASPresentationAnchor()
-    #endif
   }
 
   private func randomURLSafeString(byteCount: Int) throws -> String {

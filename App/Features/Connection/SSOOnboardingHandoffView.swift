@@ -88,11 +88,9 @@ struct SSOOnboardingHandoffView: View {
         .focused($focus, equals: .email)
         .submitLabel(.next)
         .onSubmit { focus = .password }
-        #if os(iOS)
         .keyboardType(.emailAddress)
         .textInputAutocapitalization(.never)
         .autocorrectionDisabled()
-        #endif
         .setupField(isFocused: focus == .email)
       SecureField("Password", text: $connection.password, prompt: prompt("Password"))
         .textContentType(.password)
