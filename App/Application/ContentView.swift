@@ -47,6 +47,10 @@ struct ContentView: View {
 
   var body: some View {
     appTabs
+    .onChange(of: connection.isSignedOut) { wasSignedOut, isSignedOut in
+      // First run comes back over Home, not over the page Log Out was on.
+      if !wasSignedOut && isSignedOut { selection = .home }
+    }
     .onChange(of: connection.status) { _, status in
       if status == .notConnected && connection.isSignedOut {
         connectionPresentation = nil

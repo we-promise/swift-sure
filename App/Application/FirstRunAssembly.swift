@@ -6,9 +6,12 @@ struct FirstRunAssembly {
   /// connection is configured, or the platform has no full-screen launch.
   let store: FirstRunStore?
 
-  init(connection services: ConnectionAssembly, finance: FinanceAssembly) {
+  /// `afterLogOut` starts first run again even when the app data reset that
+  /// Log Out runs could not clear every preference.
+  init(connection services: ConnectionAssembly, finance: FinanceAssembly, afterLogOut: Bool = false) {
     #if os(iOS)
     let preferences = UserDefaultsFirstRunPreferences()
+    if afterLogOut { preferences.setHasCompletedFirstRun(false) }
     let isFirstRun = !preferences.hasCompletedFirstRun() && !services.connection.isConfigured
     guard isFirstRun || preferences.alwaysShowsFirstRun() else {
       store = nil
