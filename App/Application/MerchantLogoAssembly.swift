@@ -8,17 +8,23 @@ import SureKit
 @Observable
 final class MerchantLogoAssembly {
   private let gate: BackendAccessGate
+  private let apiSession: any SureRequestContextProviding
   private var session: URLSession
   private(set) var generation = 0
   private(set) var loader: MerchantLogoLoader
 
-  init(gate: BackendAccessGate) {
+  init(
+    gate: BackendAccessGate,
+    apiSession: any SureRequestContextProviding,
+    cache: URLCache = URLCache(memoryCapacity: 10 * 1_024 * 1_024, diskCapacity: 0)
+  ) {
     self.gate = gate
-    let session = Self.makeSession()
+    self.apiSession = apiSession
+    let session = Self.makeSession(cache: cache)
     self.session = session
     loader = MerchantLogoLoader(transport: SubscriptionHTTPDataTransport(
       base: URLSessionHTTPDataTransport(session: session), gate: gate
-    ))
+    ), session: apiSession)
   }
 
   func reset() {
@@ -28,12 +34,14 @@ final class MerchantLogoAssembly {
     session = Self.makeSession()
     loader = MerchantLogoLoader(transport: SubscriptionHTTPDataTransport(
       base: URLSessionHTTPDataTransport(session: session), gate: gate
-    ))
+    ), session: apiSession)
   }
 
-  private static func makeSession() -> URLSession {
+  private static func makeSession(
+    cache: URLCache = URLCache(memoryCapacity: 10 * 1_024 * 1_024, diskCapacity: 0)
+  ) -> URLSession {
     let configuration = URLSessionConfiguration.ephemeral
-    configuration.urlCache = URLCache(memoryCapacity: 10 * 1_024 * 1_024, diskCapacity: 0)
+    configuration.urlCache = cache
     configuration.httpCookieStorage = nil
     configuration.httpShouldSetCookies = false
     configuration.urlCredentialStorage = nil

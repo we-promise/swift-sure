@@ -1,6 +1,6 @@
 import Foundation
 
-/// Logo locations are untrusted, optional presentation data, never API routes.
+/// Logo locations are untrusted, optional presentation data, validated again before any API authorization.
 enum MerchantLogoURL {
   static func parse(_ value: String?) -> URL? {
     guard let value, !value.isEmpty,

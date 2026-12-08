@@ -8,18 +8,18 @@ release baseline yet.** Keep the Swift PR in draft until the backend logo change
 lands, then replace this candidate pin with the merged upstream revision. The
 previous baseline was `d4d97b8feee229c64331cc9daa3cf75c7b8a1b6b`.
 
-- Commit: `1a073bf2775a39074f77c89fd8e02976ac0b36f1`
-- Upstream commit time: 2026-12-08T01:04:16+00:00
-- Commit subject: `Serve uploaded merchant logos through scoped expiring capabilities`
+- Commit: `512ddac4240542ac2a7181b401df5c8ef08cba4c`
+- Upstream commit time: 2026-12-08T02:40:42+00:00
+- Commit subject: `Serve uploaded merchant logos through authenticated API`
 
 Permalinks for the contract sources used by this baseline:
 
-- [OpenAPI](https://github.com/we-promise/sure/blob/1a073bf2775a39074f77c89fd8e02976ac0b36f1/docs/api/openapi.yaml)
-- [Client architecture](https://github.com/we-promise/sure/blob/1a073bf2775a39074f77c89fd8e02976ac0b36f1/docs/clients.md)
-- [Transaction API](https://github.com/we-promise/sure/blob/1a073bf2775a39074f77c89fd8e02976ac0b36f1/docs/api/transactions.md)
-- [Balance-sheet controller](https://github.com/we-promise/sure/blob/1a073bf2775a39074f77c89fd8e02976ac0b36f1/app/controllers/api/v1/balance_sheet_controller.rb)
-- [Chat API](https://github.com/we-promise/sure/blob/1a073bf2775a39074f77c89fd8e02976ac0b36f1/docs/api/chats.md)
-- [AI architecture](https://github.com/we-promise/sure/blob/1a073bf2775a39074f77c89fd8e02976ac0b36f1/docs/hosting/ai.md)
+- [OpenAPI](https://github.com/we-promise/sure/blob/512ddac4240542ac2a7181b401df5c8ef08cba4c/docs/api/openapi.yaml)
+- [Client architecture](https://github.com/we-promise/sure/blob/512ddac4240542ac2a7181b401df5c8ef08cba4c/docs/clients.md)
+- [Transaction API](https://github.com/we-promise/sure/blob/512ddac4240542ac2a7181b401df5c8ef08cba4c/docs/api/transactions.md)
+- [Balance-sheet controller](https://github.com/we-promise/sure/blob/512ddac4240542ac2a7181b401df5c8ef08cba4c/app/controllers/api/v1/balance_sheet_controller.rb)
+- [Chat API](https://github.com/we-promise/sure/blob/512ddac4240542ac2a7181b401df5c8ef08cba4c/docs/api/chats.md)
+- [AI architecture](https://github.com/we-promise/sure/blob/512ddac4240542ac2a7181b401df5c8ef08cba4c/docs/hosting/ai.md)
 
 This is a deliberate compatibility pin, not a claim that Sure has a versioned
 API. Backward compatibility with older self-hosted revisions is not required
@@ -574,9 +574,11 @@ none is cached.
 
 The candidate above adds nullable `logo_url` to `Merchant` (nested in transaction
 index/show/write responses) and `MerchantDetail` (merchant index/show/import).
-Uploaded logos use one-hour signed capability URLs serving only the 128-pixel
-WebP variant, without cookies or API credentials. Expired URLs require a new API
-read; a downloaded snapshot can retain the letter fallback until refreshed.
+Uploaded logos use `GET /api/v1/merchants/{id}/logo`, serving the 128-pixel
+WebP variant with normal API read authentication and merchant visibility checks.
+The URL has a blob-checksum version query and does not expire. Responses are
+privately cached and vary by API authorization. Third-party requests never carry
+Sure credentials.
 Provider/Brandfetch logos
 are transformed with the instance's current settings. Missing logos are `null`.
 No website or merchant-name lookup is performed by the client.
@@ -588,4 +590,4 @@ decoding. Mapping carries admitted HTTPS URLs through `TransactionRecord`,
 not supply artwork. Transport/cache/privacy behavior is in `Architecture.md`.
 
 `transactions-page-1.json`, `TransactionEnrichmentAPIClientTests`, and
-`MerchantLogoLoaderTests` cover the new field and anonymous image transport.
+`MerchantLogoLoaderTests` cover the new field, authenticated image delivery and anonymous third-party transport.
