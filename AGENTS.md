@@ -27,7 +27,8 @@ idiomatic Swift and SwiftUI architecture.
 - On a Sure server the client may use every write Sure's API documents
   (product decision, 2026-12-05): transactions with their tags, merchant and
   category, new categories, tags, bills, trades, recorded account values,
-  imports and exports, turning AI on, and resetting or deleting the account.
+  imports and exports, turning AI on, and deleting the account. Sure's
+  household reset is left to its web app (decided 2026-12-08).
   What the API does not offer stays read-only: accounts themselves, budgets,
   rules, transfers and holdings. Do not work around a missing operation. The
   other authorized writes are authentication and token lifecycle, push
@@ -543,10 +544,10 @@ protocols are for meaningful seams and alternate implementations.
   the server allows it, or sign in once to the existing one to link it.
 - Settings has an Account page while a Sure server is connected
   (`AccountSettingsSection`, from `\.accountManagement`): turn on AI, and
-  under "Danger zone" reset the household's data and delete the account.
-  Deleting stays in the app because sign-up is in it (App Review Guideline
-  5.1.1(v)). Reset and delete each sit behind a `ConfirmSheet` that says
-  what is lost. Nothing changes until
+  under "Danger zone" delete the account. Deleting stays in the app because
+  sign-up is in it (App Review Guideline 5.1.1(v)). It sits behind a
+  `ConfirmSheet` that says what is lost. Resetting the household's data is
+  not offered; it is done in Sure on the web. Nothing changes until
   Sure answers, and a deleted account ends in the same sign-out as Log Out.
 - Tags (`TagsView`, in More) are Sure's tags: added, renamed and deleted
   through `TagsStore`, the delete behind a `ConfirmSheet`. A rename or delete
