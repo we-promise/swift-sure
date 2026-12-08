@@ -152,6 +152,9 @@ actor OAuthHTTPClient {
     guard let response = response as? HTTPURLResponse else {
       throw PasskeyOAuthError.invalidResponse
     }
+    if let intercepted = InterceptedAnswer(response, requestURL: request.url) {
+      throw PasskeyOAuthError.intercepted(intercepted)
+    }
     guard 200..<300 ~= response.statusCode else {
       let payload = try? JSONDecoder().decode(OAuthFailureResponse.self, from: data)
       throw PasskeyOAuthError.rejected(

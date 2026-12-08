@@ -36,6 +36,7 @@ extension SignInReport {
       case .transport: return (.transport, nil)
       case .rejected, .inviteCodeRequired: return (.accountRejected, nil)
       case .linkExpired, .linkUnavailable, .accountCreationUnavailable: return (.linkFailed, nil)
+      case .intercepted(let answer): return (SignInFailure(answer), nil)
       }
     case let error as PasskeyOAuthError:
       switch error {
@@ -50,6 +51,7 @@ extension SignInReport {
         if failure == .invalidGrant { return (.credentialsRejected, status) }
         return (.server, status)
       case .transport: return (.transport, nil)
+      case .intercepted(let answer): return (SignInFailure(answer), nil)
       }
     case is BackendAccessError: return (.subscription, nil)
     case is CredentialRepositoryError: return (.storage, nil)
@@ -57,16 +59,31 @@ extension SignInReport {
     case let error as URLError where error.code == .timedOut: return (.timedOut, nil)
     case is URLError: return (.transport, nil)
     default:
-      // An API key is checked with an ordinary Sure request.
-      switch DataFailure(error) {
-      case .authentication, .authorization: return (.credentialsRejected, nil)
-      case .offline: return (.transport, nil)
-      case .subscription: return (.subscription, nil)
-      case .malformed: return (.invalidResponse, nil)
-      case .server, .rateLimited, .unavailable: return (.server, nil)
-      case .persistence, .cleanup: return (.storage, nil)
-      default: return (.unknown, nil)
-      }
+      return classifyData(error)
+    }
+  }
+
+  /// An API key is checked with an ordinary Sure request.
+  private static func classifyData(_ error: Error) -> (SignInFailure, Int?) {
+    switch DataFailure(error) {
+    case .authentication, .authorization: return (.credentialsRejected, nil)
+    case .offline: return (.transport, nil)
+    case .subscription: return (.subscription, nil)
+    case .malformed: return (.invalidResponse, nil)
+    case .server, .rateLimited, .unavailable: return (.server, nil)
+    case .persistence, .cleanup: return (.storage, nil)
+    case .signInGateway: return (.signInGateway, nil)
+    case .movedAddress: return (.movedAddress, nil)
+    default: return (.unknown, nil)
+    }
+  }
+}
+
+extension SignInFailure {
+  init(_ answer: InterceptedAnswer) {
+    self = switch answer {
+    case .signInGateway: .signInGateway
+    case .movedAddress: .movedAddress
     }
   }
 }

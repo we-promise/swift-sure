@@ -64,6 +64,11 @@ struct ServerProbe: Sendable {
     do {
       let (data, response) = try await dataTransport.data(for: listing)
       if let http = response as? HTTPURLResponse {
+        // Before anything under 500 is taken for Sure: a gateway's login
+        // page would otherwise pass as a server with no providers.
+        if let intercepted = InterceptedAnswer(http, requestURL: listing.url) {
+          return .failed(ServerCheckFailure(intercepted), status: http.statusCode)
+        }
         if http.statusCode == 200, let list = try? JSONDecoder().decode(Listing.self, from: data) {
           return .found(list.providers.filter { !$0.name.isEmpty }.map {
             SSOProvider(rawValue: $0.name, label: $0.label ?? $0.name, strategy: $0.strategy ?? "")
@@ -78,8 +83,13 @@ struct ServerProbe: Sendable {
     // A server error on the listing: any answer short of one on the home page
     // still counts as a Sure server.
     do {
-      let (_, response) = try await dataTransport.data(for: URLRequest(url: server.url, timeoutInterval: timeout))
+      let home = URLRequest(url: server.url, timeoutInterval: timeout)
+      let (_, response) = try await dataTransport.data(for: home)
       guard let http = response as? HTTPURLResponse else { return .failed(.unknown, status: nil) }
+      // The home page is HTML by nature, so only a redirect away counts here.
+      if (300..<400).contains(http.statusCode), let intercepted = InterceptedAnswer(http, requestURL: home.url) {
+        return .failed(ServerCheckFailure(intercepted), status: http.statusCode)
+      }
       return http.statusCode < 500 ? .found([], status: http.statusCode) : .failed(.serverError, status: http.statusCode)
     } catch {
       return .failed(Self.failure(error), status: nil)
@@ -110,5 +120,14 @@ struct ServerProbe: Sendable {
       var label: String?
     }
     var providers: [Provider]
+  }
+}
+
+extension ServerCheckFailure {
+  init(_ answer: InterceptedAnswer) {
+    self = switch answer {
+    case .signInGateway: .signInGateway
+    case .movedAddress: .movedAddress
+    }
   }
 }

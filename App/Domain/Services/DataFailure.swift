@@ -4,6 +4,10 @@ import Foundation
 enum DataFailure: Error, Equatable, LocalizedError, Sendable {
   case cancelled, offline, authentication, authorization, subscription, unavailable
   case validation, malformed, rateLimited, server, persistence, cleanup, unknown
+  /// A sign-in gateway (a forward-auth proxy) answered in Sure's place.
+  case signInGateway
+  /// The server sends the app on to another address.
+  case movedAddress
 
   var errorDescription: String? {
     switch self {
@@ -20,9 +24,13 @@ enum DataFailure: Error, Equatable, LocalizedError, Sendable {
     case .persistence: "Downloaded data couldn’t be saved."
     case .cleanup: "Some downloaded data couldn’t be removed. Try signing out again."
     case .unknown: "The data couldn’t be loaded."
+    case .signInGateway: "A sign-in gateway in front of your server blocks the app. Showing downloaded data when available."
+    case .movedAddress: "Your server has moved to another address. Showing downloaded data when available."
     }
   }
 
   var canRetry: Bool { [.offline, .rateLimited, .server, .persistence, .cleanup, .unknown].contains(self) }
-  var allowsCachedRead: Bool { self == .offline || self == .subscription }
+  /// A gateway or a move is a change in front of Sure, not to the data, so
+  /// what was downloaded still stands.
+  var allowsCachedRead: Bool { [.offline, .subscription, .signInGateway, .movedAddress].contains(self) }
 }

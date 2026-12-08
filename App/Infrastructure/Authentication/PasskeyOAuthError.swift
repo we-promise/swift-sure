@@ -1,4 +1,5 @@
 import Foundation
+import SureKit
 
 enum PasskeyOAuthError: Equatable, LocalizedError {
   case invalidServerURL
@@ -9,6 +10,12 @@ enum PasskeyOAuthError: Equatable, LocalizedError {
   case authorizationRejected
   case rejected(OAuthOperation, OAuthFailure?, Int)
   case transport
+  /// Something in front of Sure answered instead of Sure.
+  case intercepted(InterceptedAnswer)
+
+  var intercepted: InterceptedAnswer? {
+    if case .intercepted(let answer) = self { answer } else { nil }
+  }
 
   var errorDescription: String? {
     switch self {
@@ -36,6 +43,7 @@ enum PasskeyOAuthError: Equatable, LocalizedError {
         "Sure rejected the \(operation.label) request (HTTP \(status))."
       }
     case .transport: "The app could not reach the Sure server."
+    case .intercepted(let answer): answer.message
     }
   }
 }

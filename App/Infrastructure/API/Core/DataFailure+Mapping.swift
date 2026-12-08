@@ -21,6 +21,8 @@ extension DataFailure {
     case .rateLimited: .rateLimited
     case .server, .backend, .responseTimeout, .unexpectedStatus: .server
     case .encoding: .unknown
+    case .intercepted(.signInGateway): .signInGateway
+    case .intercepted(.movedAddress): .movedAddress
     }
   }
 }

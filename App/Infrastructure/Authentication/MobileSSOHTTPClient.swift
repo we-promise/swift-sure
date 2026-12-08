@@ -179,6 +179,9 @@ actor MobileSSOHTTPClient {
     guard let response = response as? HTTPURLResponse else {
       throw MobileSSOError.invalidCallback
     }
+    if let intercepted = InterceptedAnswer(response, requestURL: request.url) {
+      throw MobileSSOError.intercepted(intercepted)
+    }
     guard 200..<300 ~= response.statusCode else {
       if let documented = failure(response.statusCode, data) { throw documented }
       if let authenticationError = try? JSONDecoder().decode(

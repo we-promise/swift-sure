@@ -36,7 +36,11 @@ handler. It does not delete events Sentry already received.
 - `server.check_failed`, when no Sure server answers at the address given in
   setup. It carries a fixed failure (`invalid_address`, `subscription`,
   `offline`, `host_not_found`, `cannot_connect`, `timed_out`, `certificate`,
-  `server_error` or `unknown`), the number of tries and the last HTTP status.
+  `server_error`, `sign_in_gateway`, `moved_address` or `unknown`), the number
+  of tries and the last HTTP status. `sign_in_gateway` and `moved_address`
+  mean something in front of Sure answered instead of it
+  ([ReverseProxies.md](ReverseProxies.md)); the gateway's or the new
+  address's host is never sent.
   A check the person cancels creates no issue.
 - `sign_in.failed`, when a sign-in does not go through, with a fixed method
   (`password`, `passkey`, `provider`, `api_key`, `sign_up`, `link_account` or

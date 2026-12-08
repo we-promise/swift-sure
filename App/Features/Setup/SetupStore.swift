@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import SureKit
 
 /// Setup after the first choice: which step is showing and what moves it on.
 /// The screens send intents here; the work itself is injected.
@@ -85,6 +86,9 @@ final class SetupStore {
   private(set) var serverProblem: String?
   /// Shareable details of the failed check, while its problem shows.
   private(set) var serverDetails: String?
+  /// The guide to leaving Sure's API outside a sign-in gateway, shown only
+  /// when the check met one.
+  private(set) var serverGuide: URL?
   /// What the server last checked offers besides a password and a passkey.
   private(set) var providers: [SSOProvider] = []
   private(set) var importPhase = ImportPhase.idle
@@ -182,6 +186,7 @@ final class SetupStore {
     isBusy = true
     serverProblem = nil
     serverDetails = nil
+    serverGuide = nil
     let check = await environment.checkServer(address)
     isBusy = false
     guard step == .server else { return }
@@ -191,12 +196,14 @@ final class SetupStore {
     } else if let failure = check.report.failure, failure != .cancelled {
       serverProblem = Self.problem(failure, httpStatus: check.report.httpStatus)
       serverDetails = environment.troubleshootingDetails()
+      if failure == .signInGateway { serverGuide = InterceptedAnswer.setupGuideURL }
     }
   }
 
   func serverAddressChanged() {
     serverProblem = nil
     serverDetails = nil
+    serverGuide = nil
   }
 
   /// Why no server answered, in words that say what to try next.
@@ -222,6 +229,10 @@ final class SetupStore {
       } else {
         String(localized: "Something answered, but with an error. Check that Sure is running.")
       }
+    case .signInGateway:
+      InterceptedAnswer.signInGateway.message
+    case .movedAddress:
+      InterceptedAnswer.movedAddress.message
     case .cancelled, .unknown:
       String(localized: "No Sure server answered at that address.")
     }

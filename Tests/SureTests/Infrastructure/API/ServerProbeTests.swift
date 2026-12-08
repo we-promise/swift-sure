@@ -100,3 +100,46 @@ struct ServerProbeTests {
     #expect(ServerAddressShape(URL(string: "https://sure.example.com")!).host == .domain)
   }
 }
+
+/// A forward-auth proxy in front of the whole host (issue #90).
+struct ServerProbeGatewayTests {
+  private static let listing = URL(string: "https://sure.example/api/v1/auth/sso_providers")!
+
+  @Test func aRedirectToAGatewayLoginIsNotASureServer() async throws {
+    let stub = HTTPDataTransportStub([
+      try .http(status: 302, headers: ["Location": "https://auth.example.com/?rd=x"], url: Self.listing)
+    ])
+    let check = await ServerProbe(dataTransport: stub).check("https://sure.example")
+    #expect(check.providers == nil)
+    #expect(check.report.failure == .signInGateway)
+    #expect(check.report.httpStatus == 302)
+    #expect(await stub.requests().count == 1)
+  }
+
+  @Test func aGatewayLoginPageIsNotASureServer() async throws {
+    let stub = HTTPDataTransportStub([
+      try .http(json: "<html>Sign in</html>", headers: ["Content-Type": "text/html"], url: Self.listing)
+    ])
+    let check = await ServerProbe(dataTransport: stub).check("https://sure.example")
+    #expect(check.providers == nil)
+    #expect(check.report.failure == .signInGateway)
+  }
+
+  @Test func anAddressThatSendsTheAppElsewhereSaysSo() async throws {
+    let stub = HTTPDataTransportStub([
+      try .http(status: 301, headers: ["Location": "https://www.sure.example/api/v1/auth/sso_providers"],
+                url: Self.listing)
+    ])
+    let check = await ServerProbe(dataTransport: stub).check("https://sure.example")
+    #expect(check.report.failure == .movedAddress)
+  }
+
+  @Test func aGatewayFoundAfterAServerErrorIsStillAGateway() async throws {
+    let stub = HTTPDataTransportStub([
+      try .http(status: 502),
+      try .http(status: 302, headers: ["Location": "https://auth.example.com/?rd=x"])
+    ])
+    let check = await ServerProbe(dataTransport: stub).check("https://sure.example")
+    #expect(check.report.failure == .signInGateway)
+  }
+}

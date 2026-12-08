@@ -26,6 +26,10 @@ enum ServerCheckFailure: String, Equatable, Sendable, CaseIterable {
   case timedOut = "timed_out"
   case certificate
   case serverError = "server_error"
+  /// A sign-in gateway (a forward-auth proxy) answered in Sure's place.
+  case signInGateway = "sign_in_gateway"
+  /// The address sends the app on to the same path at another address.
+  case movedAddress = "moved_address"
   /// The person left or tried again before an answer came. Not a failure of
   /// the server, so it is neither shown nor reported.
   case cancelled

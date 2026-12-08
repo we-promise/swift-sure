@@ -128,6 +128,14 @@ struct SureAPITransport {
 
     let (data, httpResponse) = try await response(for: request)
     let isExpectedResponse = apiRequest.expectedStatusCodes.contains(httpResponse.statusCode)
+    // Checked before a 401 is taken as Sure rejecting the credentials: a
+    // gateway's 401 cannot be fixed by refreshing them or signing in again.
+    if let intercepted = InterceptedAnswer(
+      httpResponse, requestURL: request.url, isExpectedStatus: isExpectedResponse
+    ) {
+      guard await isRequestContextCurrent(context) else { throw CancellationError() }
+      throw SureAPIError.intercepted(intercepted)
+    }
     if !isExpectedResponse,
        httpResponse.statusCode == 401,
        permitsRecovery,
@@ -213,6 +221,12 @@ struct SureAPITransport {
     } catch is CancellationError {
       throw CancellationError()
     } catch {
+      // A refresh stopped by a sign-in gateway says so, instead of becoming
+      // a request to sign in again.
+      if let intercepted = (error as? PasskeyOAuthError)?.intercepted
+        ?? (error as? MobileSSOError)?.intercepted {
+        throw SureAPIError.intercepted(intercepted)
+      }
       return nil
     }
   }

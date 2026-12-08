@@ -142,6 +142,7 @@ enum DiagnosticWalletFailure: String, CaseIterable {
   case sequenceExhausted = "sequence_exhausted", streamFailed = "stream_failed"
   case unsupportedSourceValue = "unsupported_source_value"
   case repairRequired = "repair_required", disconnectPending = "disconnect_pending"
+  case signInGateway = "sign_in_gateway", movedAddress = "moved_address"
 }
 
 /// Device-side gates that can stop Wallet enrollment before any request.
@@ -207,6 +208,8 @@ private extension DataFailure {
     case .persistence: "persistence"
     case .cleanup: "cleanup"
     case .unknown: "unknown"
+    case .signInGateway: "sign_in_gateway"
+    case .movedAddress: "moved_address"
     }
   }
 }
