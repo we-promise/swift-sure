@@ -120,7 +120,10 @@ Merchant `logo_url` is optional decoration, decoded as a string and admitted onl
 as an absolute HTTPS URL without URL credentials or a fragment. No name lookup is
 performed. Transaction mappings and downloaded snapshots preserve the URL; Wallet
 rows do not load it. Rows and detail use the same decorative `MerchantLogoTile`,
-with a letter while loading, on failure, or without a usable URL. Artwork is
+with a letter while loading, on failure, or without a usable URL. Uploaded-logo
+capabilities expire after one hour; an expired URL falls back to the letter until
+a successful API refresh supplies a fresh one. No credential-bearing retry is
+attempted. Artwork is
 thumbnail-decoded to 128 pixels and does not change the accessible transaction name.
 
 `MerchantLogoAssembly` supplies a separate anonymous URLSession: no credential
