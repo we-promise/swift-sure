@@ -9,6 +9,7 @@ final class ApplicationAssembly {
   let notifications: NotificationManager
   let analytics: AnalyticsStore
   let diagnostics: DiagnosticsStore
+  let connectionTroubleshooting: ConnectionTroubleshooting
   let telemetryBuildDetails: TelemetryBuildDetails
   let localAssistantHistory: LocalAssistantHistoryFile
 
@@ -18,7 +19,10 @@ final class ApplicationAssembly {
   init() {
     let analytics = AnalyticsAssembly.make()
     let diagnostics = DiagnosticsAssembly.make()
-    let connection = ConnectionAssembly()
+    let troubleshooting = ConnectionTroubleshooting(
+      diagnostics: diagnostics, analytics: analytics, build: .current()
+    )
+    let connection = ConnectionAssembly(recorder: troubleshooting)
     let devices = DeviceAssembly(connection: connection)
     let finance = FinanceAssembly(
       connection: connection, analytics: analytics, diagnostics: diagnostics, syncInsights: devices.syncInsights
@@ -47,6 +51,7 @@ final class ApplicationAssembly {
     self.finance = finance
     self.analytics = analytics
     self.diagnostics = diagnostics
+    connectionTroubleshooting = troubleshooting
     self.localAssistantHistory = localAssistantHistory
     notifications = devices.notifications
     telemetryBuildDetails = TelemetryBuildDetails(

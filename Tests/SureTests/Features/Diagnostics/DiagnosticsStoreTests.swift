@@ -59,7 +59,7 @@ struct DiagnosticsStoreTests {
     }
     #expect(DiagnosticRecord.messages.contains(DiagnosticRecord.launched.message))
     #expect(DiagnosticRecord.logMessages.count == 2)
-    #expect(DiagnosticRecord.messages.count == 6)
+    #expect(DiagnosticRecord.messages.count == 8)
     let vocabulary = DiagnosticOperation.allCases.map(\.rawValue)
       + DiagnosticWalletOperation.allCases.map(\.rawValue)
       + DiagnosticWalletFailure.allCases.map(\.rawValue)
@@ -70,6 +70,21 @@ struct DiagnosticsStoreTests {
       #expect(term == term.lowercased())
       #expect(!term.contains(where: { $0.isWhitespace }))
     }
+  }
+
+  @Test func connectionIssuesContainOnlyFixedClassifications() {
+    let check = DiagnosticRecord.serverCheckFailed(failure: .timedOut, attempts: 2, httpStatus: nil)
+    #expect(check.message == "server.check_failed")
+    #expect(check.attributes == ["failure": "timed_out", "attempts": "2"])
+    #expect(check.issueFingerprint == ["server.check_failed", "timed_out"])
+    #expect(check.level == .error)
+
+    let signIn = DiagnosticRecord.signInFailed(method: .password, failure: .server, httpStatus: 502)
+    #expect(signIn.message == "sign_in.failed")
+    #expect(signIn.attributes == ["method": "password", "failure": "server", "http_status": "502"])
+    #expect(signIn.issueFingerprint == ["sign_in.failed", "password", "server"])
+    #expect(DiagnosticRecord.messages.isSuperset(of: [check.message, signIn.message]))
+    #expect(!DiagnosticRecord.logMessages.contains(check.message))
   }
 
   @Test func budgetAndWalletIssuesContainOnlyFixedClassifications() {

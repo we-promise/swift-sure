@@ -32,6 +32,17 @@ struct SetupServerStep: View {
       actions: {
         SetupPrimaryButton(title: "Continue", isBusy: store.isBusy, action: submit)
           .disabled(!connection.canSignInWithPasskey || store.isBusy)
+        if let details = store.serverDetails {
+          ShareLink(item: details) {
+            Text("Share details")
+              .font(SureTheme.body)
+              .foregroundStyle(SetupPalette.ink.opacity(0.7))
+              .frame(maxWidth: .infinity, minHeight: 48)
+              .contentShape(.rect)
+          }
+          .buttonStyle(.plain)
+          .accessibilityHint("Shares what the check found, without the address, for a bug report")
+        }
       }
     )
     .onChange(of: connection.serverURL) { store.serverAddressChanged() }

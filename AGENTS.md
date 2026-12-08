@@ -457,7 +457,8 @@ protocols are for meaningful seams and alternate implementations.
   icon), Privacy (the usage analytics and crash report switches) and
   Developer; then Log Out. Log Out erases what the app saved, so first run
   starts again from its first screen; there is no separate reset.
-  Developer holds early-access switches and, in Debug, the build keys. It shows only in Debug and
+  Developer holds early-access switches, the shareable connection details
+  (`ConnectionTroubleshooting`) and, in Debug, the build keys. It shows only in Debug and
   TestFlight builds (`PrereleaseBuild`, `\.showsDeveloperSettings`); never
   put a tester tool anywhere else. Wallet sync is in Accounts, with the
   accounts it sends.

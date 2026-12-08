@@ -498,8 +498,11 @@ private struct FixtureSetup: View {
     ]
     _store = State(initialValue: SetupStore(path: .server, environment: .init(
       hasAccess: { step != "subscribe" }, isSignedIn: { false },
-      serverProviders: { _ in
-        [SSOProvider(rawValue: "authentik", label: "Sign in with Authentik", strategy: "openid_connect")]
+      checkServer: { _ in
+        ServerCheck(
+          providers: [SSOProvider(rawValue: "authentik", label: "Sign in with Authentik", strategy: "openid_connect")],
+          report: ServerCheckReport(attempts: 1, duration: .zero)
+        )
       },
       walletCanBeAsked: { true },
       walletAccounts: { ["Apple Card", "Apple Cash", "Savings"] },
