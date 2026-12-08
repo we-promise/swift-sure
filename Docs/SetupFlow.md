@@ -16,7 +16,14 @@ My Sure server:
 
 3. Subscribe: the paywall. Skipped for subscribers.
 4. Server address: one field. `ServerProbe` checks the server answers before
-   moving on.
+   moving on. It waits 30 seconds and tries once more after a timeout or a
+   refused connection: the first HTTPS request to a new Tailscale name waits
+   while its certificate is issued, which has taken over 30 seconds. A
+   failure says why (no such name, timed out, certificate, server error) and
+   offers "Share details" (`ConnectionTroubleshooting.details`): the app
+   version, the system, what the check and the last sign-in came to, and the
+   kind of address, never the address itself. Settings › Developer shows the
+   same details.
 5. Sign in: email and password, a passkey, or the single sign-on providers the
    server lists. A two-factor code is its own screen. "Create an account"
    opens a step for a new account on the server (`SignUpView`). A single
@@ -122,8 +129,8 @@ is charged. That line is waiting on Jason.
 
 `SetupStoreTests` covers the paths. The UI host has the scenarios
 `setup-step-subscribe`, `-server`, `-sign-in`, `-code`, `-wallet`, `-alerts`,
-`setup-import`, `setup-import-done` and `setup-sky-*`. Diagnostics can preview
-the importing screen.
+`setup-import`, `setup-import-done` and `setup-sky-*`. Settings → Developer
+can preview the importing screen.
 
 ## Left
 

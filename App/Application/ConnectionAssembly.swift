@@ -16,7 +16,7 @@ struct ConnectionAssembly {
   let serverProbe: ServerProbe
   let apiClient: SureAPIClient
 
-  init() {
+  init(recorder: (any ConnectionEventRecording)? = nil) {
     let preferences = UserDefaultsConnectionPreferences()
     let credentials = KeychainCredentialRepository(
       legacyServerURL: preferences.serverURL() ?? SureConnectionInitialState.defaultServerURL
@@ -89,7 +89,8 @@ struct ConnectionAssembly {
         await refreshCoordinator.endCredentialChange()
       },
       lifecycle: lifecycle,
-      accessGate: accessGate
+      accessGate: accessGate,
+      recorder: recorder
     )
     let transport = SureAPITransport(
       session: session,

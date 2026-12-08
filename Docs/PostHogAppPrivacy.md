@@ -10,8 +10,12 @@ App Privacy page: https://appstoreconnect.apple.com/apps/6804843427/distribution
 
 The app captures `app_opened`, PostHog’s standard `$screen` event, and the
 app-initiated FinanceKit sync events `financekit_sync_started`,
-`financekit_sync_succeeded`, and `financekit_sync_failed`. The sync events
-carry only their fixed event names in the app-defined payload. A screen event
+`financekit_sync_succeeded`, and `financekit_sync_failed`, and the connection
+events `server_check_succeeded`, `server_check_failed`, `sign_in_succeeded` and
+`sign_in_failed`. The sync events carry only their fixed event names in the
+app-defined payload. The connection events carry only fixed categories: the
+sign-in method, whether the server is the public demo, and why a check or
+sign-in failed. Never the address. A screen event
 has one app-defined property, a fixed `$screen_name`. PostHog adds an
 installation-scoped anonymous ID, session metadata, and standard app/device
 metadata (including app version, OS, model, screen dimensions, locale/time zone,
@@ -22,8 +26,7 @@ iOS Debug builds can receive one from the ignored `Config/Debug.local.xcconfig`;
 CI Debug builds collect nothing. GitHub TestFlight archives receive the token
 from the `SURE_POSTHOG_PROJECT_TOKEN` repository secret; Bitrig TestFlight
 archives can receive it from the ignored `Config/Release.local.xcconfig`.
-The persistent opt-out is at More → Settings → Privacy → Usage analytics →
-Share usage analytics. PostHog uses the US ingestion endpoint.
+The persistent opt-out is at More → Settings → Privacy → Usage analytics. PostHog uses the US ingestion endpoint.
 The app does not identify users to PostHog or send Sure IDs, server addresses,
 credentials, financial content, or conversations. Automatic capture, session replay,
 crash capture, surveys, and person profiles are disabled.

@@ -104,7 +104,8 @@ Wallet access someone already gave keeps working.
 onboarding" turns it off again. To open it for testing:
 
 - tap the "Soon" row in first run five times;
-- More → Settings → Diagnostics → "Wallet without a Sure server";
+- More → Settings → Developer → "Wallet without a Sure server" (Debug and
+  TestFlight builds only);
 - or launch with `-sureWalletOnlyEarlyAccess YES`.
 
 To release the mode, make `WalletOnlyAccess.isOpen` return true and remove the

@@ -381,7 +381,7 @@ protocols are for meaningful seams and alternate implementations.
   device's appearance: use `SetupPalette` (`ink`, `ground`), never `.white`
   or `.black`, and give every new sky `lightColors`.
 - Privacy mode ("Hide amounts": the eye in Home's toolbar, and Settings ›
-  Privacy) blurs every amount, as Sure's web app does. `MoneyText`,
+  Display) blurs every amount, as Sure's web app does. `MoneyText`,
   `NameAmount`'s amount and `FigureRow` blur on their own; any other text
   or chart axis that shows money takes `.amountPrivacy()`. A `FigureRow`
   that is not money (a date, a name, a count) passes `isAmount: false`, and
@@ -448,8 +448,15 @@ protocols are for meaningful seams and alternate implementations.
   lives. No dividers or chevrons.
 - Settings has one way in, the row in More. No gear on the tab screens.
   Settings is drawn in the app's look (`MoreSection`, `DestinationRow`), not
-  a `Form`: Sure server (status, address, API key closed until asked for),
-  Subscription, Appearance (app icon), Privacy, Log Out. Wallet sync is in Accounts, with the
+  a `Form`. It is a short list of categories, each a pushed `SettingsPage`:
+  under Sure, the server (status, address, API key closed until asked
+  for), Subscription and Sure account; under App, Display (Hide amounts,
+  app icon), Privacy (the usage analytics and crash report switches) and
+  Developer; then Log Out. Developer holds early-access switches, Reset
+  onboarding, the shareable connection details
+  (`ConnectionTroubleshooting`) and, in Debug, the build keys. It shows only in Debug and
+  TestFlight builds (`PrereleaseBuild`, `\.showsDeveloperSettings`); never
+  put a tester tool anywhere else. Wallet sync is in Accounts, with the
   accounts it sends.
 - Content that is on its way is a ghost: `LoadingLines` (`.lines` for a
   card, `.rows` for a list), which carries `shimmer()`. No spinners in the
@@ -532,7 +539,7 @@ protocols are for meaningful seams and alternate implementations.
 - A single sign-on Sure does not recognise opens
   `SSOOnboardingHandoffView` in place of sign-in: make a new account when
   the server allows it, or sign in once to the existing one to link it.
-- Settings has an Account section while a Sure server is connected
+- Settings has a Sure account page while a Sure server is connected
   (`AccountSettingsSection`, from `\.accountManagement`): turn on AI, reset
   the household's data, delete the account. Reset and delete each sit
   behind a `ConfirmSheet` that says what is lost. Nothing changes until

@@ -160,9 +160,9 @@ struct UITestApp: App {
             .preferredColorScheme(scenario.hasSuffix("dark") ? .dark : .light)
             .task { await subscriptionAccess.refresh() }
         }
-      } else if scenario == "analytics-debug" {
+      } else if scenario == "developer-debug" {
         NavigationStack {
-          AnalyticsSettingsView(analytics: analytics, buildDetails: telemetryBuildDetails)
+          DeveloperSettingsView(buildDetails: telemetryBuildDetails)
         }
       } else if scenario.hasPrefix("subscription-") {
         NavigationStack {
@@ -173,6 +173,7 @@ struct UITestApp: App {
         ConnectionSettingsView(subscriptionAccess: subscriptionAccess, connection: sureConnection,
           analytics: analytics, telemetryBuildDetails: telemetryBuildDetails,
           diagnostics: FixtureDiagnostics())
+          .environment(\.showsDeveloperSettings, true)
           .task { await subscriptionAccess.refresh() }
           .preferredColorScheme(scenario == "settings-paid-dark" ? .dark : .light)
       } else if scenario == "wallet-consent" {
@@ -494,8 +495,11 @@ private struct FixtureSetup: View {
     ]
     _store = State(initialValue: SetupStore(path: .server, environment: .init(
       hasAccess: { step != "subscribe" }, isSignedIn: { false },
-      serverProviders: { _ in
-        [SSOProvider(rawValue: "authentik", label: "Sign in with Authentik", strategy: "openid_connect")]
+      checkServer: { _ in
+        ServerCheck(
+          providers: [SSOProvider(rawValue: "authentik", label: "Sign in with Authentik", strategy: "openid_connect")],
+          report: ServerCheckReport(attempts: 1, duration: .zero)
+        )
       },
       walletCanBeAsked: { true },
       walletAccounts: { ["Apple Card", "Apple Cash", "Savings"] },

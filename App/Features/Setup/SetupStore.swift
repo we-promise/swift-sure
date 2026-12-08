@@ -58,9 +58,11 @@ final class SetupStore {
   struct Environment {
     var hasAccess: () -> Bool
     var isSignedIn: () -> Bool
-    /// The sign-on providers the Sure server at this address offers; nil
-    /// when nothing answers there.
-    var serverProviders: (String) async -> [SSOProvider]?
+    /// Asks the address for a Sure server: the sign-on providers it offers,
+    /// or why nothing answered.
+    var checkServer: (String) async -> ServerCheck
+    /// What the last checks came to, as text the person can share.
+    var troubleshootingDetails: () -> String = { "" }
     /// False where this device cannot share Wallet accounts.
     var walletCanBeAsked: () -> Bool
     var walletAccess: () -> WalletAccess = { .notAsked }
@@ -81,6 +83,8 @@ final class SetupStore {
   /// True while a step's own work runs: checking the server, a system sheet.
   private(set) var isBusy = false
   private(set) var serverProblem: String?
+  /// Shareable details of the failed check, while its problem shows.
+  private(set) var serverDetails: String?
   /// What the server last checked offers besides a password and a passkey.
   private(set) var providers: [SSOProvider] = []
   private(set) var importPhase = ImportPhase.idle
@@ -177,18 +181,51 @@ final class SetupStore {
     guard step == .server, !isBusy else { return }
     isBusy = true
     serverProblem = nil
-    let found = await environment.serverProviders(address)
+    serverDetails = nil
+    let check = await environment.checkServer(address)
     isBusy = false
     guard step == .server else { return }
-    if let found {
+    if let found = check.providers {
       providers = found
       step = .signIn
-    } else {
-      serverProblem = String(localized: "No Sure server answered at that address.")
+    } else if let failure = check.report.failure, failure != .cancelled {
+      serverProblem = Self.problem(failure, httpStatus: check.report.httpStatus)
+      serverDetails = environment.troubleshootingDetails()
     }
   }
 
-  func serverAddressChanged() { serverProblem = nil }
+  func serverAddressChanged() {
+    serverProblem = nil
+    serverDetails = nil
+  }
+
+  /// Why no server answered, in words that say what to try next.
+  static func problem(_ failure: ServerCheckFailure, httpStatus: Int?) -> String {
+    switch failure {
+    case .invalidAddress:
+      String(localized: "That isn’t a full web address. It starts with https://.")
+    case .subscription:
+      String(localized: "Your subscription couldn’t be confirmed, so the app can’t reach this server. Try again.")
+    case .offline:
+      String(localized: "This device is offline. Connect to the internet and try again.")
+    case .hostNotFound:
+      String(localized: "No server has that address. Check the spelling, and that Tailscale or your VPN is on if you use one.")
+    case .cannotConnect:
+      String(localized: "The server didn’t accept the connection. Check that Sure is running, and that Tailscale or your VPN is on if you use one.")
+    case .timedOut:
+      String(localized: "The server took too long to answer. A new Tailscale or self-hosted address can be slow the first time, so try again.")
+    case .certificate:
+      String(localized: "The server’s HTTPS certificate isn’t trusted on this device.")
+    case .serverError:
+      if let httpStatus {
+        String(localized: "Something answered, but with an error (HTTP \(httpStatus)). Check that Sure is running.")
+      } else {
+        String(localized: "Something answered, but with an error. Check that Sure is running.")
+      }
+    case .cancelled, .unknown:
+      String(localized: "No Sure server answered at that address.")
+    }
+  }
 
   /// Sign-in asked for, or stopped asking for, a second factor.
   func secondFactorRequired(_ required: Bool) {

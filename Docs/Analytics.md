@@ -8,7 +8,7 @@ Mac and Watch do not initialize PostHog. The rules agents must keep are in
 ## The switch
 
 Analytics is on by default. It is turned off under **More → Settings →
-Privacy → Usage analytics → Share usage analytics**, and the choice persists
+Privacy → Usage analytics**, and the choice persists
 across launches. The switch stays available when Sure sync is
 subscription-gated.
 
@@ -26,6 +26,13 @@ PostHog already received or recall requests already in flight.
   `financekit_sync_failed` for Wallet syncs the app starts. Each carries only
   its event name. A pass that finds no changes counts as a success. A deferred
   or cancelled pass can leave a start without a terminal event.
+- `server_check_succeeded` and `server_check_failed` when setup asks an
+  address for a Sure server. A failure carries only a fixed `failure`
+  category (`ServerCheckFailure`).
+- `sign_in_succeeded` and `sign_in_failed`. Each carries a fixed `method`
+  and `server` (`demo` or `own`); a failure also carries a fixed `failure`
+  category (`SignInFailure`). Together with the server check they show where
+  people stop between the server step and a working connection.
 
 PostHog adds standard app, device and session metadata and an anonymous ID.
 
@@ -65,12 +72,12 @@ it silences installed builds that still carry the old one.
 
 ## Checking a build
 
-Debug builds show the configured PostHog token and Sentry DSN on the **Usage
-analytics** screen. That section is absent from Release builds.
+Debug builds show the configured PostHog token and Sentry DSN under **More →
+Settings → Developer → Build keys**. That section is absent from Release
+builds, TestFlight included.
 
 After a Bitrig upload, install the TestFlight build and open **More →
-Settings → Privacy → Usage analytics** and **Diagnostics**. Neither should say
-it is not configured. If one does, check that `Config/Release.local.xcconfig`
+Settings → Privacy**. Neither switch should say "Not set up in this build". If one does, check that `Config/Release.local.xcconfig`
 exists in the checkout Bitrig archived, then make a new build: changing the
 file cannot repair a build that is already uploaded.
 

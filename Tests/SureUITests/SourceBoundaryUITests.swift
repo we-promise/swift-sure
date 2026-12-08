@@ -97,7 +97,11 @@ final class SourceBoundaryUITests: XCTestCase {
     try app.performAccessibilityAudit(for: .sufficientElementDescription)
     try tapVisibleSettings(in: app)
     XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 10))
-    XCTAssertTrue(app.textFields["settings-server-url"].exists)
+    app.buttons["Sure server"].tap()
+    XCTAssertTrue(app.textFields["settings-server-url"].waitForExistence(timeout: 10))
+    // The presenting screen's bar stays in the tree under the sheet.
+    app.navigationBars["Sure server"].buttons.firstMatch.tap()
+    XCTAssertTrue(app.buttons["Done"].waitForExistence(timeout: 10))
     app.buttons["Done"].tap()
     XCTAssertTrue(app.buttons["Connect to Sure"].waitForExistence(timeout: 10))
     app.buttons["Settings"].tap()
@@ -136,16 +140,24 @@ final class SourceBoundaryUITests: XCTestCase {
     XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 10))
     XCTAssertFalse(app.buttons["Subscribe"].exists)
     XCTAssertTrue(app.buttons["View subscription plans"].exists)
-    XCTAssertTrue(app.buttons["Usage analytics"].exists)
-    XCTAssertTrue(app.buttons["Diagnostics"].exists)
+    XCTAssertTrue(app.buttons["Display"].exists)
+    XCTAssertTrue(app.buttons["Privacy"].exists)
+    XCTAssertTrue(app.buttons["Developer"].exists)
     XCTAssertFalse(app.buttons["Continue with Passkey"].exists)
     XCTAssertFalse(app.buttons["Password or provider sign-in"].exists)
-    app.buttons["Usage analytics"].tap()
-    XCTAssertTrue(app.navigationBars["Usage analytics"].waitForExistence(timeout: 10))
+    app.buttons["Privacy"].tap()
+    XCTAssertTrue(app.navigationBars["Privacy"].waitForExistence(timeout: 10))
+    XCTAssertTrue(app.switches["Usage analytics"].exists)
+    XCTAssertTrue(app.switches["Crash reports"].exists)
     app.navigationBars.buttons.firstMatch.tap()
+    app.buttons["Display"].tap()
+    XCTAssertTrue(app.switches["Hide amounts"].waitForExistence(timeout: 10))
+    app.navigationBars.buttons.firstMatch.tap()
+    app.buttons["Sure server"].tap()
     app.buttons["API key access"].firstMatch.tap()
     XCTAssertFalse(app.secureTextFields["settings-api-key"].exists)
     try app.performAccessibilityAudit(for: .sufficientElementDescription)
+    app.navigationBars.buttons.firstMatch.tap()
     let logout = app.buttons["Log Out"]
     for _ in 0..<3 where !logout.isHittable { app.swipeUp() }
     logout.tap()
@@ -160,6 +172,7 @@ final class SourceBoundaryUITests: XCTestCase {
       XCTAssertTrue(app.buttons["Manage subscription"].waitForExistence(timeout: 10))
       XCTAssertFalse(app.secureTextFields["settings-api-key"].exists)
       XCTAssertFalse(app.buttons["Continue with Passkey"].exists)
+      app.buttons["Sure server"].tap()
       app.buttons["API key access"].firstMatch.tap()
       let key = app.secureTextFields["settings-api-key"]
       XCTAssertTrue(key.waitForExistence(timeout: 10))
@@ -371,8 +384,8 @@ final class SourceBoundaryUITests: XCTestCase {
 
   #if DEBUG
   @MainActor
-  func testDebugUsageAnalyticsShowsConfiguredDestinations() throws {
-    let app = launch("analytics-debug")
+  func testDebugDeveloperPageShowsBuildKeys() throws {
+    let app = launch("developer-debug")
     let postHog = app.descendants(matching: .any)["posthog-build-token"]
     XCTAssertTrue(postHog.waitForExistence(timeout: 10))
     XCTAssertTrue(postHog.label.contains("phc_ui_fixture"))
@@ -388,8 +401,8 @@ final class SourceBoundaryUITests: XCTestCase {
     let subscribe = app.buttons["Subscribe"]
     XCTAssertTrue(subscribe.waitForExistence(timeout: 10))
     XCTAssertTrue(subscribe.isHittable)
-    XCTAssertFalse(app.buttons["Usage analytics"].exists)
-    XCTAssertFalse(app.buttons["Diagnostics"].exists)
+    XCTAssertFalse(app.switches["Usage analytics"].exists)
+    XCTAssertFalse(app.switches["Crash reports"].exists)
     XCTAssertFalse(app.staticTexts["Renews automatically unless cancelled."].exists)
     XCTAssertFalse(app.staticTexts["$0.99 every 1 month. Cancel any time."].exists)
     // The price and the legal links sit under the button, inside the same bar.
