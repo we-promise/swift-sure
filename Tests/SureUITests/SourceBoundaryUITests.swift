@@ -285,12 +285,19 @@ final class SourceBoundaryUITests: XCTestCase {
 
   @MainActor
   private func revealSignInAction(_ action: XCUIElement, in app: XCUIApplication) {
-    let scroll = app.scrollViews.firstMatch
-    for _ in 0..<4 where app.keyboards.firstMatch.exists || !action.isHittable {
-      let start = scroll.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4))
-      let end = scroll.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1))
+    let keyboard = app.keyboards.firstMatch
+    if keyboard.exists {
+      // Pull down from the form into the keyboard to dismiss it interactively.
+      let top = keyboard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0))
+      let start = top.withOffset(CGVector(dx: 0, dy: -44))
+      let end = keyboard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75))
       start.press(forDuration: 0.1, thenDragTo: end)
+      XCTAssertTrue(keyboard.waitForNonExistence(timeout: 5))
     }
+
+    let form = app.scrollViews.firstMatch
+    for _ in 0..<2 where !action.isHittable { form.swipeUp() }
+    XCTAssertTrue(action.wait(for: \.isHittable, toEqual: true, timeout: 5))
   }
 
   @MainActor
