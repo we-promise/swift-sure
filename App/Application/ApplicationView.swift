@@ -50,10 +50,16 @@ struct ApplicationView: View {
       dataTransfer: finance.dataTransfer,
       makeAssistantMessageID: { UUID() },
       now: { .now },
-      serverProviders: { await services.serverProbe.providers(at: $0) },
+      checkServer: { [troubleshooting = assembly.connectionTroubleshooting] address in
+        let check = await services.serverProbe.check(address)
+        await troubleshooting.record(check.report)
+        return check
+      },
+      connectionTroubleshooting: assembly.connectionTroubleshooting,
       transactionTotal: { try? await TransactionsAPIClient(transport: services.transport).totalCount() }
     )
     .environment(\.showsDeveloperSettings, isPrerelease)
+    .environment(\.connectionTroubleshooting, assembly.connectionTroubleshooting)
     .task { isPrerelease = await PrereleaseBuild.detect() }
     .task(id: scenePhase) {
       guard scenePhase == .active else { return }

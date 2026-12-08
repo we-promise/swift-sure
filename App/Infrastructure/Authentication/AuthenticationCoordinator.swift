@@ -14,6 +14,8 @@ final class AuthenticationCoordinator: ConnectionAuthenticating {
   private let makeConnectionID: () -> UUID
   private let waitForDeadline: @Sendable () async throws -> Void
   private var attempt: Task<Void, Never>?
+  /// Hears how each sign-in ended, for the details a person can share.
+  weak var recorder: (any ConnectionEventRecording)?
 
   init(connection: CommittedConnection, oauth: any OAuthAuthenticating,
        mobile: any MobileSSOAuthenticating, gate: BackendAccessGate,
@@ -46,8 +48,12 @@ final class AuthenticationCoordinator: ConnectionAuthenticating {
 
   func signIn(_ method: AuthenticationMethod, serverURL: String) async {
     guard attempt == nil, status != .connecting,
-          let server = try? OAuthServerURL(serverURL.trimmingCharacters(in: .whitespacesAndNewlines)),
-          let permit = try? gate.permit(for: server.url) else { return }
+          let server = try? OAuthServerURL(serverURL.trimmingCharacters(in: .whitespacesAndNewlines)) else { return }
+    let isDemo = SureDemoServer.matchesBaseURL(server.url)
+    guard let permit = try? gate.permit(for: server.url) else {
+      recorder?.record(SignInReport(method: SignInMethod(method), failure: .subscription, isDemo: isDemo))
+      return
+    }
     status = .connecting
     let startingGeneration = connection.generation
     var deadlineReached = false
@@ -60,6 +66,7 @@ final class AuthenticationCoordinator: ConnectionAuthenticating {
         if let candidate {
           pendingOnboarding = nil
           try await connection.commit(candidate, permit: permit)
+          recorder?.record(SignInReport(method: SignInMethod(method), isDemo: isDemo))
         }
         status = stableStatus
       } catch {
@@ -72,6 +79,7 @@ final class AuthenticationCoordinator: ConnectionAuthenticating {
           status = .requiresSecondFactor
         } else {
           status = .failed(Self.safeMessage(error))
+          recorder?.record(SignInReport(method: method, error: error, isDemo: isDemo))
         }
       }
     }
@@ -87,7 +95,10 @@ final class AuthenticationCoordinator: ConnectionAuthenticating {
     }
     await withTaskCancellationHandler { await task.value } onCancel: { task.cancel() }
     deadline.cancel()
-    if deadlineReached { status = .failed("The sign-in timed out. Try again.") }
+    if deadlineReached {
+      status = .failed("The sign-in timed out. Try again.")
+      recorder?.record(SignInReport(method: SignInMethod(method), failure: .timedOut, isDemo: isDemo))
+    }
     attempt = nil
   }
 

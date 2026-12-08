@@ -70,12 +70,22 @@ final class PostHogAnalyticsClient: AnalyticsClient {
       (EventName.financeKitSyncSucceeded.rawValue, [:])
     case .financeKitSync(.failed):
       (EventName.financeKitSyncFailed.rawValue, [:])
+    case .serverCheck(nil):
+      (EventName.serverCheckSucceeded.rawValue, [:])
+    case .serverCheck(let failure?):
+      (EventName.serverCheckFailed.rawValue, ["failure": failure.rawValue])
+    case .signIn(let method, nil, let isDemo):
+      (EventName.signInSucceeded.rawValue, ["method": method.rawValue, "server": isDemo ? "demo" : "own"])
+    case .signIn(let method, let failure?, let isDemo):
+      (EventName.signInFailed.rawValue,
+       ["method": method.rawValue, "failure": failure.rawValue, "server": isDemo ? "demo" : "own"])
     }
   }
 
   nonisolated static func allowsCapture(of name: String, screenName: String?) -> Bool {
     switch EventName(rawValue: name) {
-    case .appOpened, .financeKitSyncStarted, .financeKitSyncSucceeded, .financeKitSyncFailed: true
+    case .appOpened, .financeKitSyncStarted, .financeKitSyncSucceeded, .financeKitSyncFailed,
+      .serverCheckSucceeded, .serverCheckFailed, .signInSucceeded, .signInFailed: true
     case .screen: screenName.flatMap(UsageScreen.init(rawValue:)) != nil
     case nil: false
     }
@@ -87,6 +97,10 @@ final class PostHogAnalyticsClient: AnalyticsClient {
     case financeKitSyncStarted = "financekit_sync_started"
     case financeKitSyncSucceeded = "financekit_sync_succeeded"
     case financeKitSyncFailed = "financekit_sync_failed"
+    case serverCheckSucceeded = "server_check_succeeded"
+    case serverCheckFailed = "server_check_failed"
+    case signInSucceeded = "sign_in_succeeded"
+    case signInFailed = "sign_in_failed"
   }
 }
 #endif

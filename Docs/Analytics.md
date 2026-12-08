@@ -26,6 +26,13 @@ PostHog already received or recall requests already in flight.
   `financekit_sync_failed` for Wallet syncs the app starts. Each carries only
   its event name. A pass that finds no changes counts as a success. A deferred
   or cancelled pass can leave a start without a terminal event.
+- `server_check_succeeded` and `server_check_failed` when setup asks an
+  address for a Sure server. A failure carries only a fixed `failure`
+  category (`ServerCheckFailure`).
+- `sign_in_succeeded` and `sign_in_failed`. Each carries a fixed `method`
+  and `server` (`demo` or `own`); a failure also carries a fixed `failure`
+  category (`SignInFailure`). Together with the server check they show where
+  people stop between the server step and a working connection.
 
 PostHog adds standard app, device and session metadata and an anonymous ID.
 

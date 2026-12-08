@@ -1,4 +1,5 @@
 import Foundation
+import SureKit
 import Testing
 @testable import Sure
 
@@ -31,5 +32,71 @@ struct ServerProbeTests {
 
   @Test func anAddressThatIsNotOneIsNoAnswer() async {
     #expect(await ServerProbe(dataTransport: HTTPDataTransportStub([])).providers(at: "not a url") == nil)
+    let check = await ServerProbe(dataTransport: HTTPDataTransportStub([])).check("not a url")
+    #expect(check.report.failure == .invalidAddress)
+    #expect(check.report.attempts == 0)
+  }
+
+  /// A new Tailscale name waits for its certificate on the first request,
+  /// which outlasts a short timeout; the second try is answered at once.
+  @Test func aTimeoutIsTriedOnceMoreAndCanThenSucceed() async throws {
+    let stub = HTTPDataTransportStub([.failure(URLError(.timedOut)), try .http(json: #"{"providers":[]}"#)])
+    let check = await ServerProbe(dataTransport: stub).check("https://sure.tail0000.ts.net")
+    #expect(check.providers == [])
+    #expect(check.report.failure == nil)
+    #expect(check.report.attempts == 2)
+    #expect(check.report.httpStatus == 200)
+    #expect(check.report.address == ServerAddressShape(host: .tailscale, hasPort: false, hasPath: false))
+    #expect(await stub.requests().allSatisfy { $0.timeoutInterval == 30 })
+  }
+
+  @Test func twoTimeoutsSayItTimedOut() async {
+    let stub = HTTPDataTransportStub([.failure(URLError(.timedOut)), .failure(URLError(.timedOut))])
+    let check = await ServerProbe(dataTransport: stub).check("https://sure.example")
+    #expect(check.providers == nil)
+    #expect(check.report.failure == .timedOut)
+    #expect(check.report.attempts == 2)
+    #expect(await stub.requests().count == 2)
+  }
+
+  @Test func aNameThatDoesNotResolveIsNotTriedAgain() async {
+    let stub = HTTPDataTransportStub([.failure(URLError(.cannotFindHost))])
+    let check = await ServerProbe(dataTransport: stub).check("https://sure.example")
+    #expect(check.report.failure == .hostNotFound)
+    #expect(check.report.attempts == 1)
+    #expect(await stub.requests().count == 1)
+  }
+
+  @Test func aServerErrorEverywhereKeepsItsStatus() async throws {
+    let stub = HTTPDataTransportStub([try .http(status: 502), try .http(status: 503)])
+    let check = await ServerProbe(dataTransport: stub).check("https://sure.example:8443/sure")
+    #expect(check.report.failure == .serverError)
+    #expect(check.report.httpStatus == 503)
+    #expect(check.report.address == ServerAddressShape(host: .domain, hasPort: true, hasPath: true))
+  }
+
+  @Test func transportErrorsHaveFixedCategories() {
+    let cases: [(any Error, ServerCheckFailure)] = [
+      (URLError(.notConnectedToInternet), .offline),
+      (URLError(.cannotFindHost), .hostNotFound),
+      (URLError(.dnsLookupFailed), .hostNotFound),
+      (URLError(.cannotConnectToHost), .cannotConnect),
+      (URLError(.timedOut), .timedOut),
+      (URLError(.serverCertificateUntrusted), .certificate),
+      (URLError(.secureConnectionFailed), .certificate),
+      (URLError(.cancelled), .cancelled),
+      (CancellationError(), .cancelled),
+      (BackendAccessError.subscriptionRequired, .subscription),
+      (URLError(.badURL), .unknown)
+    ]
+    for (error, failure) in cases { #expect(ServerProbe.failure(error) == failure) }
+  }
+
+  @Test func addressShapesNeverKeepTheName() {
+    #expect(ServerAddressShape(URL(string: "https://100.78.10.8")!).host == .ipAddress)
+    #expect(ServerAddressShape(URL(string: "https://[fd7a::1]")!).host == .ipAddress)
+    #expect(ServerAddressShape(URL(string: "https://sure.local")!).host == .local)
+    #expect(ServerAddressShape(URL(string: "https://homelab")!).host == .local)
+    #expect(ServerAddressShape(URL(string: "https://sure.example.com")!).host == .domain)
   }
 }

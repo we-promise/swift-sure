@@ -34,6 +34,11 @@ enum DiagnosticRecord: Equatable {
   /// The reason is closed vocabulary; nothing about the StoreKit transaction
   /// or the server response crosses the diagnostics boundary.
   case walletSyncUnavailable(reason: DiagnosticWalletUnavailableReason)
+  /// No Sure server answered at the address given. The address itself never
+  /// crosses this boundary; only why, how many tries and the HTTP status.
+  case serverCheckFailed(failure: ServerCheckFailure, attempts: Int, httpStatus: Int?)
+  /// A sign-in did not go through, by method and fixed category.
+  case signInFailed(method: SignInMethod, failure: SignInFailure, httpStatus: Int?)
 
   var message: String {
     switch self {
@@ -43,6 +48,8 @@ enum DiagnosticRecord: Equatable {
     case .budgetLoadFailed: "budgets.load_failed"
     case .walletSyncFailed: "wallet.sync_failed"
     case .walletSyncUnavailable: "wallet.sync_unavailable"
+    case .serverCheckFailed: "server.check_failed"
+    case .signInFailed: "sign_in.failed"
     }
   }
 
@@ -50,7 +57,7 @@ enum DiagnosticRecord: Equatable {
     switch self {
     case .launched: .info
     case .cleanupFailed, .transactionHistoryLoadFailed, .budgetLoadFailed, .walletSyncFailed,
-      .walletSyncUnavailable: .error
+      .walletSyncUnavailable, .serverCheckFailed, .signInFailed: .error
     }
   }
 
@@ -74,6 +81,14 @@ enum DiagnosticRecord: Equatable {
       if let rule { values["rule"] = rule.rawValue }
       return values
     case .walletSyncUnavailable(let reason): return ["reason": reason.rawValue]
+    case .serverCheckFailed(let failure, let attempts, let httpStatus):
+      var values = ["failure": failure.rawValue, "attempts": String(attempts)]
+      if let httpStatus { values["http_status"] = String(httpStatus) }
+      return values
+    case .signInFailed(let method, let failure, let httpStatus):
+      var values = ["method": method.rawValue, "failure": failure.rawValue]
+      if let httpStatus { values["http_status"] = String(httpStatus) }
+      return values
     }
   }
 
@@ -87,6 +102,8 @@ enum DiagnosticRecord: Equatable {
       return [message, operation.rawValue, failure.rawValue, rejection?.rawValue ?? "none",
         field?.rawValue ?? "none", rule?.rawValue ?? "none"]
     case .walletSyncUnavailable(let reason): return [message, reason.rawValue]
+    case .serverCheckFailed(let failure, _, _): return [message, failure.rawValue]
+    case .signInFailed(let method, let failure, _): return [message, method.rawValue, failure.rawValue]
     case .launched, .cleanupFailed: return nil
     }
   }
@@ -104,7 +121,9 @@ enum DiagnosticRecord: Equatable {
     ).message,
     DiagnosticRecord.budgetLoadFailed(failure: .unknown, hasDownloadedData: false).message,
     DiagnosticRecord.walletSyncFailed(operation: .sync, failure: .unknown).message,
-    DiagnosticRecord.walletSyncUnavailable(reason: .subscriptionMissing).message
+    DiagnosticRecord.walletSyncUnavailable(reason: .subscriptionMissing).message,
+    DiagnosticRecord.serverCheckFailed(failure: .unknown, attempts: 1, httpStatus: nil).message,
+    DiagnosticRecord.signInFailed(method: .password, failure: .unknown, httpStatus: nil).message
   ])
 }
 
