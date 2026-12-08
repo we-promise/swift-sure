@@ -6,7 +6,7 @@ import SwiftUI
 ///
 /// Where the title goes depends on the bar. On a narrow iPhone the screen's
 /// actions are in the top bar, so the title joins them on that line. On a
-/// wide screen (an iPhone Duo, an iPad, a Mac) the actions are elsewhere and
+/// wide screen (an iPhone Duo, an iPad) the actions are elsewhere and
 /// the title stays in the page, drawn by `PageTitle`.
 struct TitleInPageModifier: ViewModifier {
   @Environment(\.horizontalSizeClass) private var sizeClass

@@ -10,7 +10,7 @@ struct LocalAssistantService: LocalAssistantResponding {
 
   func respond(to prompt: String, conversation: [AssistantMessage]) async throws -> String {
     #if canImport(FoundationModels)
-    if #available(iOS 26.0, macOS 26.0, *) {
+    if #available(iOS 26.0, *) {
       let model = SystemLanguageModel.default
       guard model.isAvailable else {
         throw LocalAssistantError.modelUnavailable
@@ -108,7 +108,7 @@ private enum LocalAssistantError: LocalizedError {
     case .modelUnavailable:
       "The on-device model isn’t available. Check that this device supports Apple Intelligence and that it’s enabled."
     case .unsupportedOperatingSystem:
-      "On-device answers require iOS 26 or macOS 26."
+      "On-device answers require iOS 26."
     }
   }
 }

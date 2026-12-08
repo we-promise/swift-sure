@@ -4,8 +4,6 @@ import SwiftUI
 /// screen's other actions, so the system places it with them: the top bar on
 /// an iPhone, the side strip on an iPhone Duo. The system's own search button
 /// stays in the top bar on a Duo, which is why this one is ours.
-///
-/// On a Mac search is the window's own search field.
 struct SearchButtonModifier: ViewModifier {
   @Binding var text: String
   var prompt: LocalizedStringKey

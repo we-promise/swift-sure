@@ -3,8 +3,6 @@ import SureKit
 
 #if os(iOS)
 import UIKit
-#elseif os(macOS)
-import AppKit
 #endif
 
 @MainActor
@@ -177,8 +175,6 @@ final class MobileSSOAuthService {
         continuation.resume(returning: opened)
       }
     }
-    #elseif os(macOS)
-    NSWorkspace.shared.open(url)
     #endif
   }
 }

@@ -125,33 +125,6 @@ jobs:
             -destination "platform=iOS Simulator,id=$simulator_id" \
             -derivedDataPath "${{ runner.temp }}/DerivedData-ui-tests" CODE_SIGNING_ALLOWED=NO test
 
-  mac-test:
-    name: Mac unit tests
-    runs-on: macos-15
-    timeout-minutes: 30
-
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
-
-      - name: Install XcodeGen
-        run: brew install xcodegen
-
-      - name: Generate Xcode project
-        run: xcodegen generate --spec Project.json
-
-      - name: Test
-        run: >-
-          xcodebuild
-          -project Sure.xcodeproj
-          -scheme Sure
-          -configuration Debug
-          -destination 'platform=macOS'
-          -derivedDataPath "${{ runner.temp }}/DerivedData-mac-tests"
-          CODE_SIGNING_ALLOWED=NO
-          'TEST_HOST=$(BUILT_PRODUCTS_DIR)/Sure.app/Contents/MacOS/Sure'
-          test
-
   watch-test:
     name: Watch unit tests
     runs-on: macos-15
@@ -197,9 +170,6 @@ jobs:
           - name: iPhone and iPad
             scheme: Sure
             destination: generic/platform=iOS Simulator
-          - name: Mac
-            scheme: Sure
-            destination: platform=macOS
           - name: Apple Watch
             scheme: Sure Watch
             destination: generic/platform=watchOS Simulator
@@ -231,7 +201,6 @@ jobs:
     needs:
       - test
       - ui-test
-      - mac-test
       - watch-test
       - build
     runs-on: macos-15

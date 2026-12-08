@@ -6,8 +6,6 @@ import SureKit
 
 #if os(iOS)
 import UIKit
-#elseif os(macOS)
-import AppKit
 #endif
 
 @MainActor
@@ -108,10 +106,6 @@ final class PasskeyOAuthService: NSObject, ASWebAuthenticationPresentationContex
       .compactMap { $0 as? UIWindowScene }
       .flatMap(\.windows)
       .first(where: \.isKeyWindow) ?? ASPresentationAnchor()
-    #elseif os(macOS)
-    return NSApplication.shared.keyWindow
-      ?? NSApplication.shared.windows.first
-      ?? ASPresentationAnchor()
     #endif
   }
 

@@ -7,7 +7,7 @@ import PackageDescription
 // the app's files.
 let package = Package(
   name: "SureKit",
-  platforms: [.iOS(.v18), .macOS(.v15)],
+  platforms: [.iOS(.v18)],
   products: [
     .library(name: "SureKit", targets: ["SureKit"])
   ],

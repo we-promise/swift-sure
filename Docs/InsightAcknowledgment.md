@@ -6,7 +6,7 @@ Dismissing an insight is a write to Sure, not a local hide.
 
 Swipe an insight row toward the leading edge. Crossing one third of the row's
 width hides it at once, without a tap. A context-menu action and a VoiceOver
-action do the same, and macOS has a Dismiss button.
+action do the same.
 
 ## What the app does
 
@@ -42,5 +42,4 @@ has materially changed.
 
 ## Tests
 
-Offline API, finance-state and scoped-cache regression tests run on iOS and
-macOS. The swipe is tested on production views in the isolated UI host.
+Offline API, finance-state and scoped-cache regression tests run on iOS. The swipe is tested on production views in the isolated UI host.

@@ -1,8 +1,6 @@
 import SwiftUI
 #if canImport(UIKit)
 import UIKit
-#elseif canImport(AppKit)
-import AppKit
 #endif
 
 /// Builds colours that differ between light and dark appearance.
@@ -16,12 +14,6 @@ enum AdaptiveColor {
     let light = UIColor(light)
     let dark = UIColor(dark)
     return Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? dark : light })
-    #elseif canImport(AppKit)
-    let light = NSColor(light)
-    let dark = NSColor(dark)
-    return Color(nsColor: NSColor(name: nil) { appearance in
-      appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? dark : light
-    })
     #else
     return light
     #endif
