@@ -189,4 +189,5 @@ appStoreConnect/      App Store listing and subscription products
 ## Documentation
 
 [Docs/README.md](Docs/README.md) lists every document. Rules for changing the
-code are in [AGENTS.md](AGENTS.md).
+code are in [AGENTS.md](AGENTS.md), and how to propose a change is in
+[CONTRIBUTING.md](CONTRIBUTING.md).
