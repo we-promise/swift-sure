@@ -7,6 +7,7 @@ import SureKit
 @MainActor
 @Observable
 final class MerchantLogoAssembly {
+  let images = MerchantLogoImageCache()
   private let gate: BackendAccessGate
   private let apiSession: any SureRequestContextProviding
   private var session: URLSession
@@ -29,6 +30,7 @@ final class MerchantLogoAssembly {
 
   func reset() {
     generation += 1
+    images.reset()
     session.configuration.urlCache?.removeAllCachedResponses()
     session.invalidateAndCancel()
     session = Self.makeSession()

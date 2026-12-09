@@ -5,7 +5,7 @@ import SureKit
 
 @Suite("Merchant logo privacy and fallback")
 struct MerchantLogoLoaderTests {
-  @Test("Only absolute anonymous HTTPS URLs are eligible", arguments: [
+  @Test("Only absolute credential-free HTTPS URL strings are retained", arguments: [
     "http://example.com/logo.png", "file:///tmp/logo.png", "data:image/png;base64,YQ==",
     "//example.com/logo.png", "/logo.png", "https://user:secret@example.com/logo.png",
     "https://example.com/logo.png#fragment", "", "not a URL"
@@ -27,37 +27,6 @@ struct MerchantLogoLoaderTests {
     }
   }
 
-  @Test("Fresh anonymous requests follow safe redirects and permit HTTP caching")
-  func anonymousRedirects() async throws {
-    let stub = HTTPDataTransportStub([
-      try .http(status: 302, headers: ["Location": "https://cdn.example.com/logo.png"]),
-      try .http(json: "synthetic-image-bytes", headers: ["Content-Type": "image/png"])
-    ])
-    let data = try await MerchantLogoLoader(transport: stub).data(for: URL(string: "https://sure.example/logo")!)
-    #expect(data == Data("synthetic-image-bytes".utf8))
-    let requests = await stub.requests()
-    #expect(requests.count == 2)
-    #expect(requests.last?.url?.host == "cdn.example.com")
-    for request in requests {
-      #expect(request.value(forHTTPHeaderField: "Authorization") == nil)
-      #expect(request.value(forHTTPHeaderField: "X-Api-Key") == nil)
-      #expect(request.value(forHTTPHeaderField: "Cookie") == nil)
-      #expect(request.value(forHTTPHeaderField: "Referer") == nil)
-      #expect(request.cachePolicy == .useProtocolCachePolicy)
-    }
-  }
-
-  @Test("Unsafe redirects are rejected before a second request", arguments: [
-    "http://cdn.example.com/logo.png", "https://user:password@cdn.example.com/logo.png", "file:///tmp/logo"
-  ])
-  func rejectsRedirect(_ location: String) async throws {
-    let stub = HTTPDataTransportStub([try .http(status: 302, headers: ["Location": location])])
-    await #expect(throws: (any Error).self) {
-      _ = try await MerchantLogoLoader(transport: stub).data(for: URL(string: "https://sure.example/logo")!)
-    }
-    #expect(await stub.requests().count == 1)
-  }
-
   @Test("Bad status and non-images fail without retries")
   func failures() async throws {
     for result in [
@@ -68,29 +37,27 @@ struct MerchantLogoLoaderTests {
     ] {
       let stub = HTTPDataTransportStub([result])
       await #expect(throws: (any Error).self) {
-        _ = try await MerchantLogoLoader(transport: stub).data(for: URL(string: "https://sure.example/logo")!)
+        _ = try await MerchantLogoLoader(transport: stub, session: makeSession()).data(for: logoURL)
       }
       #expect(await stub.requests().count == 1)
     }
   }
 
-  @Test("Untrusted cached URLs cannot bypass the loader policy")
-  func unsafeInput() async {
-    let stub = HTTPDataTransportStub([])
-    await #expect(throws: (any Error).self) {
-      _ = try await MerchantLogoLoader(transport: stub).data(for: URL(string: "http://sure.example/logo")!)
-    }
-    #expect(await stub.requests().isEmpty)
+  private func makeSession() throws -> SureSession {
+    SureSession(context: try SureRequestContext(
+      baseURL: URL(string: "https://sure.example")!, authorization: .apiKey("test-key")
+    ))
   }
 
-  @Test("Redirect loops are bounded")
-  func redirectLoop() async throws {
-    let result = try HTTPDataTransportStub.Result.http(status: 302, headers: ["Location": "/logo"])
-    let stub = HTTPDataTransportStub(Array(repeating: result, count: 6))
+  @Test("No committed connection means no artwork request")
+  func disconnected() async throws {
+    let session = try makeSession()
+    await session.clearContext()
+    let stub = HTTPDataTransportStub([])
     await #expect(throws: (any Error).self) {
-      _ = try await MerchantLogoLoader(transport: stub).data(for: URL(string: "https://sure.example/logo")!)
+      _ = try await MerchantLogoLoader(transport: stub, session: session).data(for: logoURL)
     }
-    #expect(await stub.requests().count == 6)
+    #expect(await stub.requests().isEmpty)
   }
 
   private var logoURL: URL {
@@ -108,6 +75,9 @@ struct MerchantLogoLoaderTests {
       let request = try #require(await stub.requests().first)
       #expect(request.url == logoURL)
       #expect(request.value(forHTTPHeaderField: "Accept") == "image/*")
+      #expect(request.value(forHTTPHeaderField: "Cookie") == nil)
+      #expect(request.value(forHTTPHeaderField: "Referer") == nil)
+      #expect(request.cachePolicy == .useProtocolCachePolicy)
       switch authorization {
       case .apiKey:
         #expect(request.value(forHTTPHeaderField: "X-Api-Key") == "test-key")
@@ -119,7 +89,9 @@ struct MerchantLogoLoaderTests {
     }
   }
 
-  @Test("Credentials require exact origin and API route", arguments: [
+  @Test("No request is sent outside the committed origin and exact logo route", arguments: [
+    "https://cdn.brandfetch.io/example.com/icon",
+    "http://sure.example/api/v1/merchants/00000000-0000-4000-8000-000000000501/logo",
     "https://cdn.example/api/v1/merchants/00000000-0000-4000-8000-000000000501/logo",
     "https://sure.example:444/api/v1/merchants/00000000-0000-4000-8000-000000000501/logo",
     "https://sure.example.evil.example/api/v1/merchants/00000000-0000-4000-8000-000000000501/logo",
@@ -133,10 +105,10 @@ struct MerchantLogoLoaderTests {
       baseURL: URL(string: "https://sure.example")!, authorization: .apiKey("test-key")
     ))
     let stub = HTTPDataTransportStub([try .http(json: "image", headers: ["Content-Type": "image/png"])])
-    _ = try await MerchantLogoLoader(transport: stub, session: session).data(for: URL(string: raw)!)
-    let request = try #require(await stub.requests().first)
-    #expect(request.value(forHTTPHeaderField: "Authorization") == nil)
-    #expect(request.value(forHTTPHeaderField: "X-Api-Key") == nil)
+    await #expect(throws: (any Error).self) {
+      _ = try await MerchantLogoLoader(transport: stub, session: session).data(for: URL(string: raw)!)
+    }
+    #expect(await stub.requests().isEmpty)
   }
 
   @Test("Configured base paths and default HTTPS ports are respected")
@@ -148,7 +120,7 @@ struct MerchantLogoLoaderTests {
     #expect(!MerchantLogoLoader.isUploadedLogo(URL(string: "http://sure.example/sure" + path)!, server: server))
   }
 
-  @Test("Authenticated redirects and authorization failures return to the letter fallback", arguments: [301, 302, 307, 308, 401, 403])
+  @Test("Authenticated redirects and authorization failures return to the category-symbol fallback", arguments: [301, 302, 303, 307, 308, 401, 403])
   func authenticatedFailures(_ status: Int) async throws {
     let session = SureSession(context: try SureRequestContext(
       baseURL: URL(string: "https://sure.example")!, authorization: .bearer("test-token")
@@ -158,24 +130,6 @@ struct MerchantLogoLoaderTests {
       _ = try await MerchantLogoLoader(transport: stub, session: session).data(for: logoURL)
     }
     #expect(await stub.requests().count == 1)
-  }
-
-  @Test("Anonymous redirects back to Sure do not acquire credentials")
-  func anonymousRedirectCannotAcquireCredentials() async throws {
-    let session = SureSession(context: try SureRequestContext(
-      baseURL: URL(string: "https://sure.example")!, authorization: .apiKey("test-key")
-    ))
-    let stub = HTTPDataTransportStub([
-      try .http(status: 302, headers: ["Location": logoURL.absoluteString]),
-      try .http(status: 401)
-    ])
-    await #expect(throws: (any Error).self) {
-      _ = try await MerchantLogoLoader(transport: stub, session: session).data(for: URL(string: "https://cdn.example/logo")!)
-    }
-    let requests = await stub.requests()
-    #expect(requests.count == 2)
-    #expect(requests.allSatisfy { $0.value(forHTTPHeaderField: "X-Api-Key") == nil })
-    #expect(requests.allSatisfy { $0.value(forHTTPHeaderField: "Authorization") == nil })
   }
 
   @Test("A response completing after logout is discarded")
@@ -210,6 +164,7 @@ struct MerchantLogoLoaderTests {
       baseURL: URL(string: "https://sure.example")!, authorization: .apiKey("test-key")
     ))
     let assembly = MerchantLogoAssembly(gate: BackendAccessGate(), apiSession: session, cache: cache)
+    #expect(try await assembly.images.load(logoURL, using: LogoBytesLoader()) != nil)
     let lifecycle = ApplicationConnectionLifecycle()
     lifecycle.clearMerchantLogos = { assembly.reset() }
     let request = URLRequest(url: logoURL)
@@ -220,8 +175,11 @@ struct MerchantLogoLoaderTests {
     await lifecycle.prepareForLogout()
     #expect(cache.cachedResponse(for: request) == nil)
     #expect(assembly.generation == 1)
+    #expect(assembly.images.image(for: logoURL) == nil)
+    #expect(try await assembly.images.load(logoURL, using: LogoBytesLoader()) != nil)
     await lifecycle.prepareForConnectionChange()
     #expect(assembly.generation == 2)
+    #expect(assembly.images.image(for: logoURL) == nil)
   }
 
 }

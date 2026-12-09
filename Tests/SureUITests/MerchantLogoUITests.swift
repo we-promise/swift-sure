@@ -13,7 +13,7 @@ final class MerchantLogoUITests: XCTestCase {
       XCTAssertTrue(row.label.contains("6.50"))
     }
     let rows = XCTAttachment(screenshot: app.screenshot())
-    rows.name = "Merchant logos and letter fallbacks"
+    rows.name = "Merchant logos and category-symbol fallbacks"
     rows.lifetime = .keepAlways
     add(rows)
 
@@ -24,5 +24,13 @@ final class MerchantLogoUITests: XCTestCase {
     detail.name = "Merchant logo detail"
     detail.lifetime = .keepAlways
     add(detail)
+
+    app.navigationBars.buttons.firstMatch.tap()
+    app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Wallet purchase")).firstMatch.tap()
+    XCTAssertTrue(app.staticTexts["Money out"].waitForExistence(timeout: 5))
+    let wallet = XCTAttachment(screenshot: app.screenshot())
+    wallet.name = "Wallet category-symbol fallback"
+    wallet.lifetime = .keepAlways
+    add(wallet)
   }
 }

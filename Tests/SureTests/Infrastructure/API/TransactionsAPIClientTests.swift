@@ -21,7 +21,7 @@ struct TransactionsAPIClientTests {
       .fetchAll(query: query)
 
     #expect(records.count == 3)
-    #expect(records[0].merchantLogoURL == URL(string: "https://images.example.com/market.png"))
+    #expect(records[0].merchantLogoURL == URL(string: "https://sure.example/api/v1/merchants/00000000-0000-4000-8000-000000000401/logo?v=fixture-checksum"))
     #expect(records[0].accountID == accountID)
     #expect(records[0].signedAmount.minorUnits == -5_240)
     #expect(records[0].signedAmount.currency.rawValue == "USD")

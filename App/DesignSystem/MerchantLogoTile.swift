@@ -1,41 +1,42 @@
 import SwiftUI
-import ImageIO
 
 /// Decorative merchant artwork. Names remain in the adjacent accessible text.
 struct MerchantLogoTile: View {
-  let name: String
+  let symbol: String
   let tint: Tint
   let url: URL?
   @Environment(\.merchantLogoLoader) private var loader
   @Environment(\.merchantLogoGeneration) private var generation
+  @Environment(\.merchantLogoImageCache) private var cache
   @State private var loadedGeneration: Int?
   @State private var loadedURL: URL?
   @State private var image: Image?
 
   var body: some View {
     Group {
-      if loadedURL == url, loadedGeneration == generation, let image {
+      if let image = displayedImage {
         image.resizable().scaledToFit()
           .frame(width: 40, height: 40)
           .clipShape(.rect(cornerRadius: SureTheme.tileRadius))
       } else {
-        LetterTile(name: name, tint: tint)
+        SureSymbol(symbol)
+          .foregroundStyle(tint.ink)
+          .frame(width: 40, height: 40)
+          .background(tint.background, in: .rect(cornerRadius: SureTheme.tileRadius))
       }
     }
     .accessibilityHidden(true)
     .task(id: RequestIdentity(url: url, generation: generation)) {
-      image = nil
-      loadedURL = nil
-      loadedGeneration = nil
-      guard let url, let loader else { return }
+      guard let url, let loader, let cache else { return }
+      let requestGeneration = generation
       do {
-        let data = try await loader.data(for: url)
+        let decoded = try await cache.load(url, using: loader)
         try Task.checkCancellation()
-        image = Self.decode(data)
+        image = decoded
         loadedURL = url
-        loadedGeneration = generation
+        loadedGeneration = requestGeneration
       } catch {
-        // Optional decoration: retain the letter, including after cancellation.
+        // Optional decoration: retain the category symbol, including after cancellation.
       }
     }
   }
@@ -45,16 +46,15 @@ struct MerchantLogoTile: View {
     let generation: Int
   }
 
-  private static func decode(_ data: Data) -> Image? {
-    guard let source = CGImageSourceCreateWithData(data as CFData, nil),
-          let thumbnail = CGImageSourceCreateThumbnailAtIndex(source, 0, [
-            kCGImageSourceCreateThumbnailFromImageAlways: true,
-            kCGImageSourceThumbnailMaxPixelSize: 128,
-            kCGImageSourceCreateThumbnailWithTransform: true,
-            kCGImageSourceShouldCacheImmediately: true
-          ] as CFDictionary) else { return nil }
-    return Image(decorative: thumbnail, scale: 1)
+  private var displayedImage: Image? {
+    guard let url else { return nil }
+    if let cached = cache?.image(for: url) { return cached }
+    return loadedURL == url && loadedGeneration == generation ? image : nil
   }
+}
+
+private struct MerchantLogoImageCacheKey: EnvironmentKey {
+  static let defaultValue: MerchantLogoImageCache? = nil
 }
 
 private struct MerchantLogoLoaderKey: EnvironmentKey {
@@ -66,6 +66,11 @@ private struct MerchantLogoGenerationKey: EnvironmentKey {
 }
 
 extension EnvironmentValues {
+  var merchantLogoImageCache: MerchantLogoImageCache? {
+    get { self[MerchantLogoImageCacheKey.self] }
+    set { self[MerchantLogoImageCacheKey.self] = newValue }
+  }
+
   var merchantLogoGeneration: Int {
     get { self[MerchantLogoGenerationKey.self] }
     set { self[MerchantLogoGenerationKey.self] = newValue }

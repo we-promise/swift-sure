@@ -3,6 +3,7 @@ import UIKit
 
 /// All artwork is generated locally. The fixture cannot contact a server.
 struct FixtureMerchantLogos: View {
+  @State private var images = MerchantLogoImageCache()
   private let rows: [FinanceTransaction] = [
     ("Cafe logo", "success", TransactionDetail.Source.sure),
     ("Failed logo", "failure", .sure),
@@ -34,6 +35,7 @@ struct FixtureMerchantLogos: View {
       }
       .navigationTitle("Merchant logos")
     }
+    .environment(\.merchantLogoImageCache, images)
     .environment(\.merchantLogoLoader, FixtureLogoLoader())
   }
 }

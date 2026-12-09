@@ -52,6 +52,7 @@ struct ApplicationView: View {
       serverProviders: { await services.serverProbe.providers(at: $0) },
       transactionTotal: { try? await TransactionsAPIClient(transport: services.transport).totalCount() }
     )
+    .environment(\.merchantLogoImageCache, assembly.merchantLogos.images)
     .environment(\.merchantLogoLoader, assembly.merchantLogos.loader)
     .environment(\.merchantLogoGeneration, assembly.merchantLogos.generation)
     .environment(\.startOver) {

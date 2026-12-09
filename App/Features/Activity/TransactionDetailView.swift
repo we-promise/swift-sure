@@ -117,7 +117,7 @@ struct TransactionDetailView: View {
     return VStack(alignment: .leading, spacing: 16) {
       HStack(alignment: .top, spacing: 12) {
         MerchantLogoTile(
-          name: transaction.detail.merchantName ?? transaction.merchant, tint: tint,
+          symbol: transaction.symbol, tint: tint,
           url: transaction.detail.source == .sure ? transaction.detail.merchantLogoURL : nil
         )
         VStack(alignment: .leading, spacing: 2) {

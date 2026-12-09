@@ -11,9 +11,9 @@ struct TransactionRow: View {
     let tint = Tint(name: transaction.category)
     HStack(spacing: 12) {
       MerchantLogoTile(
-          name: transaction.detail.merchantName ?? transaction.merchant, tint: tint,
-          url: transaction.detail.source == .sure ? transaction.detail.merchantLogoURL : nil
-        )
+        symbol: transaction.symbol, tint: tint,
+        url: transaction.detail.source == .sure ? transaction.detail.merchantLogoURL : nil
+      )
       NameAmount {
         VStack(alignment: .leading, spacing: 2) {
           Text(transaction.merchant)

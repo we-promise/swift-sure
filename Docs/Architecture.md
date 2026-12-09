@@ -116,26 +116,31 @@ and Watch suites/builds, and a focused SwiftLint correctness gate.
 
 ## Merchant artwork
 
-Merchant `logo_url` is optional decoration, decoded as a string and admitted only
-as an absolute HTTPS URL without URL credentials or a fragment. No name lookup is
-performed. Transaction mappings and downloaded snapshots preserve the URL; Wallet
-rows do not load it. Rows and detail use the same decorative `MerchantLogoTile`,
-with a letter while loading, on failure (including 401/403), or without a usable URL.
-Uploaded logos use a stable checksum-versioned API URL. The image loader uses the
-committed session's API-key/Bearer authorizer only for the configured scheme, host,
-and port and exact `/api/v1/merchants/{UUID}/logo` path below the configured base
-path. It checks the session again before accepting the response. It does not refresh
-credentials on an image failure; normal API reads handle OAuth renewal. Authenticated
-image redirects are rejected, even to the same origin. Third-party requests and all
-their redirects are anonymous, including redirects back to Sure.
+Merchant `logo_url` is optional decoration. DTOs preserve absolute HTTPS URLs
+without embedded credentials or fragments, but that is not permission to fetch.
+`MerchantLogoLoader` requires the committed connection and accepts only its exact
+scheme, host, port and `/api/v1/merchants/{UUID}/logo` route below the configured
+base path. Third-party/provider/Brandfetch URLs are rejected before any transport
+call: the app must not disclose a person's IP address or merchants to an artwork
+host. No website or merchant-name lookup is performed.
 
-Artwork is thumbnail-decoded to 128 pixels and does not change the accessible
-transaction name. `MerchantLogoAssembly` supplies an ephemeral URLSession with no
-credential store, cookies or referrer, and a 10 MiB memory-only HTTP cache obeying
-server cache headers. Connection preparation and logout cancel the old session and
-clear its cache; connection-generation changes also discard rendered images.
-The loader validates each anonymous redirect, bounds redirect chains, checks image
-MIME types and rejects bodies larger than 5 MiB after receipt. All image requests
-still pass the subscription gate: as with export files, free-demo access does not
-permit another host. Those images retain the letter fallback when the gate refuses
-them. No production loader is installed by default in previews or test hosts.
+Every admitted request uses the committed API-key/Bearer authorizer and the
+subscription-gated transport. The session is checked again before accepting the
+response. The ephemeral URLSession has no credential store or cookies and halts
+all redirects, including same-origin redirects. The loader accepts only successful
+image responses up to 5 MiB; it does not refresh credentials on image failure.
+
+Rows and detail use `MerchantLogoTile` with the original category `SureSymbol`
+and tint while loading, on failure (including 401/403), or without eligible artwork.
+Wallet rows never request merchant artwork. Decorative images do not change the
+accessible transaction name or amount.
+
+`MerchantLogoAssembly` owns a 10 MiB memory-only HTTP cache and a separate bounded
+`MerchantLogoImageCache` of decoded 128-pixel thumbnails (10 MiB, at most 256 URLs).
+Rows consult the decoded cache synchronously when they reappear, so scrolling does
+not clear an already loaded logo back to its fallback. The checksum-versioned URL
+is the cache key. Logout and connection changes cancel the old URLSession, clear
+both caches, and advance the rendered generation. The decoded cache rejects a
+late completion across reset so it cannot repopulate artwork from the old session.
+Neither cache is persisted. No production loader is installed in test hosts;
+UI fixtures supply local artwork and the same decoded-cache boundary.

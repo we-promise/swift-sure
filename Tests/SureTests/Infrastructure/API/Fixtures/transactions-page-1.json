@@ -27,7 +27,7 @@
       "merchant": {
         "id": "00000000-0000-4000-8000-000000000401",
         "name": "Neighborhood Market",
-        "logo_url": "https://images.example.com/market.png"
+        "logo_url": "https://sure.example/api/v1/merchants/00000000-0000-4000-8000-000000000401/logo?v=fixture-checksum"
       },
       "tags": [
         {
