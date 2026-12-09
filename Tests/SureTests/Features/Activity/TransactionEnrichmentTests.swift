@@ -130,6 +130,7 @@ struct TransactionEnrichmentTests {
 
     // A merchant named like the title is still the merchant.
     transaction.detail.merchantID = cafe.id
+    transaction.detail.merchantLogoURL = URL(string: "https://images.example.com/cafe.png")
     transaction.detail.tags = ["Work"]
     transaction.detail.tagIDs = [work.id]
     facts = TransactionFacts(transaction: transaction, accountName: nil, isEditable: true).facts
@@ -142,6 +143,7 @@ struct TransactionEnrichmentTests {
   func snapshotKeepsIdentifiers() throws {
     var transaction = BillFixture.payment(1, day: 10)
     transaction.detail.merchantID = cafe.id
+    transaction.detail.merchantLogoURL = URL(string: "https://images.example.com/cafe.png")
     transaction.detail.tags = ["Work"]
     transaction.detail.tagIDs = [work.id]
     let snapshot = FinanceDataSnapshot(

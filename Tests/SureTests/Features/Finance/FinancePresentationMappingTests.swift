@@ -54,6 +54,7 @@ struct FinancePresentationMappingTests {
       name: "Card purchase",
       categoryName: "Dining",
       merchantName: "Synthetic Merchant",
+      merchantLogoURL: URL(string: "https://images.example.com/logo.png"),
       date: try LocalDate(year: 2026, month: 8, day: 28),
       signedAmount: Money(minorUnits: -12_345, currency: currency),
       classification: .expense
@@ -61,6 +62,7 @@ struct FinancePresentationMappingTests {
 
     let transaction = try FinancePresentationMapping.transaction(from: record)
     #expect(transaction.id == identifier)
+    #expect(transaction.detail.merchantLogoURL == record.merchantLogoURL)
     #expect(transaction.merchant == "Card purchase")
     #expect(transaction.date == record.date)
     #expect(transaction.amount == Money(minorUnits: 12_345, currency: currency))

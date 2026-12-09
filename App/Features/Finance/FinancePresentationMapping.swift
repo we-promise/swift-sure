@@ -42,6 +42,7 @@ enum FinancePresentationMapping {
         accountName: record.accountName,
         categoryID: record.categoryID,
         merchantName: record.merchantName.flatMap { $0 == record.name ? nil : $0 },
+        merchantLogoURL: record.merchantLogoURL,
         notes: record.notes.flatMap { note in
           let trimmed = note.trimmingCharacters(in: .whitespacesAndNewlines)
           return trimmed.isEmpty ? nil : trimmed

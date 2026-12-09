@@ -171,6 +171,7 @@ struct TransactionsAPIClient {
       categoryID: dto.category?.id,
       categoryName: dto.category?.name,
       merchantName: dto.merchant?.name,
+      merchantLogoURL: MerchantLogoURL.parse(dto.merchant?.logoURL),
       date: dto.date,
       signedAmount: Money(minorUnits: signedMinorUnits, currency: currency),
       classification: classification,

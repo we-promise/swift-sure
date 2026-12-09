@@ -11,6 +11,6 @@ struct MerchantsAPIClient {
       method: .get,
       pathComponents: ["api", "v1", "merchants"]
     ))
-    .map { TransactionMerchant(id: $0.id, name: $0.name) }
+    .map { TransactionMerchant(id: $0.id, name: $0.name, logoURL: MerchantLogoURL.parse($0.logoURL)) }
   }
 }

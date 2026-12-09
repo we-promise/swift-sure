@@ -2,20 +2,22 @@
 
 ## Supported upstream revision
 
-During the developer and TestFlight phase, this client targets the Sure `main` revision below, which includes merged [backend PR #3545](https://github.com/we-promise/sure/pull/3545):
+This integration targets the merged Sure `main` revision shipped as
+[`v2026.12.8-alpha`](https://github.com/we-promise/sure/releases/tag/v2026.12.8-alpha).
+Backend PR #6267 merged on 2026-12-08; the release tag points to that exact commit.
 
-- Commit: `d4d97b8feee229c64331cc9daa3cf75c7b8a1b6b`
-- Upstream commit time: 2026-09-14 04:57:17 UTC
-- Commit subject: `Expose cash flow reporting and secure push-device continuity (#3545)`
+- Commit: `aef866856b85be1e7047756d18484c5f57b9edbd`
+- Upstream commit time: 2026-12-08T23:22:22Z
+- Commit subject: `Expose merchant logo URLs in transaction and merchant APIs (#6267)`
 
 Permalinks for the contract sources used by this baseline:
 
-- [OpenAPI](https://github.com/we-promise/sure/blob/d4d97b8feee229c64331cc9daa3cf75c7b8a1b6b/docs/api/openapi.yaml)
-- [Client architecture](https://github.com/we-promise/sure/blob/d4d97b8feee229c64331cc9daa3cf75c7b8a1b6b/docs/clients.md)
-- [Transaction API](https://github.com/we-promise/sure/blob/d4d97b8feee229c64331cc9daa3cf75c7b8a1b6b/docs/api/transactions.md)
-- [Balance-sheet controller](https://github.com/we-promise/sure/blob/d4d97b8feee229c64331cc9daa3cf75c7b8a1b6b/app/controllers/api/v1/balance_sheet_controller.rb)
-- [Chat API](https://github.com/we-promise/sure/blob/d4d97b8feee229c64331cc9daa3cf75c7b8a1b6b/docs/api/chats.md)
-- [AI architecture](https://github.com/we-promise/sure/blob/d4d97b8feee229c64331cc9daa3cf75c7b8a1b6b/docs/hosting/ai.md)
+- [OpenAPI](https://github.com/we-promise/sure/blob/aef866856b85be1e7047756d18484c5f57b9edbd/docs/api/openapi.yaml)
+- [Client architecture](https://github.com/we-promise/sure/blob/aef866856b85be1e7047756d18484c5f57b9edbd/docs/clients.md)
+- [Transaction API](https://github.com/we-promise/sure/blob/aef866856b85be1e7047756d18484c5f57b9edbd/docs/api/transactions.md)
+- [Balance-sheet controller](https://github.com/we-promise/sure/blob/aef866856b85be1e7047756d18484c5f57b9edbd/app/controllers/api/v1/balance_sheet_controller.rb)
+- [Chat API](https://github.com/we-promise/sure/blob/aef866856b85be1e7047756d18484c5f57b9edbd/docs/api/chats.md)
+- [AI architecture](https://github.com/we-promise/sure/blob/aef866856b85be1e7047756d18484c5f57b9edbd/docs/hosting/ai.md)
 
 This is a deliberate compatibility pin, not a claim that Sure has a versioned
 API. Backward compatibility with older self-hosted revisions is not required
@@ -565,3 +567,27 @@ none is cached.
 - An unknown import, session or export `status` is a decoding failure, not
   a guess.
 
+
+## Merchant logos
+
+The released revision above adds nullable `logo_url` to `Merchant` (nested in transaction
+index/show/write responses) and `MerchantDetail` (merchant index/show/import).
+Uploaded logos use `GET /api/v1/merchants/{id}/logo`, serving the 128-pixel
+WebP variant with normal API read authentication and merchant visibility checks.
+The URL has a blob-checksum version query and does not expire. Responses are
+privately cached and vary by API authorization. The backend can also return
+provider/Brandfetch URLs, but the Apple client never fetches them: only the
+committed server's authenticated logo route is eligible. Missing or inaccessible
+logos are `null`.
+No website or merchant-name lookup is performed by the client.
+
+Both DTOs decode an optional string. Missing/null logos and unusable URL strings
+produce the existing category-symbol fallback; a wrong JSON type still fails contract
+decoding. Mapping carries admitted HTTPS URLs through `TransactionRecord`,
+`TransactionDetail`, `TransactionMerchant`, and downloaded snapshots. Wallet does
+not supply artwork. Transport/cache/privacy behavior is in `Architecture.md`.
+
+`transactions-page-1.json`, `TransactionEnrichmentAPIClientTests`, and
+`MerchantLogoLoaderTests` cover the new field, authenticated image delivery and rejection of third-party URLs before transport.
+Fixtures use the released checksum-versioned route; external URL decoding remains
+covered without implying that those URLs may be fetched.

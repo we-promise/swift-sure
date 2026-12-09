@@ -6,4 +6,10 @@ struct MerchantDetailDTO: Decodable {
   var name: String
   /// `FamilyMerchant` or `ProviderMerchant`.
   var type: String
+  var logoURL: String?
+
+  enum CodingKeys: String, CodingKey {
+    case id, name, type
+    case logoURL = "logo_url"
+  }
 }

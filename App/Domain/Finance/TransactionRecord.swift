@@ -8,6 +8,7 @@ struct TransactionRecord: Equatable, Sendable {
   var categoryID: UUID? = nil
   var categoryName: String?
   var merchantName: String?
+  var merchantLogoURL: URL? = nil
   var date: LocalDate
   var signedAmount: Money
   var classification: TransactionClassification

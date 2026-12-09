@@ -52,6 +52,9 @@ struct ApplicationView: View {
       serverProviders: { await services.serverProbe.providers(at: $0) },
       transactionTotal: { try? await TransactionsAPIClient(transport: services.transport).totalCount() }
     )
+    .environment(\.merchantLogoImageCache, assembly.merchantLogos.images)
+    .environment(\.merchantLogoLoader, assembly.merchantLogos.loader)
+    .environment(\.merchantLogoGeneration, assembly.merchantLogos.generation)
     .environment(\.startOver) {
       await assembly.startOver()
       firstRun = assembly.makeFirstRun()
@@ -84,6 +87,9 @@ struct ApplicationView: View {
     }
     // The account is managed on a Sure server only, and starts over with the session.
     .environment(\.accountManagement, connection.connectedServerURL == nil ? nil : finance.accountManagement)
-    .onChange(of: connection.sessionGeneration) { finance.accountManagement.resetForSessionChange() }
+    .onChange(of: connection.sessionGeneration) {
+      finance.accountManagement.resetForSessionChange()
+      assembly.merchantLogos.reset()
+    }
   }
 }
