@@ -78,7 +78,7 @@ not persisted in the existing Overview snapshot.
 The focused domain and state tests cover current and historical months, January/year changes,
 February/leap years, longer previous months, zero-spend days, empty periods,
 currency precision, comparison deltas, failures, cancellation, and session
-changes. Build and test on iOS and macOS, then inspect month selection, daily
+changes. Build and test on iOS, then inspect month selection, daily
 values, Dynamic Type, and VoiceOver in the running interface.
 
 Touch and VoiceOver interaction with the chart have not been checked in a

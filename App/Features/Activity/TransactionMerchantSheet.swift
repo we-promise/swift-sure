@@ -28,9 +28,7 @@ struct TransactionMerchantSheet: View {
       .scrollDismissesKeyboard(.interactively)
       .screenBackground()
       .navigationTitle("Merchant")
-      #if os(iOS)
       .navigationBarTitleDisplayMode(.inline)
-      #endif
       .toolbar {
         ToolbarItem(placement: .cancellationAction) {
           Button("Cancel") { dismiss() }

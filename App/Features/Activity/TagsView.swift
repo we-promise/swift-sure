@@ -42,9 +42,7 @@ struct TagsView: View {
     }
     .screenBackground()
     .navigationTitle("Tags")
-    #if os(iOS)
     .navigationBarTitleDisplayMode(.inline)
-    #endif
     .toolbar {
       if store != nil {
         ToolbarItem(placement: .primaryAction) {

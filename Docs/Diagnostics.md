@@ -1,7 +1,7 @@
 # iOS diagnostics
 
 The iPhone and iPad app uses the Sentry Cocoa SDK 9.29.2 for crash reports and
-a fixed set of app diagnostics. Mac and Watch do not initialize Sentry. The
+a fixed set of app diagnostics. Watch does not initialize Sentry. The
 rules agents must keep are in `AGENTS.md` under "Diagnostics"; the App Privacy
 label is worked out in [SentryAppPrivacy.md](SentryAppPrivacy.md).
 

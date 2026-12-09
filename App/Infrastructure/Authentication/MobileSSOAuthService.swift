@@ -1,11 +1,7 @@
 import Foundation
 import SureKit
 
-#if os(iOS)
 import UIKit
-#elseif os(macOS)
-import AppKit
-#endif
 
 @MainActor
 final class MobileSSOAuthService {
@@ -171,15 +167,11 @@ final class MobileSSOAuthService {
   }
 
   private static func openSystemURL(_ url: URL) async -> Bool {
-    #if os(iOS)
     await withCheckedContinuation { continuation in
       UIApplication.shared.open(url, options: [:]) { opened in
         continuation.resume(returning: opened)
       }
     }
-    #elseif os(macOS)
-    NSWorkspace.shared.open(url)
-    #endif
   }
 }
 

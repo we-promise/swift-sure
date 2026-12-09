@@ -1,0 +1,6 @@
+# Either owner can approve. Branch protection decides whether an approval
+# from an owner is required.
+*           @jjmata @jasoncronje
+
+# CI, release signing and repository settings.
+/.github/   @jjmata

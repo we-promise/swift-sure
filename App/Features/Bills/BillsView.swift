@@ -32,9 +32,7 @@ struct BillsView: View {
     }
     .screenBackground()
     .navigationTitle("Bills")
-    #if os(iOS)
     .navigationBarTitleDisplayMode(.inline)
-    #endif
     .toolbar {
       if store != nil {
         ToolbarItem(placement: .primaryAction) {

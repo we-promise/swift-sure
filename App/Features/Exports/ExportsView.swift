@@ -35,9 +35,7 @@ struct ExportsView: View {
     }
     .screenBackground()
     .navigationTitle("Exports")
-    #if os(iOS)
     .navigationBarTitleDisplayMode(.inline)
-    #endif
     .toolbar {
       if let store {
         ToolbarItem(placement: .primaryAction) {

@@ -8,15 +8,11 @@ struct SureSkyView: View {
 
   var body: some View {
     Group {
-      #if os(iOS)
       if SureSkyRenderer.shared != nil {
         SureSkyMetal(sky: sky.resolved(isLight: colorScheme == .light))
       } else {
         fallback
       }
-      #else
-      fallback
-      #endif
     }
     .accessibilityHidden(true)
   }
@@ -36,7 +32,6 @@ struct SureSkyView: View {
   }
 }
 
-#if os(iOS)
 private struct SureSkyMetal: UIViewRepresentable {
   var sky: SureSky
 
@@ -123,4 +118,3 @@ final class SureSkyMetalView: UIView {
     SureSkyRenderer.shared?.draw(sky, time: time, in: metal)
   }
 }
-#endif

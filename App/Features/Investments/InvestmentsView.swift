@@ -19,9 +19,7 @@ struct InvestmentsView: View {
       }
       .screenBackground()
       .navigationTitle("Investments")
-      #if os(iOS)
       .navigationBarTitleDisplayMode(.inline)
-      #endif
     }
   }
 }

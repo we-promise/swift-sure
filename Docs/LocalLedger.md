@@ -69,7 +69,6 @@ That fallback has to go once the ledger holds records Wallet does not have.
   token, everything is read again, and transactions deleted in the gap stay in
   the ledger.
 - **Spending comparison and the account list still read Wallet directly.**
-- **Mac has no Wallet data**, so its ledger stays empty.
 - **The background delivery extension does not write to the ledger.** It has no
   access to the app's own container; that needs the shared app group.
 

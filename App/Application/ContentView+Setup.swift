@@ -100,7 +100,7 @@ extension ContentView {
   /// False in builds signed without the shared container Wallet sync keeps
   /// its uploads in.
   private static var walletCanReachAServer: Bool {
-    #if os(iOS) && FINANCEKIT_ENABLED
+    #if FINANCEKIT_ENABLED
     (try? FinanceKitPublisherEnvironment.live()) != nil
     #else
     false
@@ -108,7 +108,7 @@ extension ContentView {
   }
 
   private static var walletSyncIsBuilt: Bool {
-    #if os(iOS) && FINANCEKIT_ENABLED
+    #if FINANCEKIT_ENABLED
     true
     #else
     false

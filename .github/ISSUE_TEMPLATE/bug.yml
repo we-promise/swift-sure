@@ -1,0 +1,46 @@
+name: Bug
+description: Something in the app does not work as it should.
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what the app did instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open …
+        2. Tap …
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform
+      multiple: true
+      options: [iPhone, iPad, Apple Watch]
+    validations:
+      required: true
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Connected to
+      options: [A Sure server, The Sure demo, Apple Wallet only, Not sure]
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: App version and build
+      placeholder: 2026.12 (123)
+  - type: textarea
+    id: details
+    attributes:
+      label: Connection details or screenshots
+      description: >
+        Settings › Developer › Share details, if the problem is connecting.
+        Never paste an API key, a password, a server address you want kept
+        private, or real financial data.

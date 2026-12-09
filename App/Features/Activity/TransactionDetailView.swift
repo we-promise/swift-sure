@@ -59,9 +59,7 @@ struct TransactionDetailView: View {
     }
     .screenBackground()
     .navigationTitle("Transaction")
-    #if os(iOS)
     .navigationBarTitleDisplayMode(.inline)
-    #endif
     .toolbar {
       if editor != nil {
         ToolbarItem(placement: .primaryAction) {

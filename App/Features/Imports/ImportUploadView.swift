@@ -57,9 +57,7 @@ struct ImportUploadView: View {
       }
       .screenBackground()
       .navigationTitle("Import a file")
-      #if os(iOS)
       .navigationBarTitleDisplayMode(.inline)
-      #endif
       .toolbar {
         ToolbarItem(placement: .cancellationAction) {
           Button(store.outcome == nil ? "Cancel" : "Done") { dismiss() }

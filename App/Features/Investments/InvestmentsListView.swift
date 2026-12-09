@@ -27,9 +27,7 @@ struct InvestmentsListView: View {
     }
     .screenBackground()
     .navigationTitle(title)
-    #if os(iOS)
     .navigationBarTitleDisplayMode(.inline)
-    #endif
     .toolbar {
       ToolbarItem(placement: .primaryAction) {
         Button("New trade", systemImage: "plus") { isAdding = true }

@@ -1,6 +1,6 @@
 import SwiftUI
 
-#if os(iOS) && FINANCEKIT_ENABLED
+#if FINANCEKIT_ENABLED
 struct FinanceKitSyncView: View {
   @Bindable var sync: FinanceKitSyncStore
   var wallet: AppleCardConnectionStore

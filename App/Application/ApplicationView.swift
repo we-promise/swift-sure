@@ -67,7 +67,7 @@ struct ApplicationView: View {
       if phase == .active {
         Task {
           await services.subscriptionAccess.refresh()
-          #if os(iOS) && FINANCEKIT_ENABLED
+          #if FINANCEKIT_ENABLED
           if services.subscriptionAccess.hasAccess { await finance.financeKitSync.syncOnForeground() }
           #endif
         }

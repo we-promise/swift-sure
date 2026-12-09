@@ -146,7 +146,7 @@ private extension View {
   /// before. The glass is tinted near-solid: plain glass lets the page's
   /// text show through the capsule's words.
   @ViewBuilder func capsuleSurface() -> some View {
-    if #available(iOS 26, macOS 26, *) {
+    if #available(iOS 26, *) {
       glassEffect(.regular.tint(SureTheme.raised.opacity(0.85)), in: .capsule)
     } else {
       background(SureTheme.raised, in: .capsule)

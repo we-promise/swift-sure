@@ -67,12 +67,10 @@ struct ContentView: View {
       telemetryBuildDetails: telemetryBuildDetails, diagnostics: diagnostics,
       wallet: appleCardConnection, startSetup: startSetup
     ))
-    #if os(iOS)
     .fullScreenCover(isPresented: .constant(coverIsUp), onDismiss: presentAfterSetup) { cover }
     .onChange(of: firstRun?.outcome) { _, outcome in beginSetup(after: outcome) }
     .onChange(of: setup?.path) { _, path in SetupResume.remember(path) }
     .onAppear(perform: resumeSetup)
-    #endif
     .environment(\.hidesAmounts, hidesAmounts)
   }
 
@@ -104,16 +102,13 @@ struct ContentView: View {
     }
   }
 
-  /// Nil off iOS, where sign-in stays a sheet.
+  /// Signing in always starts setup. The optional and the sheet fallback go
+  /// with `SignInView` (see Docs/SetupFlow.md).
   private var startSetup: (() -> Void)? {
-    #if os(iOS)
     return {
       connection.prepareServerSignIn()
       setup = makeSetup(.server)
     }
-    #else
-    return nil
-    #endif
   }
 
   /// Setup was under way when the app was last closed: carry on with it.

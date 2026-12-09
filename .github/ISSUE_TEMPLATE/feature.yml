@@ -1,0 +1,31 @@
+name: Feature
+description: Something the app should do.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What it is for
+      description: Who needs this and what they are trying to do.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What the app would do
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Which mode
+      multiple: true
+      options: [With a Sure server, Apple Wallet without a server]
+    validations:
+      required: true
+  - type: textarea
+    id: decision
+    attributes:
+      label: Decisions needed
+      description: >
+        Anything that changes what the app writes to Sure, what the
+        subscription covers, or what leaves the device. These are settled
+        here before the code.

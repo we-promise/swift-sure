@@ -204,7 +204,7 @@ linking code that the onboarding flow spends on `POST /api/v1/auth/sso_link` or
 `POST /api/v1/auth/sso_create_account` (see "Account and sign-in" below). The
 provider route opens in the
 system browser, matching Sure's upstream mobile client, and the app resumes the
-pending authentication when iOS or macOS delivers that callback. Mobile refreshes use
+pending authentication when iOS delivers that callback. Mobile refreshes use
 `POST /api/v1/auth/refresh` with the stable per-install device identifier.
 
 The pinned server does not publish enabled SSO providers. Until a discovery
@@ -239,7 +239,7 @@ Adopt a newer Sure `main` revision deliberately:
    and preview-feature changes between the two pins.
 3. Update sanitized response fixtures and their provenance notes.
 4. Update typed DTOs, endpoints, and compatibility policy together.
-5. Run contract tests plus iOS, macOS, and Watch builds before committing.
+5. Run contract tests plus iOS and Watch builds before committing.
 
 Do not silently move this pin as part of unrelated feature work.
 
