@@ -58,8 +58,8 @@ final class ApplicationAssembly {
     subscriptionMonitoring.cancel()
   }
 
-  func makeFirstRun() -> FirstRunStore? {
-    FirstRunAssembly(connection: connection, finance: finance).store
+  func makeFirstRun(afterLogOut: Bool = false) -> FirstRunStore? {
+    FirstRunAssembly(connection: connection, finance: finance, afterLogOut: afterLogOut).store
   }
 
   func backendAccessChanged(_ allowed: Bool) {
