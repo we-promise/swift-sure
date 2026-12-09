@@ -137,6 +137,9 @@ accessible transaction name or amount.
 
 `MerchantLogoAssembly` owns a 10 MiB memory-only HTTP cache and a separate bounded
 `MerchantLogoImageCache` of decoded 128-pixel thumbnails (10 MiB, at most 256 URLs).
+ImageIO parsing and eager thumbnail decoding run on a separate actor. Cache access
+and SwiftUI image construction stay on the main actor; cancellation and connection
+generation are checked again after decoding before insertion.
 Rows consult the decoded cache synchronously when they reappear, so scrolling does
 not clear an already loaded logo back to its fallback. The checksum-versioned URL
 is the cache key. Logout and connection changes cancel the old URLSession, clear

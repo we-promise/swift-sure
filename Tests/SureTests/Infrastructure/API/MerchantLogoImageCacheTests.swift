@@ -35,6 +35,34 @@ struct MerchantLogoImageCacheTests {
     #expect(cache.image(for: url) == nil)
   }
 
+  @Test("Reset during decoding cannot repopulate the cache")
+  func resetDuringDecode() async {
+    let connection = DecodingConnection()
+    let cache = MerchantLogoImageCache { data in
+      let thumbnail = await MerchantLogoImageDecoder().decode(data)
+      await connection.cache?.reset()
+      return thumbnail
+    }
+    connection.cache = cache
+    await #expect(throws: CancellationError.self) {
+      _ = try await cache.load(url, using: LogoBytesLoader())
+    }
+    #expect(cache.image(for: url) == nil)
+  }
+
+  @Test("Cancellation during decoding cannot populate the cache")
+  func cancellationDuringDecode() async {
+    let cache = MerchantLogoImageCache { data in
+      let thumbnail = await MerchantLogoImageDecoder().decode(data)
+      withUnsafeCurrentTask { $0?.cancel() }
+      return thumbnail
+    }
+    let url = url
+    let request = Task { try await cache.load(url, using: LogoBytesLoader()) }
+    await #expect(throws: CancellationError.self) { _ = try await request.value }
+    #expect(cache.image(for: url) == nil)
+  }
+
   @Test("Invalid artwork is not cached")
   func invalidImage() async throws {
     let cache = MerchantLogoImageCache()
@@ -64,4 +92,9 @@ private struct ResettingLogoLoader: MerchantLogoLoading {
     cache.reset()
     return LogoBytesLoader.png
   }
+}
+
+@MainActor
+private final class DecodingConnection {
+  weak var cache: MerchantLogoImageCache?
 }

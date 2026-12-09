@@ -11,8 +11,12 @@ final class MerchantLogoImageCache {
 
   private let images = NSCache<NSURL, Entry>()
   private var generation = 0
+  private let decode: @Sendable (Data) async -> CGImage?
 
-  init() {
+  init(decode: @escaping @Sendable (Data) async -> CGImage? = { data in
+    await MerchantLogoImageDecoder().decode(data)
+  }) {
+    self.decode = decode
     images.totalCostLimit = 10 * 1_024 * 1_024
     images.countLimit = 256
   }
@@ -28,13 +32,10 @@ final class MerchantLogoImageCache {
     let data = try await loader.data(for: url)
     try Task.checkCancellation()
     guard generation == requestGeneration else { throw CancellationError() }
-    guard let source = CGImageSourceCreateWithData(data as CFData, nil),
-          let thumbnail = CGImageSourceCreateThumbnailAtIndex(source, 0, [
-            kCGImageSourceCreateThumbnailFromImageAlways: true,
-            kCGImageSourceThumbnailMaxPixelSize: 128,
-            kCGImageSourceCreateThumbnailWithTransform: true,
-            kCGImageSourceShouldCacheImmediately: true
-          ] as CFDictionary) else { return nil }
+    let thumbnail = await decode(data)
+    try Task.checkCancellation()
+    guard generation == requestGeneration else { throw CancellationError() }
+    guard let thumbnail else { return nil }
     let image = Image(decorative: thumbnail, scale: 1)
     images.setObject(Entry(image), forKey: url as NSURL, cost: thumbnail.bytesPerRow * thumbnail.height)
     return image
@@ -43,5 +44,19 @@ final class MerchantLogoImageCache {
   func reset() {
     generation += 1
     images.removeAllObjects()
+  }
+}
+
+/// ImageIO parsing and eager decompression run on this actor, not the UI executor.
+actor MerchantLogoImageDecoder {
+  func decode(_ data: Data) -> CGImage? {
+    guard let source = CGImageSourceCreateWithData(data as CFData, nil),
+          let thumbnail = CGImageSourceCreateThumbnailAtIndex(source, 0, [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceThumbnailMaxPixelSize: 128,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceShouldCacheImmediately: true
+          ] as CFDictionary) else { return nil }
+    return thumbnail
   }
 }
