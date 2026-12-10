@@ -34,6 +34,9 @@ struct CashFlowChart: View {
   @State private var openedID: String?
   @State private var selectedID: String?
   @State private var viewport: CGSize = .zero
+  /// What the explorer's scroll view reaches under: the Duo's side strip,
+  /// the home indicator.
+  @State private var safeInsets = EdgeInsets()
   @State private var scrollOffset = ScrollOffset()
   @State private var scrollPosition = ScrollPosition()
   /// A pinch in progress: how far, and where it began, as a share of the
@@ -46,6 +49,7 @@ struct CashFlowChart: View {
         Button("All of the month", systemImage: "chevron.left") { open(nil) }
           .buttonStyle(PillButtonStyle())
           .accessibilityHint("Shows every category again")
+          .padding(.horizontal, zoom == nil ? 0 : SureTheme.margin)
       }
       Group {
         if zoom != nil { explorerChart } else { chart }
@@ -53,13 +57,9 @@ struct CashFlowChart: View {
       .id(openedID)
       .transition(.opacity)
       if zoom != nil {
-        // A slot that keeps its height, so choosing a node never resizes
-        // the scroll view; a resize re-laid the chart out and threw away
-        // where it was scrolled to.
-        ZStack(alignment: .leading) {
-          if let selected = selectedNode { detail(for: selected).transition(.opacity) }
-        }
-        .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
+        // The explorer shows what is chosen over the chart, so choosing a
+        // node never resizes the scroll view: a resize re-laid the chart
+        // out and threw away where it was scrolled to.
       } else if let selected = selectedNode {
         detail(for: selected)
           .transition(.opacity)
@@ -127,7 +127,28 @@ struct CashFlowChart: View {
     .scrollIndicators(.hidden)
     .scrollBounceBehavior(.basedOnSize, axes: [.horizontal, .vertical])
     .scrollDisabled(pinch != nil)
+    // The chart runs to the screen's edges, under the Duo's side strip and
+    // the home indicator, so a zoomed chart is not cut short by bare
+    // bars. Margins as wide as those keep it clear of them at 1× and when
+    // scrolled to an end.
+    .contentMargins(.leading, safeInsets.leading + SureTheme.margin, for: .scrollContent)
+    .contentMargins(.trailing, safeInsets.trailing + SureTheme.margin, for: .scrollContent)
+    .contentMargins(.bottom, safeInsets.bottom, for: .scrollContent)
     .clipped()
+    .ignoresSafeArea(edges: [.horizontal, .bottom])
+    .background {
+      Color.clear.onGeometryChange(for: EdgeInsets.self) { $0.safeAreaInsets } action: { safeInsets = $0 }
+    }
+    .overlay(alignment: .bottom) {
+      if let selected = selectedNode {
+        detail(for: selected)
+          .frame(maxWidth: .infinity, alignment: .leading)
+          .cardSurface()
+          .padding(.horizontal, SureTheme.margin)
+          .padding(.bottom, 8)
+          .transition(.opacity)
+      }
+    }
     .onScrollGeometryChange(for: CGSize.self) { geometry in
       CGSize(width: geometry.containerSize.width - geometry.contentInsets.leading - geometry.contentInsets.trailing,
         height: geometry.containerSize.height - geometry.contentInsets.top - geometry.contentInsets.bottom)

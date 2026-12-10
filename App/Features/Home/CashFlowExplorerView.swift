@@ -15,8 +15,6 @@ struct CashFlowExplorerView: View {
       header
       CashFlowChart(graph: graph, zoom: $zoom)
     }
-    .padding(.horizontal, SureTheme.margin)
-    .padding(.bottom, 8)
     .screenBackground()
   }
 
@@ -42,6 +40,7 @@ struct CashFlowExplorerView: View {
     }
     .buttonStyle(IconButtonStyle())
     .padding(.top, 8)
+    .padding(.horizontal, SureTheme.margin)
   }
 
   /// Not animated: the chart is laid out again at the new size, and the

@@ -66,9 +66,13 @@ final class HomeAndPlanUITests: XCTestCase {
     XCTAssertFalse(app.buttons["Fit to screen"].isEnabled)
     app.buttons["Zoom in"].tap()
     XCTAssertTrue(app.buttons["Fit to screen"].isEnabled)
-    app.buttons["Zoom in"].tap()
     let rent = app.buttons["Rent, Spending, $1,200.00"]
+    // A Duo, narrower once its side strip is left out, needs one more step.
+    for _ in 0..<2 where !rent.exists { app.buttons["Zoom in"].tap() }
     XCTAssertTrue(rent.waitForExistence(timeout: 5))
+    // Zooming keeps the middle in place; Rent may be off to one side.
+    for _ in 0..<4 where rent.frame.midY < app.buttons["Done"].frame.maxY { app.swipeDown() }
+    for _ in 0..<4 where rent.frame.midX > app.frame.maxX - 40 { app.swipeLeft() }
     rent.tap()
     XCTAssertTrue(app.staticTexts["85.7% of Housing"].waitForExistence(timeout: 5))
 
