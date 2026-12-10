@@ -75,6 +75,24 @@ struct ServerProbeTests {
     #expect(check.report.address == ServerAddressShape(host: .domain, hasPort: true, hasPath: true))
   }
 
+  /// A proxy can loop on the listing alone while sign-in still works.
+  @Test func aRedirectLoopOnTheListingLeavesItToTheHomePage() async throws {
+    let stub = HTTPDataTransportStub([.failure(URLError(.httpTooManyRedirects)), try .http(status: 200)])
+    let check = await ServerProbe(dataTransport: stub).check("https://sure.example")
+    #expect(check.providers == [])
+    #expect(check.report.failure == nil)
+    #expect(await stub.requests().count == 2)
+  }
+
+  @Test func aLostHomePageKeepsTheListingsStatus() async throws {
+    let stub = HTTPDataTransportStub([try .http(status: 502), .failure(URLError(.networkConnectionLost)),
+      .failure(URLError(.networkConnectionLost))])
+    let check = await ServerProbe(dataTransport: stub).check("https://sure.example")
+    #expect(check.report.failure == .cannotConnect)
+    #expect(check.report.attempts == 2)
+    #expect(check.report.httpStatus == 502)
+  }
+
   @Test func transportErrorsHaveFixedCategories() {
     let cases: [(any Error, ServerCheckFailure)] = [
       (URLError(.notConnectedToInternet), .offline),

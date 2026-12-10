@@ -35,9 +35,13 @@ struct ServerProbe: Sendable {
     }
     var answer = Answer.failed(.unknown, status: nil)
     var made = 0
+    // The last HTTP status any try saw, kept until another answer replaces
+    // it: a retry that loses its connection should not erase a proxy's 502.
+    var lastStatus: Int?
     for _ in 0..<max(1, attempts) {
       made += 1
-      answer = await ask(server)
+      answer = await ask(server, lastStatus: lastStatus)
+      lastStatus = answer.status ?? lastStatus
       guard case .failed(let failure, _) = answer, failure.isWorthRetrying, !Task.isCancelled else { break }
     }
     var report = ServerCheckReport(attempts: made, duration: started.duration(to: now()),
@@ -56,14 +60,23 @@ struct ServerProbe: Sendable {
   private enum Answer {
     case found([SSOProvider], status: Int)
     case failed(ServerCheckFailure, status: Int?)
+
+    var status: Int? {
+      switch self {
+      case .found(_, let status): status
+      case .failed(_, let status): status
+      }
+    }
   }
 
-  private func ask(_ server: OAuthServerURL) async -> Answer {
+  private func ask(_ server: OAuthServerURL, lastStatus: Int?) async -> Answer {
+    var lastStatus = lastStatus
     var listing = URLRequest(url: server.appending(path: "api/v1/auth/sso_providers"), timeoutInterval: timeout)
     listing.setValue("application/json", forHTTPHeaderField: "Accept")
     do {
       let (data, response) = try await dataTransport.data(for: listing)
       if let http = response as? HTTPURLResponse {
+        lastStatus = http.statusCode
         // Before anything under 500 is taken for Sure: a gateway's login
         // page would otherwise pass as a server with no providers.
         if let intercepted = InterceptedAnswer(http, requestURL: listing.url) {
@@ -76,23 +89,26 @@ struct ServerProbe: Sendable {
         }
         if http.statusCode < 500 { return .found([], status: http.statusCode) }
       }
+    } catch let error as URLError where error.code == .httpTooManyRedirects {
+      // A proxy can loop on the listing alone while the home page and
+      // password sign-in still work, so the home page decides.
     } catch {
       // Nothing reached the server; asking its home page would only wait again.
-      return .failed(Self.failure(error), status: nil)
+      return .failed(Self.failure(error), status: lastStatus)
     }
-    // A server error on the listing: any answer short of one on the home page
-    // still counts as a Sure server.
+    // A server error or a redirect loop on the listing: any answer short of a
+    // server error on the home page still counts as a Sure server.
     do {
       let home = URLRequest(url: server.url, timeoutInterval: timeout)
       let (_, response) = try await dataTransport.data(for: home)
-      guard let http = response as? HTTPURLResponse else { return .failed(.unknown, status: nil) }
+      guard let http = response as? HTTPURLResponse else { return .failed(.unknown, status: lastStatus) }
       // The home page is HTML by nature, so only a redirect away counts here.
       if (300..<400).contains(http.statusCode), let intercepted = InterceptedAnswer(http, requestURL: home.url) {
         return .failed(ServerCheckFailure(intercepted), status: http.statusCode)
       }
       return http.statusCode < 500 ? .found([], status: http.statusCode) : .failed(.serverError, status: http.statusCode)
     } catch {
-      return .failed(Self.failure(error), status: nil)
+      return .failed(Self.failure(error), status: lastStatus)
     }
   }
 
