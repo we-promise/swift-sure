@@ -527,9 +527,11 @@ protocols are for meaningful seams and alternate implementations.
   category with subcategories opens into them (`SankeyPart`), with "All of
   the month" to go back. Each node is a button for VoiceOver. The expand
   button on the card opens `CashFlowExplorerView` full screen: 1× fits
-  the screen, pinch or toolbar buttons zoom (1–4×, laid out again at
-  each size, not scaled) and subcategories appear once there is room,
-  drag moves both ways, and tapping works the same. Swift lays the graph out but never
+  the screen, pinch or the buttons in its header zoom (1–4×, laid out
+  again at each size, not scaled) and subcategories appear once there is
+  room, drag moves both ways, and tapping works the same. Its header is
+  drawn in the page, not a navigation bar, which the system hides when
+  the chart scrolls. Swift lays the graph out but never
   adds it up. A graph Sure sends that the client cannot read is left out,
   and the month's figures stay.
 - Plan shows a Whole month card (`BudgetOverviewCard`) under the summary:

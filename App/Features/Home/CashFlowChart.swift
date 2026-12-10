@@ -34,7 +34,7 @@ struct CashFlowChart: View {
   @State private var openedID: String?
   @State private var selectedID: String?
   @State private var viewport: CGSize = .zero
-  @State private var scrollGeometry: ScrollGeometry?
+  @State private var scrollOffset = ScrollOffset()
   @State private var scrollPosition = ScrollPosition()
   @GestureState private var pinch: CGFloat = 1
 
@@ -53,7 +53,7 @@ struct CashFlowChart: View {
       if let selected = selectedNode {
         detail(for: selected)
           .transition(.opacity)
-      } else {
+      } else if zoom == nil {
         Text(hint)
           .font(SureTheme.small)
           .foregroundStyle(SureTheme.muted)
@@ -99,28 +99,38 @@ struct CashFlowChart: View {
     // wider, so subcategories appear once there is room for their labels.
     let size = CGSize(width: max(requiredWidth(part), viewport.width * scale),
       height: max(SankeyLayout.height(rows: shape.rows, labelHeight: labelHeight), viewport.height) * scale)
+    // While pinching the laid-out chart is only magnified, around the
+    // middle of the screen; it is laid out again when the fingers lift.
+    let live = min(max(pinch, Self.zoomRange.lowerBound / scale), Self.zoomRange.upperBound / scale)
+    let offset = scrollOffset.point
+    let anchor = UnitPoint(x: size.width > 0 ? (offset.x + viewport.width / 2) / size.width : 0.5,
+      y: size.height > 0 ? (offset.y + viewport.height / 2) / size.height : 0.5)
     return ScrollView([.horizontal, .vertical]) {
       if viewport != .zero {
         diagram(part, size: size)
+          .scaleEffect(live, anchor: anchor)
       }
     }
     .scrollPosition($scrollPosition)
     .defaultScrollAnchor(.topLeading)
-    .scrollIndicators(.visible)
-    .onScrollGeometryChange(for: ScrollGeometry.self) { $0 } action: { _, geometry in
-      scrollGeometry = geometry
-      viewport = CGSize(
-        width: geometry.containerSize.width - geometry.contentInsets.leading - geometry.contentInsets.trailing,
+    .scrollIndicators(.hidden)
+    .clipped()
+    .onScrollGeometryChange(for: CGSize.self) { geometry in
+      CGSize(width: geometry.containerSize.width - geometry.contentInsets.leading - geometry.contentInsets.trailing,
         height: geometry.containerSize.height - geometry.contentInsets.top - geometry.contentInsets.bottom)
+    } action: { _, size in viewport = size }
+    // Kept outside SwiftUI's state so scrolling redraws nothing.
+    .onScrollGeometryChange(for: CGPoint.self) { $0.contentOffset } action: { _, point in
+      scrollOffset.point = point
     }
     // Zooming keeps the middle of what is on screen in the middle.
     .onChange(of: scale) { old, new in
-      guard let scrollGeometry, old > 0 else { return }
-      let half = CGSize(width: scrollGeometry.containerSize.width / 2, height: scrollGeometry.containerSize.height / 2)
-      let center = CGPoint(x: scrollGeometry.contentOffset.x + half.width, y: scrollGeometry.contentOffset.y + half.height)
+      guard old > 0, viewport != .zero else { return }
+      let half = CGSize(width: viewport.width / 2, height: viewport.height / 2)
+      let point = scrollOffset.point
       let ratio = new / old
-      scrollPosition.scrollTo(point: CGPoint(x: max(0, center.x * ratio - half.width),
-        y: max(0, center.y * ratio - half.height)))
+      scrollPosition.scrollTo(point: CGPoint(x: max(0, (point.x + half.width) * ratio - half.width),
+        y: max(0, (point.y + half.height) * ratio - half.height)))
     }
     .simultaneousGesture(
       MagnifyGesture()
@@ -135,16 +145,11 @@ struct CashFlowChart: View {
   }
 
   private var hint: LocalizedStringKey {
-    switch (zoom != nil, openedNode != nil) {
-    case (true, false): "Pinch to zoom, drag to move. Tap a category to follow its money."
-    case (true, true): "Pinch to zoom, drag to move. Tap a subcategory for its share."
-    case (false, false): "Tap a category to follow its money."
-    case (false, true): "Tap a subcategory for its share."
-    }
+    openedNode == nil ? "Tap a category to follow its money." : "Tap a subcategory for its share."
   }
 
   private var explorerScale: CGFloat {
-    min(max((zoom?.wrappedValue ?? 1) * pinch, Self.zoomRange.lowerBound), Self.zoomRange.upperBound)
+    min(max(zoom?.wrappedValue ?? 1, Self.zoomRange.lowerBound), Self.zoomRange.upperBound)
   }
 
   /// What is drawn now: an opened category, or the month, without
@@ -164,6 +169,22 @@ struct CashFlowChart: View {
     let shape = SankeyLayout.shape(of: part)
     return SankeyLayout.requiredWidth(columns: shape.columns, labelledMiddle: shape.labelledMiddle,
       labelWidth: labelWidth)
+  }
+
+  /// A band as a filled shape between two curves. A stroked curve this
+  /// thick folds over itself where it turns steeply.
+  private func ribbon(_ band: SankeyLayout.Band) -> Path {
+    let half = max(0.5, band.thickness / 2)
+    let middle = (band.source.x + band.target.x) / 2
+    var path = Path()
+    path.move(to: CGPoint(x: band.source.x, y: band.source.y - half))
+    path.addCurve(to: CGPoint(x: band.target.x, y: band.target.y - half),
+      control1: CGPoint(x: middle, y: band.source.y - half), control2: CGPoint(x: middle, y: band.target.y - half))
+    path.addLine(to: CGPoint(x: band.target.x, y: band.target.y + half))
+    path.addCurve(to: CGPoint(x: band.source.x, y: band.source.y + half),
+      control1: CGPoint(x: middle, y: band.target.y + half), control2: CGPoint(x: middle, y: band.source.y + half))
+    path.closeSubpath()
+    return path
   }
 
   private func diagram(_ part: SankeyPart, size: CGSize) -> some View {
@@ -187,16 +208,10 @@ struct CashFlowChart: View {
         for band in layout.bands {
           let touches = selected.map { band.sourceIndex == $0 || band.targetIndex == $0 }
           let opacity: Double = touches == nil ? 0.28 : touches == true ? 0.5 : 0.07
-          var path = Path()
-          path.move(to: band.source)
-          let middle = (band.source.x + band.target.x) / 2
-          path.addCurve(to: band.target, control1: CGPoint(x: middle, y: band.source.y),
-            control2: CGPoint(x: middle, y: band.target.y))
-          context.stroke(path, with: .linearGradient(
+          context.fill(ribbon(band), with: .linearGradient(
             Gradient(colors: [color(part.nodes[band.sourceIndex]).opacity(opacity),
               color(part.nodes[band.targetIndex]).opacity(opacity)]),
-            startPoint: band.source, endPoint: band.target),
-            lineWidth: max(1, band.thickness))
+            startPoint: band.source, endPoint: band.target))
         }
         for (index, frame) in layout.frames.enumerated() {
           let dimmed = lit.map { !$0.contains(index) } ?? false
@@ -368,4 +383,10 @@ struct CashFlowChart: View {
     case .invested: String(localized: "Invested")
     }
   }
+}
+
+/// Where the explorer is scrolled to. A reference outside SwiftUI's state,
+/// so scrolling does not redraw the chart.
+private final class ScrollOffset {
+  var point: CGPoint = .zero
 }
