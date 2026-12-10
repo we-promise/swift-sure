@@ -10,6 +10,8 @@ enum PasskeyOAuthError: Equatable, LocalizedError {
   case authorizationRejected
   case rejected(OAuthOperation, OAuthFailure?, Int)
   case transport
+  /// The request ran out of time before the server answered.
+  case timedOut
   /// Something in front of Sure answered instead of Sure.
   case intercepted(InterceptedAnswer)
 
@@ -43,6 +45,7 @@ enum PasskeyOAuthError: Equatable, LocalizedError {
         "Sure rejected the \(operation.label) request (HTTP \(status))."
       }
     case .transport: "The app could not reach the Sure server."
+    case .timedOut: "The Sure server took too long to answer. Try again."
     case .intercepted(let answer): answer.message
     }
   }

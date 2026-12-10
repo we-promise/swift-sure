@@ -566,6 +566,39 @@ struct SureConnectionTests {
     #expect(recorder.signIns.last == SignInReport(method: .password, isDemo: false))
   }
 
+  @Test("A code Sure turns down is recorded; asking for one is not")
+  func rejectedSecondFactorIsRecorded() async {
+    let recorder = ConnectionEventRecorderSpy()
+    let mobile = MobileSSOAuthenticationFake(error: MobileSSOError.mfaRequired)
+    let harness = makeHarness(context: nil, mobileSSO: mobile, recorder: recorder)
+    harness.connection.email = "user@example.com"
+    harness.connection.password = "test-password"
+    await harness.connection.signInWithPassword()
+    #expect(recorder.signIns.isEmpty)
+    harness.connection.secondFactorCode = "000000"
+    await harness.connection.signInWithPassword()
+    #expect(harness.connection.status == .requiresSecondFactor)
+    #expect(recorder.signIns == [SignInReport(method: .password, failure: .secondFactorRejected, isDemo: false)])
+  }
+
+  @Test("A sign-in is recorded once saved, before the commit resets the analytics identity")
+  func successIsRecordedBeforeIdentityReset() async {
+    let recorder = ConnectionEventRecorderSpy()
+    let lifecycle = ConnectionLifecycleSpy()
+    let mobile = MobileSSOAuthenticationFake()
+    mobile.result = .authenticated(PasskeyOAuthTokens(accessToken: "access", refreshToken: "refresh"), deviceID: "device")
+    let harness = makeHarness(context: nil, mobileSSO: mobile, lifecycle: lifecycle, recorder: recorder)
+    var commitsWhenRecorded: Int?
+    recorder.onSignIn = { commitsWhenRecorded = lifecycle.committedConnectionChanges }
+    harness.connection.email = "user@example.com"
+    harness.connection.password = "test-password"
+    await harness.connection.signInWithPassword()
+    #expect(harness.connection.isConfigured)
+    #expect(recorder.signIns == [SignInReport(method: .password, isDemo: false)])
+    #expect(commitsWhenRecorded == 0)
+    #expect(lifecycle.committedConnectionChanges == 1)
+  }
+
   @Test("A sign-in stopped by the subscription is recorded")
   func lockedSignInIsRecorded() async {
     let recorder = ConnectionEventRecorderSpy()
@@ -1288,6 +1321,12 @@ private final class ConnectionLifecycleSpy: SureConnectionLifecycleHandling {
     events.append("prepareForLogout")
   }
 
+  /// Counted apart from `events`, which other tests compare whole.
+  private(set) var committedConnectionChanges = 0
+  func didCommitConnectionChange() async {
+    committedConnectionChanges += 1
+  }
+
   var onDidLogOut: (() -> Void)?
 
   func didLogOut() {
@@ -1347,5 +1386,9 @@ final class ConnectionEventRecorderSpy: ConnectionEventRecording {
   private(set) var serverChecks: [ServerCheckReport] = []
   private(set) var signIns: [SignInReport] = []
   func record(_ report: ServerCheckReport) { serverChecks.append(report) }
-  func record(_ report: SignInReport) { signIns.append(report) }
+  var onSignIn: (() -> Void)?
+  func record(_ report: SignInReport) {
+    signIns.append(report)
+    onSignIn?()
+  }
 }

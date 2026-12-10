@@ -50,7 +50,10 @@ final class CommittedConnection {
     if hasConnectedToSure { preferences.setHasConnectedToSure(true) }
   }
 
-  func commit(_ candidate: StoredAuthenticatedSession, permit: BackendAccessGate.Permit) async throws {
+  /// `didPersist` runs once the session is saved and can no longer fail,
+  /// before the lifecycle resets anything (the analytics identity among it).
+  func commit(_ candidate: StoredAuthenticatedSession, permit: BackendAccessGate.Permit,
+              didPersist: () -> Void = {}) async throws {
     let candidateContext = try candidate.requestContext()
     let wasConfigured = isConfigured
     var prepared = false
@@ -86,6 +89,7 @@ final class CommittedConnection {
       hasStoredCredentialIssue = false
       hasConnectedToSure = true
       generation += 1
+      didPersist()
       await lifecycle.didCommitConnectionChange()
       await activate()
       if let previous, candidate != .oauth(previous) { await revoke(previous) }

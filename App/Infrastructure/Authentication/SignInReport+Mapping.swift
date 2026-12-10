@@ -34,6 +34,7 @@ extension SignInReport {
       case .server(let status):
         return (status == 401 || status == 403 ? .credentialsRejected : .server, status)
       case .transport: return (.transport, nil)
+      case .timedOut: return (.timedOut, nil)
       case .rejected, .inviteCodeRequired: return (.accountRejected, nil)
       case .linkExpired, .linkUnavailable, .accountCreationUnavailable: return (.linkFailed, nil)
       case .intercepted(let answer): return (SignInFailure(answer), nil)
@@ -51,6 +52,7 @@ extension SignInReport {
         if failure == .invalidGrant { return (.credentialsRejected, status) }
         return (.server, status)
       case .transport: return (.transport, nil)
+      case .timedOut: return (.timedOut, nil)
       case .intercepted(let answer): return (SignInFailure(answer), nil)
       }
     case is BackendAccessError: return (.subscription, nil)
@@ -65,8 +67,18 @@ extension SignInReport {
 
   /// An API key is checked with an ordinary Sure request.
   private static func classifyData(_ error: Error) -> (SignInFailure, Int?) {
+    // Sure's own statuses are kept: a 403 means the key lacks a scope, not
+    // that it was wrong, and a 5xx says which part of the server failed.
+    switch error as? SureAPIError {
+    case .unauthorized?: return (.credentialsRejected, 401)
+    case .forbidden?: return (.permission, 403)
+    case .rateLimited?: return (.server, 429)
+    case .server(let status)?, .unexpectedStatus(let status)?: return (.server, status)
+    default: break
+    }
     switch DataFailure(error) {
-    case .authentication, .authorization: return (.credentialsRejected, nil)
+    case .authentication: return (.credentialsRejected, nil)
+    case .authorization: return (.permission, nil)
     case .offline: return (.transport, nil)
     case .subscription: return (.subscription, nil)
     case .malformed: return (.invalidResponse, nil)

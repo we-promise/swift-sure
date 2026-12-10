@@ -45,7 +45,13 @@ handler. It does not delete events Sentry already received.
 - `sign_in.failed`, when a sign-in does not go through, with a fixed method
   (`password`, `passkey`, `provider`, `api_key`, `sign_up`, `link_account` or
   `create_account`), a fixed failure (`SignInFailure`) and the HTTP status
-  when Sure sent one. A request for a two-factor code is not a failure.
+  when Sure sent one. `permission` means the credentials were accepted
+  but lack access, such as an API key without the read scope. A request for
+  a two-factor code is not a failure; a code Sure turns down is
+  (`second_factor_rejected`). A sign-in that succeeds is recorded once it is
+  saved, before the analytics identity is reset for the new connection.
+- A server check that ends after the address was edited or setup was closed
+  is dropped: it is neither shown nor recorded.
 
 Sentry adds app, device and OS metadata and an installation-scoped identifier.
 

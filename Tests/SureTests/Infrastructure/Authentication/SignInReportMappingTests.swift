@@ -19,7 +19,13 @@ struct SignInReportMappingTests {
       (BackendAccessError.subscriptionRequired, .subscription, nil),
       (URLError(.timedOut), .timedOut, nil),
       (URLError(.cannotFindHost), .transport, nil),
-      (SureAPIError.unauthorized, .credentialsRejected, nil)
+      (MobileSSOError.timedOut, .timedOut, nil),
+      (PasskeyOAuthError.timedOut, .timedOut, nil),
+      (SureAPIError.unauthorized, .credentialsRejected, 401),
+      (SureAPIError.forbidden, .permission, 403),
+      (SureAPIError.server(503), .server, 503),
+      (SureAPIError.unexpectedStatus(418), .server, 418),
+      (DataFailure.authorization, .permission, nil)
     ]
     for (error, failure, status) in cases {
       let (found, foundStatus) = SignInReport.classify(error)

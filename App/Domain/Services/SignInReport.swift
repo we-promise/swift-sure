@@ -24,6 +24,10 @@ enum SignInFailure: String, Equatable, Sendable, CaseIterable {
   case transport
   case timedOut = "timed_out"
   case credentialsRejected = "credentials_rejected"
+  /// The credentials were accepted but lack the access sign-in needs, such as
+  /// an API key without the read scope.
+  case permission
+  case secondFactorRejected = "second_factor_rejected"
   case accountRejected = "account_rejected"
   case linkFailed = "link_failed"
   case providerFailed = "provider_failed"

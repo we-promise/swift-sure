@@ -145,6 +145,8 @@ actor OAuthHTTPClient {
       throw CancellationError()
     } catch let error as URLError where error.code == .cancelled {
       throw CancellationError()
+    } catch let error as URLError where error.code == .timedOut {
+      throw PasskeyOAuthError.timedOut
     } catch {
       throw PasskeyOAuthError.transport
     }

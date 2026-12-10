@@ -65,8 +65,11 @@ final class AuthenticationCoordinator: ConnectionAuthenticating {
         try gate.validate(permit, for: server.url)
         if let candidate {
           pendingOnboarding = nil
-          try await connection.commit(candidate, permit: permit)
-          recorder?.record(SignInReport(method: SignInMethod(method), isDemo: isDemo))
+          // Recorded before the commit resets the analytics identity, so the
+          // server check and this sign-in stay with the same person.
+          try await connection.commit(candidate, permit: permit) { [weak self] in
+            self?.recorder?.record(SignInReport(method: SignInMethod(method), isDemo: isDemo))
+          }
         }
         status = stableStatus
       } catch {
@@ -75,8 +78,12 @@ final class AuthenticationCoordinator: ConnectionAuthenticating {
         if case .oauth(let oauth)? = candidate { await connection.revoke(oauth) }
         if Self.isCancellation(error) {
           status = stableStatus
-        } else if case .password = method, error as? MobileSSOError == .mfaRequired {
+        } else if case .password(_, _, let code) = method, error as? MobileSSOError == .mfaRequired {
           status = .requiresSecondFactor
+          // Asking for a code is not a failure; a code Sure turned down is.
+          if let code, !code.isEmpty {
+            recorder?.record(SignInReport(method: .password, failure: .secondFactorRejected, isDemo: isDemo))
+          }
         } else {
           status = .failed(Self.safeMessage(error))
           recorder?.record(SignInReport(method: method, error: error, isDemo: isDemo))

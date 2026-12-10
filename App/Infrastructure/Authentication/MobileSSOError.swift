@@ -10,6 +10,8 @@ enum MobileSSOError: Equatable, LocalizedError {
   case signInFailed
   case server(Int)
   case transport
+  /// The request ran out of time before the server answered.
+  case timedOut
   /// Sure did not accept the details for a new account, in its own words.
   case rejected([String])
   case inviteCodeRequired
@@ -36,6 +38,7 @@ enum MobileSSOError: Equatable, LocalizedError {
     case .signInFailed: "Sure’s server couldn’t complete provider sign-in. Check its SSO logs."
     case .server(let statusCode): "Sure returned sign-in error \(statusCode)."
     case .transport: "The app could not reach the Sure server."
+    case .timedOut: "The Sure server took too long to answer. Try again."
     case .rejected(let messages):
       messages.isEmpty
         ? "Sure didn’t accept those details. Check them and try again."

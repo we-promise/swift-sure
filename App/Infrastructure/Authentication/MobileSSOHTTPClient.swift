@@ -173,6 +173,8 @@ actor MobileSSOHTTPClient {
       throw CancellationError()
     } catch let error as URLError where error.code == .cancelled {
       throw CancellationError()
+    } catch let error as URLError where error.code == .timedOut {
+      throw MobileSSOError.timedOut
     } catch {
       throw MobileSSOError.transport
     }
