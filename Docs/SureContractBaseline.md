@@ -481,18 +481,13 @@ inline, made-up fixtures are in `MobileAccountCreationTests` and
   `user.ai_enabled`, which is what Settings shows. The contract has no read of
   this setting on its own and no way to turn it off, so the row starts as
   "Turn on AI" and the app keeps no copy of the answer.
-- **Reset.** `DELETE /api/v1/users/reset` must answer `status: "queued"` with
-  every required field. The client then reads `GET /api/v1/users/reset/status`
-  every two seconds, at most 90 times, with an injected wait. `reset_complete`
-  decides; the sum of `counts` is the progress shown. Stopping the checks
-  does not stop the reset. Once Sure has taken a reset the downloaded server
-  data is cleared and read again. `403` is a credential that is not an admin
-  with read/write scope.
+- **Reset.** `DELETE /api/v1/users/reset` is not used: wiping the
+  household is left to Sure on the web (product decision, 2026-12-08).
 - **Delete.** `DELETE /api/v1/users/me` is confirmed only by `200` with a
   `message`. The app then runs the Log Out path: session, credentials and
   downloaded server data go; the local ledger and Wallet stay. `422` leaves
   everything as it was.
-- These four account calls go through `GatedAccountManagementClient` and the
+- These account calls go through `GatedAccountManagementClient` and the
   gated transport. They are never cached, queued or retried.
 ## Tags, merchants, new categories and transfers
 

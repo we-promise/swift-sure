@@ -126,8 +126,7 @@ struct FinanceAssembly {
       // A recorded value moves the account's balance and net worth.
       didChange: { Task { await financeData.refresh() } })
     syncStatus = SyncStatusStore(client: repository)
-    accountManagement = Self.makeAccountManagement(connection: services, financeData: financeData,
-      transactionHistory: transactionHistoryStoreFactory, bills: bills)
+    accountManagement = Self.makeAccountManagement(connection: services)
     // A renamed or deleted tag is followed by the lists already on screen.
     let tags = TagsStore(client: repository, didChange: { transactionHistoryStoreFactory.apply($0) })
     transactionEditing.tagsStore = tags

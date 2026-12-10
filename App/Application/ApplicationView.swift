@@ -4,6 +4,7 @@ import SureKit
 struct ApplicationView: View {
   @Environment(\.scenePhase) private var scenePhase
   @State private var firstRun: FirstRunStore?
+  @State private var isPrerelease = false
   private let assembly: ApplicationAssembly
 
   init(
@@ -52,13 +53,11 @@ struct ApplicationView: View {
       serverProviders: { await services.serverProbe.providers(at: $0) },
       transactionTotal: { try? await TransactionsAPIClient(transport: services.transport).totalCount() }
     )
+    .environment(\.showsDeveloperSettings, isPrerelease)
+    .task { isPrerelease = await PrereleaseBuild.detect() }
     .environment(\.merchantLogoImageCache, assembly.merchantLogos.images)
     .environment(\.merchantLogoLoader, assembly.merchantLogos.loader)
     .environment(\.merchantLogoGeneration, assembly.merchantLogos.generation)
-    .environment(\.startOver) {
-      await assembly.startOver()
-      firstRun = assembly.makeFirstRun()
-    }
     .task(id: scenePhase) {
       guard scenePhase == .active else { return }
       await finance.appleCardConnection.refresh()
@@ -73,10 +72,12 @@ struct ApplicationView: View {
         }
       }
     }
-    .onChange(of: connection.status) { _, status in
-      if status == .notConnected && connection.isSignedOut {
-        firstRun = assembly.makeFirstRun()
-      }
+    .onChange(of: connection.completedLogOuts) {
+      // Log Out (or deleting the account) starts first run again once its
+      // app data reset has run, even when part of the cleanup failed: the
+      // session is gone either way, and the failure stays on the Server row.
+      // Building earlier would read preferences the reset is about to clear.
+      firstRun = assembly.makeFirstRun(afterLogOut: true)
     }
     .onChange(of: services.subscriptionAccess.hasAccess, initial: true) { _, allowed in
       assembly.backendAccessChanged(allowed)

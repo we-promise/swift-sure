@@ -14,23 +14,12 @@ struct GatedAccountManagementClient: AccountManagementClient {
     return try await base.enableAI()
   }
 
-  func startReset() async throws {
-    try await allowed()
-    try await base.startReset()
-  }
-
-  func resetStatus() async throws -> AccountResetStatus {
-    try await allowed()
-    return try await base.resetStatus()
-  }
-
   func deleteAccount() async throws {
     try await allowed()
     try await base.deleteAccount()
   }
 
-  // Checked before the request only: once Sure has answered a reset or a
-  // deletion, the answer stands whatever the subscription does next.
+  // Checked before the request only: once Sure has answered a deletion, the answer stands whatever the subscription does next.
   private func allowed() async throws {
     guard let server = await serverURL() else { throw DataFailure.authentication }
     try gate.check(for: server)

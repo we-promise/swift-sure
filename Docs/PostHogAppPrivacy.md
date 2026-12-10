@@ -22,8 +22,7 @@ iOS Debug builds can receive one from the ignored `Config/Debug.local.xcconfig`;
 CI Debug builds collect nothing. GitHub TestFlight archives receive the token
 from the `SURE_POSTHOG_PROJECT_TOKEN` repository secret; Bitrig TestFlight
 archives can receive it from the ignored `Config/Release.local.xcconfig`.
-The persistent opt-out is at More → Settings → Privacy → Usage analytics →
-Share usage analytics. PostHog uses the US ingestion endpoint.
+The persistent opt-out is at More → Settings → Privacy → Usage analytics. PostHog uses the US ingestion endpoint.
 The app does not identify users to PostHog or send Sure IDs, server addresses,
 credentials, financial content, or conversations. Automatic capture, session replay,
 crash capture, surveys, and person profiles are disabled.

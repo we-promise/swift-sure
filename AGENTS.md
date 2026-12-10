@@ -27,7 +27,8 @@ idiomatic Swift and SwiftUI architecture.
 - On a Sure server the client may use every write Sure's API documents
   (product decision, 2026-12-05): transactions with their tags, merchant and
   category, new categories, tags, bills, trades, recorded account values,
-  imports and exports, turning AI on, and resetting or deleting the account.
+  imports and exports, turning AI on, and deleting the account. Sure's
+  household reset is left to its web app (decided 2026-12-08).
   What the API does not offer stays read-only: accounts themselves, budgets,
   rules, transfers and holdings. Do not work around a missing operation. The
   other authorized writes are authentication and token lifecycle, push
@@ -381,7 +382,7 @@ protocols are for meaningful seams and alternate implementations.
   device's appearance: use `SetupPalette` (`ink`, `ground`), never `.white`
   or `.black`, and give every new sky `lightColors`.
 - Privacy mode ("Hide amounts": the eye in Home's toolbar, and Settings ›
-  Privacy) blurs every amount, as Sure's web app does. `MoneyText`,
+  Appearance) blurs every amount, as Sure's web app does. `MoneyText`,
   `NameAmount`'s amount and `FigureRow` blur on their own; any other text
   or chart axis that shows money takes `.amountPrivacy()`. A `FigureRow`
   that is not money (a date, a name, a count) passes `isAmount: false`, and
@@ -446,10 +447,19 @@ protocols are for meaningful seams and alternate implementations.
   The list is cards, not rows: one card a chat, grouped by the day it was
   last used, with both sources in one timeline and a tag for where each
   lives. No dividers or chevrons.
-- Settings has one way in, the row in More. No gear on the tab screens.
-  Settings is drawn in the app's look (`MoreSection`, `DestinationRow`), not
-  a `Form`: Sure server (status, address, API key closed until asked for),
-  Subscription, Appearance (app icon), Privacy, Log Out. Wallet sync is in Accounts, with the
+- Settings has one way in, the row in More, which pushes it like any other
+  screen (`\.settingsServices`). No gear on the tab screens; sign-in's gear
+  alone shows it in a sheet with Done. Settings is drawn in the app's look
+  (`MoreSection`, `DestinationRow`), not a `Form`. It is a short list of
+  categories, each a pushed `SettingsPage`: under Sure, Server (a status
+  card, the address, and the API key in its own section, closed until asked
+  for), Subscription and Account; under App, Appearance (Hide amounts, app
+  icon), Privacy (the usage analytics and crash report switches) and
+  Developer; then Log Out. Log Out erases what the app saved, so first run
+  starts again from its first screen; there is no separate reset.
+  Developer holds early-access switches and, in Debug, the build keys. It shows only in Debug and
+  TestFlight builds (`PrereleaseBuild`, `\.showsDeveloperSettings`); never
+  put a tester tool anywhere else. Wallet sync is in Accounts, with the
   accounts it sends.
 - Content that is on its way is a ghost: `LoadingLines` (`.lines` for a
   card, `.rows` for a list), which carries `shimmer()`. No spinners in the
@@ -531,10 +541,12 @@ protocols are for meaningful seams and alternate implementations.
 - A single sign-on Sure does not recognise opens
   `SSOOnboardingHandoffView` in place of sign-in: make a new account when
   the server allows it, or sign in once to the existing one to link it.
-- Settings has an Account section while a Sure server is connected
-  (`AccountSettingsSection`, from `\.accountManagement`): turn on AI, reset
-  the household's data, delete the account. Reset and delete each sit
-  behind a `ConfirmSheet` that says what is lost. Nothing changes until
+- Settings has an Account page while a Sure server is connected
+  (`AccountSettingsSection`, from `\.accountManagement`): turn on AI, and
+  under "Danger zone" delete the account. Deleting stays in the app because
+  sign-up is in it (App Review Guideline 5.1.1(v)). It sits behind a
+  `ConfirmSheet` that says what is lost. Resetting the household's data is
+  not offered; it is done in Sure on the web. Nothing changes until
   Sure answers, and a deleted account ends in the same sign-out as Log Out.
 - Tags (`TagsView`, in More) are Sure's tags: added, renamed and deleted
   through `TagsStore`, the delete behind a `ConfirmSheet`. A rename or delete

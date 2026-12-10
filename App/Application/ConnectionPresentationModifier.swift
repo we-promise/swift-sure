@@ -11,21 +11,24 @@ struct ConnectionPresentationModifier: ViewModifier {
   /// Where setup is full screen, signing in starts it instead of the sheet.
   var startSetup: (() -> Void)? = nil
   @State private var setupIsWaiting = false
-  @Environment(\.startOver) private var startOver
 
   func body(content: Content) -> some View {
     content
       .environment(\.showSignIn, showSignIn)
       .environment(\.showConnectionSettings) { presentation = .settings }
+      .environment(\.settingsServices, settings)
       .sheet(item: $presentation, onDismiss: startWaitingSetup) { destination in
         switch destination {
         case .settings:
-          ConnectionSettingsView(
-            subscriptionAccess: subscriptionAccess, connection: connection, analytics: analytics,
-            telemetryBuildDetails: telemetryBuildDetails, diagnostics: diagnostics,
-            wallet: wallet
-          )
-          .environment(\.startOver, closingSettings(startOver))
+          // Only sign-in's gear gets here; More pushes Settings instead.
+          NavigationStack {
+            ConnectionSettingsView(services: settings)
+              .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                  Button("Done") { presentation = nil }
+                }
+              }
+          }
           .environment(\.showSignIn, showSignIn)
         case .signIn:
           SignInView(subscriptionAccess: subscriptionAccess, connection: connection,
@@ -54,13 +57,10 @@ struct ConnectionPresentationModifier: ViewModifier {
     startSetup?()
   }
 
-  /// First run is a full-screen cover, so settings has to be out of the way
-  /// before starting over brings it back.
-  private func closingSettings(_ action: (@MainActor () async -> Void)?) -> (@MainActor () async -> Void)? {
-    guard let action else { return nil }
-    return {
-      presentation = nil
-      await action()
-    }
+  private var settings: SettingsServices {
+    SettingsServices(
+      subscriptionAccess: subscriptionAccess, connection: connection, analytics: analytics,
+      telemetryBuildDetails: telemetryBuildDetails, diagnostics: diagnostics, wallet: wallet
+    )
   }
 }
