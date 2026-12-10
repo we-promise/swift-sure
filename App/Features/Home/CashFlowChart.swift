@@ -110,15 +110,16 @@ struct CashFlowChart: View {
     let part = shownPart
     let shape = SankeyLayout.shape(of: part)
     let scale = explorerScale
+    let labels = explorerLabelWidth
     // At 1× the chart fills what is visible of the scroll view, which on a
     // Duo excludes the toolbar's side strip. Zooming lays it out again at
     // the new size, frame by frame while pinching, so subcategories appear
     // once there is room for their labels.
-    let size = CGSize(width: max(requiredWidth(part), viewport.width * scale),
+    let size = CGSize(width: max(requiredWidth(part, labelWidth: labels), viewport.width * scale),
       height: max(SankeyLayout.height(rows: shape.rows, labelHeight: labelHeight), viewport.height) * scale)
     return ScrollView([.horizontal, .vertical]) {
       if viewport != .zero {
-        diagram(part, size: size)
+        diagram(part, size: size, labelWidth: labels)
       }
     }
     .scrollPosition($scrollPosition)
@@ -185,6 +186,13 @@ struct CashFlowChart: View {
       Self.zoomRange.upperBound)
   }
 
+  /// Labels gain room as the explorer zooms, so a long name that is cut
+  /// short at 1× reads in full once zoomed, up to a limit that keeps the
+  /// side gutters from swallowing the chart.
+  private var explorerLabelWidth: CGFloat {
+    labelWidth * min(explorerScale, 2.4)
+  }
+
   /// What is drawn now: an opened category, or the month, without
   /// subcategories when the card, or the explorer at its zoom, is too
   /// narrow for them.
@@ -198,10 +206,10 @@ struct CashFlowChart: View {
     return topLevel
   }
 
-  private func requiredWidth(_ part: SankeyPart) -> CGFloat {
+  private func requiredWidth(_ part: SankeyPart, labelWidth: CGFloat? = nil) -> CGFloat {
     let shape = SankeyLayout.shape(of: part)
     return SankeyLayout.requiredWidth(columns: shape.columns, labelledMiddle: shape.labelledMiddle,
-      labelWidth: labelWidth)
+      labelWidth: labelWidth ?? self.labelWidth)
   }
 
   /// A band as a filled shape between two curves. A stroked curve this
@@ -220,7 +228,8 @@ struct CashFlowChart: View {
     return path
   }
 
-  private func diagram(_ part: SankeyPart, size: CGSize) -> some View {
+  private func diagram(_ part: SankeyPart, size: CGSize, labelWidth: CGFloat? = nil) -> some View {
+    let labelWidth = labelWidth ?? self.labelWidth
     let layout = SankeyLayout(part: part, size: size, labelWidth: labelWidth, labelHeight: labelHeight)
     let lastColumn = layout.columnCount - 1
     let selected = selectedID.flatMap { id in part.nodes.firstIndex { $0.id == id } }
