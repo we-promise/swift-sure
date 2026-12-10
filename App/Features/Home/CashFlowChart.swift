@@ -36,8 +36,9 @@ struct CashFlowChart: View {
   @State private var viewport: CGSize = .zero
   @State private var scrollOffset = ScrollOffset()
   @State private var scrollPosition = ScrollPosition()
-  /// A pinch in progress: how far, and the chart point between the fingers.
-  @GestureState private var pinch: (scale: CGFloat, focus: CGPoint)?
+  /// A pinch in progress: how far, and where it began, as a share of the
+  /// chart's width and height and as a point on the screen.
+  @GestureState private var pinch: Pinch?
 
   var body: some View {
     VStack(alignment: .leading, spacing: 12) {
@@ -110,26 +111,21 @@ struct CashFlowChart: View {
     let shape = SankeyLayout.shape(of: part)
     let scale = explorerScale
     // At 1× the chart fills what is visible of the scroll view, which on a
-    // Duo excludes the toolbar's side strip. Zooming in lays it out again
-    // wider, so subcategories appear once there is room for their labels.
+    // Duo excludes the toolbar's side strip. Zooming lays it out again at
+    // the new size, frame by frame while pinching, so subcategories appear
+    // once there is room for their labels.
     let size = CGSize(width: max(requiredWidth(part), viewport.width * scale),
       height: max(SankeyLayout.height(rows: shape.rows, labelHeight: labelHeight), viewport.height) * scale)
-    // While pinching the laid-out chart is only magnified, around the
-    // point between the fingers; it is laid out again when they lift.
-    let live = min(max(pinch?.scale ?? 1, Self.zoomRange.lowerBound / scale), Self.zoomRange.upperBound / scale)
-    let focus = pinch?.focus ?? .zero
-    let anchor = UnitPoint(x: size.width > 0 ? focus.x / size.width : 0.5,
-      y: size.height > 0 ? focus.y / size.height : 0.5)
     return ScrollView([.horizontal, .vertical]) {
       if viewport != .zero {
         diagram(part, size: size)
-          .scaleEffect(live, anchor: anchor)
       }
     }
     .scrollPosition($scrollPosition)
     .defaultScrollAnchor(.topLeading)
     .scrollIndicators(.hidden)
     .scrollBounceBehavior(.basedOnSize, axes: [.horizontal, .vertical])
+    .scrollDisabled(pinch != nil)
     .clipped()
     .onScrollGeometryChange(for: CGSize.self) { geometry in
       CGSize(width: geometry.containerSize.width - geometry.contentInsets.leading - geometry.contentInsets.trailing,
@@ -139,38 +135,41 @@ struct CashFlowChart: View {
     .onScrollGeometryChange(for: CGPoint.self) { $0.contentOffset } action: { _, point in
       scrollOffset.point = point
     }
-    // A pinch keeps the point between the fingers where it was; the zoom
-    // buttons keep the middle of the screen in the middle.
-    .onChange(of: scale) { old, new in
-      guard old > 0, viewport != .zero else { return }
-      let point = scrollOffset.point
-      let focus = scrollOffset.pinchFocus
-        ?? CGPoint(x: point.x + viewport.width / 2, y: point.y + viewport.height / 2)
-      scrollOffset.pinchFocus = nil
-      let ratio = new / old
-      scrollPosition.scrollTo(point: CGPoint(x: max(0, point.x + focus.x * (ratio - 1)),
-        y: max(0, point.y + focus.y * (ratio - 1))))
+    // As the chart grows or shrinks, the point under the fingers stays
+    // under them; the zoom buttons keep the middle of the screen in place.
+    .onChange(of: size) { old, new in
+      guard old.width > 0, old.height > 0, viewport != .zero else { return }
+      let target: CGPoint
+      if let pinch {
+        target = CGPoint(x: pinch.share.x * new.width - pinch.location.x,
+          y: pinch.share.y * new.height - pinch.location.y)
+      } else {
+        let point = scrollOffset.point
+        let middle = CGPoint(x: (point.x + viewport.width / 2) / old.width,
+          y: (point.y + viewport.height / 2) / old.height)
+        target = CGPoint(x: middle.x * new.width - viewport.width / 2, y: middle.y * new.height - viewport.height / 2)
+      }
+      scrollPosition.scrollTo(point: CGPoint(
+        x: min(max(0, target.x), max(0, new.width - viewport.width)),
+        y: min(max(0, target.y), max(0, new.height - viewport.height))))
     }
     .simultaneousGesture(
       MagnifyGesture()
         .updating($pinch) { value, pinch, _ in
-          if let current = pinch {
-            pinch = (value.magnification, current.focus)
-          } else {
+          if pinch == nil {
             let point = scrollOffset.point
-            let focus = CGPoint(x: point.x + value.startLocation.x, y: point.y + value.startLocation.y)
-            scrollOffset.lastPinchFocus = focus
-            pinch = (value.magnification, focus)
+            pinch = Pinch(magnification: value.magnification, location: value.startLocation,
+              share: CGPoint(x: size.width > 0 ? (point.x + value.startLocation.x) / size.width : 0,
+                y: size.height > 0 ? (point.y + value.startLocation.y) / size.height : 0))
+          } else {
+            pinch?.magnification = value.magnification
           }
         }
         .onEnded { value in
           scrollOffset.pinchEnded = .now
           guard let zoom else { return }
-          let next = min(max(zoom.wrappedValue * value.magnification, Self.zoomRange.lowerBound),
+          zoom.wrappedValue = min(max(zoom.wrappedValue * value.magnification, Self.zoomRange.lowerBound),
             Self.zoomRange.upperBound)
-          guard next != zoom.wrappedValue else { return }
-          scrollOffset.pinchFocus = scrollOffset.lastPinchFocus
-          zoom.wrappedValue = next
         }
     )
     .frame(maxHeight: .infinity)
@@ -180,8 +179,10 @@ struct CashFlowChart: View {
     openedNode == nil ? "Tap a category to follow its money." : "Tap a subcategory for its share."
   }
 
+  /// The explorer's zoom, with a pinch in progress applied.
   private var explorerScale: CGFloat {
-    min(max(zoom?.wrappedValue ?? 1, Self.zoomRange.lowerBound), Self.zoomRange.upperBound)
+    min(max((zoom?.wrappedValue ?? 1) * (pinch?.magnification ?? 1), Self.zoomRange.lowerBound),
+      Self.zoomRange.upperBound)
   }
 
   /// What is drawn now: an opened category, or the month, without
@@ -419,13 +420,17 @@ struct CashFlowChart: View {
   }
 }
 
-/// Where the explorer is scrolled to and how it is being pinched. A reference outside SwiftUI's state,
+/// Where the explorer is scrolled to, and when a pinch last ended. A reference outside SwiftUI's state,
 /// so scrolling does not redraw the chart.
 private final class ScrollOffset {
   var point: CGPoint = .zero
-  /// The chart point between the fingers when the last pinch began.
-  var lastPinchFocus: CGPoint = .zero
-  /// Set when a pinch changes the zoom, for the scroll that follows it.
-  var pinchFocus: CGPoint?
   var pinchEnded: Date = .distantPast
+}
+
+private struct Pinch {
+  var magnification: CGFloat
+  /// Where the fingers came down, on the screen.
+  var location: CGPoint
+  /// The same place as a share of the chart's width and height.
+  var share: CGPoint
 }
