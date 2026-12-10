@@ -25,7 +25,9 @@ struct AccountRow: View {
               Text(BankConnectionStatusText.detail(for: connection, now: timeline.date))
                 .font(SureTheme.small)
                 .foregroundStyle(connection.needsAttention ? SureTheme.negative : SureTheme.muted)
-                .lineLimit(1)
+                // A failed sync says when it last worked; that part must not be cut.
+                .lineLimit(2)
+                .fixedSize(horizontal: false, vertical: true)
             }
           }
         }
