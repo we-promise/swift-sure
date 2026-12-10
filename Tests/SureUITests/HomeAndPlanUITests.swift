@@ -24,12 +24,32 @@ final class HomeAndPlanUITests: XCTestCase {
 
     app.swipeUp()
     XCTAssertTrue(app.staticTexts["Cash flow"].waitForExistence(timeout: 5))
-    XCTAssertTrue(app.staticTexts["Housing, Spending, $1,400.00"].exists)
-    XCTAssertTrue(app.staticTexts["Surplus, Left over, $1,062.47"].exists)
+    XCTAssertTrue(app.buttons["Housing, Spending, $1,400.00"].exists)
+    XCTAssertTrue(app.buttons["Surplus, Left over, $1,062.47"].exists)
 
     app.swipeUp()
     XCTAssertTrue(app.staticTexts["Latest transactions"].waitForExistence(timeout: 5))
     XCTAssertTrue(app.staticTexts["Insights"].exists)
+  }
+
+  func testCashFlowOpensACategoryAndComesBack() {
+    let app = launch("home")
+
+    let housing = app.buttons["Housing, Spending, $1,400.00"]
+    XCTAssertTrue(app.staticTexts["Home"].waitForExistence(timeout: 10))
+    for _ in 0..<4 where !housing.isHittable { app.swipeUp() }
+    housing.tap()
+    XCTAssertTrue(app.staticTexts["65.4% of spending"].waitForExistence(timeout: 5))
+
+    app.buttons["Show the subcategories of Housing"].tap()
+    let rent = app.buttons["Rent, Spending, $1,200.00"]
+    XCTAssertTrue(rent.waitForExistence(timeout: 5))
+    XCTAssertFalse(app.buttons["Groceries, Spending, $312.40"].exists)
+    rent.tap()
+    XCTAssertTrue(app.staticTexts["85.7% of Housing"].waitForExistence(timeout: 5))
+
+    app.buttons["All of the month"].tap()
+    XCTAssertTrue(app.buttons["Groceries, Spending, $312.40"].waitForExistence(timeout: 5))
   }
 
   func testMoreOpensAccounts() {

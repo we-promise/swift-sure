@@ -181,16 +181,39 @@ struct CashFlowGraphTests {
 
   @Test("A narrow card drops subcategories and keeps every amount Sure sent")
   func topLevel() throws {
-    let graph = try JSONDecoder().decode(CashFlowGraphDTO.self,
-      from: APIFixture.data(named: "cash-flow-sankey-invested")).record(currency: #require(CurrencyCode("USD")))
-    let top = try #require(SankeyLayout.topLevel(of: graph))
+    let graph = try investedGraph()
+    let top = try #require(SankeyPart.topLevel(of: graph))
     #expect(top.nodes.map(\.name) == ["Cash Flow", "Salary", "Housing", "Food", "Invested", "Surplus"])
     #expect(top.nodes.first { $0.name == "Housing" }?.value == 1000)
-    #expect(top.income == graph.income && top.spending == graph.spending && top.invested == graph.invested)
+    #expect(top.links.count == 5)
     let shape = SankeyLayout.shape(of: top)
     #expect(shape.columns == 3 && !shape.labelledMiddle)
     #expect(SankeyLayout.requiredWidth(columns: shape.columns, labelWidth: 84) <= 310)
-    #expect(SankeyLayout.topLevel(of: top) == nil)
+    #expect(SankeyPart.topLevel(of: try #require(summaryFixture().sankey)) == nil)
+  }
+
+  @Test("A category opens into its subcategories, and a subcategory knows its category")
+  func openCategory() throws {
+    let graph = try investedGraph()
+    let housing = try #require(graph.nodes.first { $0.name == "Housing" })
+    let rent = try #require(graph.nodes.first { $0.name == "Rent" })
+    #expect(SankeyPart.hasSubcategories(housing.id, in: graph))
+    #expect(!SankeyPart.hasSubcategories(rent.id, in: graph))
+    #expect(!SankeyPart.hasSubcategories("cash_flow_node", in: graph))
+    let part = try #require(SankeyPart.category(housing.id, in: graph))
+    #expect(part.nodes.map(\.name) == ["Housing", "Rent"])
+    #expect(part.links.map { [$0.source, $0.target] } == [[0, 1]])
+    #expect(part.links.first?.value == 800)
+    #expect(SankeyLayout(part: part, size: CGSize(width: 320, height: 220), labelWidth: 84).columnCount == 2)
+    #expect(SankeyPart.parent(of: rent.id, in: graph)?.name == "Housing")
+    #expect(SankeyPart.parent(of: housing.id, in: graph) == nil)
+    #expect(SankeyPart.category(rent.id, in: graph) == nil)
+    #expect(SankeyPart.category("missing", in: graph) == nil)
+  }
+
+  private func investedGraph() throws -> CashFlowGraph {
+    try JSONDecoder().decode(CashFlowGraphDTO.self, from: APIFixture.data(named: "cash-flow-sankey-invested"))
+      .record(currency: #require(CurrencyCode("USD")))
   }
 
   @Test("The plain three-column month has no middle labels, so it fits a phone")

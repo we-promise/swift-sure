@@ -34,6 +34,10 @@ struct SankeyLayout {
   /// The columns, the most nodes in any one column, and whether a column
   /// between the first and last carries labels, without laying out.
   static func shape(of graph: CashFlowGraph) -> (columns: Int, rows: Int, labelledMiddle: Bool) {
+    shape(of: SankeyPart(graph))
+  }
+
+  static func shape(of graph: SankeyPart) -> (columns: Int, rows: Int, labelledMiddle: Bool) {
     let ranks = columnRanks(of: graph)
     let columns = (ranks.max() ?? -1) + 1
     let rows = (0..<columns).map { rank in ranks.filter { $0 == rank }.count }.max() ?? 0
@@ -62,6 +66,10 @@ struct SankeyLayout {
   }
 
   init(graph: CashFlowGraph, size: CGSize, labelWidth: CGFloat = 0, labelHeight: CGFloat = 0) {
+    self.init(part: SankeyPart(graph), size: size, labelWidth: labelWidth, labelHeight: labelHeight)
+  }
+
+  init(part graph: SankeyPart, size: CGSize, labelWidth: CGFloat = 0, labelHeight: CGFloat = 0) {
     let count = graph.nodes.count
     guard count > 0 else {
       frames = []; bands = []; columnCount = 0; ranks = []; labelCenters = []; return
@@ -118,25 +126,6 @@ struct SankeyLayout {
     }
   }
 
-  /// The graph without subcategories: only the nodes that send to or take
-  /// from Cash Flow directly. Nothing is added up; a category's node already
-  /// carries its subcategories. Nil when the graph has nothing to drop.
-  static func topLevel(of graph: CashFlowGraph) -> CashFlowGraph? {
-    guard let center = graph.nodes.firstIndex(where: { $0.kind == .cashFlow }) else { return nil }
-    let direct = Set(graph.links.flatMap { link in
-      link.source == center || link.target == center ? [link.source, link.target] : []
-    })
-    guard direct.count < graph.nodes.count else { return nil }
-    let kept = graph.nodes.indices.filter(direct.contains)
-    let newIndex = Dictionary(uniqueKeysWithValues: kept.enumerated().map { ($1, $0) })
-    let links = graph.links.compactMap { link -> CashFlowGraph.Link? in
-      guard let source = newIndex[link.source], let target = newIndex[link.target] else { return nil }
-      return .init(source: source, target: target, value: link.value, percentage: link.percentage)
-    }
-    return try? CashFlowGraph(income: graph.income, spending: graph.spending, netSavings: graph.netSavings,
-      invested: graph.invested, nodes: kept.map { graph.nodes[$0] }, links: links)
-  }
-
   /// Moves positions apart, keeping their order, until neighbours are at
   /// least `spacing` apart, staying inside `bounds` where there is room.
   static func spread(_ positions: [CGFloat], spacing: CGFloat, within bounds: ClosedRange<CGFloat>) -> [CGFloat] {
@@ -156,7 +145,7 @@ struct SankeyLayout {
     return result
   }
 
-  private static func columnRanks(of graph: CashFlowGraph) -> [Int] {
+  private static func columnRanks(of graph: SankeyPart) -> [Int] {
     let count = graph.nodes.count
     var ranks = Array(repeating: 0, count: count)
     var indegree = Array(repeating: 0, count: count)

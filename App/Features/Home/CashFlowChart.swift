@@ -3,106 +3,167 @@ import SwiftUI
 /// Sure's cash-flow graph drawn as a Sankey: income on the left, through the
 /// month's cash flow, out to spending, investing and what was left.
 ///
+/// It can be explored. Tapping a node lights up the money that passes
+/// through it and says its amount and share, in Sure's own percentages. A
+/// category with subcategories opens into them, and a back button returns
+/// to the whole month. VoiceOver gets the same: every node is a button
+/// where it is drawn.
+///
 /// It fits the card when the card is wide enough for its columns and their
 /// labels. A narrower card (a phone) draws categories without their
-/// subcategories, and only when even that does not fit, as with very large
-/// text, does the chart scroll sideways, in a strip that does not change tabs.
+/// subcategories, which open from the category instead; only when even that
+/// does not fit, as with very large text, does the chart scroll sideways,
+/// in a strip that does not change tabs.
 struct CashFlowChart: View {
   let graph: CashFlowGraph
 
   @ScaledMetric(relativeTo: .caption) private var labelWidth: CGFloat = 84
   @ScaledMetric(relativeTo: .caption) private var labelHeight: CGFloat = 34
-
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @State private var width: CGFloat = 0
+  /// The category opened into its subcategories, if any.
+  @State private var openedID: String?
+  @State private var selectedID: String?
 
   var body: some View {
-    let shown = shownGraph
-    let shape = SankeyLayout.shape(of: shown)
+    VStack(alignment: .leading, spacing: 12) {
+      if openedNode != nil {
+        Button("All of the month", systemImage: "chevron.left") { open(nil) }
+          .buttonStyle(PillButtonStyle())
+          .accessibilityHint("Shows every category again")
+      }
+      chart
+        .id(openedID)
+        .transition(.opacity)
+      if let selected = selectedNode {
+        detail(for: selected)
+          .transition(.opacity)
+      } else {
+        Text(openedNode == nil ? "Tap a category to follow its money." : "Tap a subcategory for its share.")
+          .font(SureTheme.small)
+          .foregroundStyle(SureTheme.muted)
+          .accessibilityHidden(true)
+      }
+    }
+    .sensoryFeedback(.selection, trigger: selectedID)
+    .onChange(of: graph) { openedID = nil; selectedID = nil }
+  }
+
+  // MARK: The chart
+
+  private var chart: some View {
+    let part = shownPart
+    let shape = SankeyLayout.shape(of: part)
     let height = SankeyLayout.height(rows: shape.rows, labelHeight: labelHeight)
-    let required = requiredWidth(shown)
-    Group {
+    let required = requiredWidth(part)
+    return Group {
       if width == 0 {
         Color.clear
       } else if required > width {
         ScrollView(.horizontal) {
-          diagram(shown, size: CGSize(width: required, height: height))
+          diagram(part, size: CGSize(width: required, height: height))
         }
         .scrollIndicators(.visible)
         .excludingTabSwipes()
       } else {
-        diagram(shown, size: CGSize(width: width, height: height))
+        diagram(part, size: CGSize(width: width, height: height))
       }
     }
     .frame(maxWidth: .infinity, minHeight: height, maxHeight: height)
     .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
-    .accessibilityRepresentation {
-      VStack(alignment: .leading) {
-        ForEach(graph.nodes) { node in
-          Text("\(node.name), \(Self.kindLabel(node.kind)), \(money(node.value))")
-        }
-      }
-    }
   }
 
-  /// Subcategories are drawn only where they fit beside their categories;
-  /// a narrow card shows the categories alone rather than scroll. VoiceOver
-  /// always reads every node.
-  private var shownGraph: CashFlowGraph {
-    guard width > 0, requiredWidth(graph) > width, let topLevel = SankeyLayout.topLevel(of: graph) else {
-      return graph
+  /// What is drawn now: an opened category, or the month, without
+  /// subcategories when the card is too narrow for them.
+  private var shownPart: SankeyPart {
+    if let openedID, let part = SankeyPart.category(openedID, in: graph) { return part }
+    let whole = SankeyPart(graph)
+    guard width > 0, requiredWidth(whole) > width, let topLevel = SankeyPart.topLevel(of: graph) else {
+      return whole
     }
     return topLevel
   }
 
-  private func requiredWidth(_ graph: CashFlowGraph) -> CGFloat {
-    let shape = SankeyLayout.shape(of: graph)
+  private func requiredWidth(_ part: SankeyPart) -> CGFloat {
+    let shape = SankeyLayout.shape(of: part)
     return SankeyLayout.requiredWidth(columns: shape.columns, labelledMiddle: shape.labelledMiddle,
       labelWidth: labelWidth)
   }
 
-  private func diagram(_ graph: CashFlowGraph, size: CGSize) -> some View {
-    let layout = SankeyLayout(graph: graph, size: size, labelWidth: labelWidth, labelHeight: labelHeight)
+  private func diagram(_ part: SankeyPart, size: CGSize) -> some View {
+    let layout = SankeyLayout(part: part, size: size, labelWidth: labelWidth, labelHeight: labelHeight)
     let lastColumn = layout.columnCount - 1
+    let selected = selectedID.flatMap { id in part.nodes.firstIndex { $0.id == id } }
+    let lit: Set<Int>? = selected.map { index in
+      Set(part.links.flatMap { $0.source == index || $0.target == index ? [$0.source, $0.target] : [] } + [index])
+    }
+    let placements: [Placement] = part.nodes.indices.map { index in
+      let rank = layout.ranks[index]
+      return rank == 0 && lastColumn > 0 ? .leading : rank == lastColumn ? .trailing : .inside
+    }
+    let labelFrames: [CGRect] = part.nodes.indices.map { index in
+      let frame = layout.frames[index]
+      let x = placements[index] == .leading ? frame.minX - labelWidth : frame.maxX
+      return CGRect(x: x, y: layout.labelCenters[index] - labelHeight / 2, width: labelWidth, height: labelHeight)
+    }
     return ZStack(alignment: .topLeading) {
       Canvas { context, _ in
         for band in layout.bands {
+          let touches = selected.map { band.sourceIndex == $0 || band.targetIndex == $0 }
+          let opacity: Double = touches == nil ? 0.28 : touches == true ? 0.5 : 0.07
           var path = Path()
           path.move(to: band.source)
           let middle = (band.source.x + band.target.x) / 2
           path.addCurve(to: band.target, control1: CGPoint(x: middle, y: band.source.y),
             control2: CGPoint(x: middle, y: band.target.y))
           context.stroke(path, with: .linearGradient(
-            Gradient(colors: [color(graph.nodes[band.sourceIndex]).opacity(0.28),
-              color(graph.nodes[band.targetIndex]).opacity(0.28)]),
+            Gradient(colors: [color(part.nodes[band.sourceIndex]).opacity(opacity),
+              color(part.nodes[band.targetIndex]).opacity(opacity)]),
             startPoint: band.source, endPoint: band.target),
             lineWidth: max(1, band.thickness))
         }
         for (index, frame) in layout.frames.enumerated() {
+          let dimmed = lit.map { !$0.contains(index) } ?? false
           context.fill(Path(roundedRect: frame.insetBy(dx: 0, dy: frame.height > 2 ? 0.5 : 0), cornerRadius: 2),
-            with: .color(color(graph.nodes[index])))
+            with: .color(color(part.nodes[index]).opacity(dimmed ? 0.3 : 1)))
         }
       }
-      ForEach(Array(graph.nodes.enumerated()).filter { SankeyLayout.isLabelled($0.element) },
+      .accessibilityHidden(true)
+      ForEach(Array(part.nodes.enumerated()).filter { SankeyLayout.isLabelled($0.element) },
               id: \.element.id) { index, node in
-        let frame = layout.frames[index]
-        let rank = layout.ranks[index]
-        let placement: Placement = rank == 0 && lastColumn > 0 ? .leading : rank == lastColumn ? .trailing : .inside
-        label(for: node, placement: placement)
+        let placement = placements[index]
+        label(for: node, placement: placement, isSelected: index == selected)
           .frame(width: labelWidth - 6, alignment: placement == .leading ? .trailing : .leading)
-          .position(x: placement == .leading ? frame.minX - labelWidth / 2
-                      : frame.maxX + labelWidth / 2,
-                    y: layout.labelCenters[index])
+          .position(x: labelFrames[index].midX, y: labelFrames[index].midY)
+          .opacity(lit.map { $0.contains(index) } ?? true ? 1 : 0.4)
+          .accessibilityHidden(true)
+      }
+      // One button a node, over its bar and its label: what a finger and
+      // VoiceOver both pick.
+      ForEach(Array(part.nodes.enumerated()), id: \.element.id) { index, node in
+        let bar = layout.frames[index].insetBy(dx: -12, dy: -4)
+        let target = SankeyLayout.isLabelled(node) ? bar.union(labelFrames[index]) : bar
+        Button { select(node.id) } label: { Color.clear.contentShape(.rect) }
+          .buttonStyle(.plain)
+          .frame(width: target.width, height: target.height)
+          .position(x: target.midX, y: target.midY)
+          .accessibilityLabel("\(node.name), \(Self.kindLabel(node.kind)), \(money(node.value))")
+          .accessibilityAddTraits(index == selected ? .isSelected : [])
       }
     }
     .frame(width: size.width, height: size.height)
+    .background {
+      // A tap between the nodes lets go of the selection.
+      Color.clear.contentShape(.rect).onTapGesture { select(nil) }
+    }
   }
 
   private enum Placement { case leading, inside, trailing }
 
-  private func label(for node: CashFlowGraph.Node, placement: Placement) -> some View {
+  private func label(for node: CashFlowGraph.Node, placement: Placement, isSelected: Bool) -> some View {
     VStack(alignment: placement == .leading ? .trailing : .leading, spacing: 0) {
       Text(node.name)
-        .font(SureTheme.font(12, .semibold, relativeTo: .caption))
+        .font(SureTheme.font(12, isSelected ? .bold : .semibold, relativeTo: .caption))
         .foregroundStyle(SureTheme.text)
       Text(money(node.value))
         .font(SureTheme.font(12, relativeTo: .caption))
@@ -118,6 +179,78 @@ struct CashFlowChart: View {
       }
     }
   }
+
+  // MARK: The selected node
+
+  private var selectedNode: CashFlowGraph.Node? {
+    selectedID.flatMap { id in shownPart.nodes.first { $0.id == id } }
+  }
+
+  private var openedNode: CashFlowGraph.Node? {
+    openedID.flatMap { id in graph.nodes.first { $0.id == id } }
+  }
+
+  private func detail(for node: CashFlowGraph.Node) -> some View {
+    HStack(alignment: .center, spacing: 12) {
+      Capsule()
+        .fill(color(node))
+        .frame(width: 4, height: 36)
+        .accessibilityHidden(true)
+      VStack(alignment: .leading, spacing: 2) {
+        HStack(alignment: .firstTextBaseline) {
+          Text(node.name)
+            .font(SureTheme.bodyStrong)
+            .foregroundStyle(SureTheme.text)
+          Spacer(minLength: 8)
+          Text(money(node.value))
+            .font(SureTheme.bodyStrong)
+            .foregroundStyle(SureTheme.text)
+            .monospacedDigit()
+            .amountPrivacy()
+        }
+        Text(share(of: node))
+          .font(SureTheme.small)
+          .foregroundStyle(SureTheme.muted)
+      }
+      if openedID != node.id, SankeyPart.hasSubcategories(node.id, in: graph) {
+        Button("Subcategories") { open(node.id) }
+          .buttonStyle(PillButtonStyle())
+          .accessibilityLabel("Show the subcategories of \(node.name)")
+      }
+    }
+    .accessibilityElement(children: .contain)
+  }
+
+  /// Sure's percentage for the node, said against what Sure measured it by.
+  private func share(of node: CashFlowGraph.Node) -> String {
+    let percent = (node.percentage / 100).formatted(.percent.precision(.fractionLength(0...1)))
+    if let parent = SankeyPart.parent(of: node.id, in: graph) {
+      return String(localized: "\(percent) of \(parent.name)")
+    }
+    return switch node.kind {
+    case .income: String(localized: "\(percent) of income")
+    case .expense: String(localized: "\(percent) of spending")
+    case .cashFlow: String(localized: "Everything that moved this month")
+    case .surplus: String(localized: "Left over: \(percent) of the month’s cash flow")
+    case .deficit: String(localized: "Overspent: \(percent) of the month’s cash flow")
+    case .invested: String(localized: "Invested: \(percent) of the month’s cash flow")
+    }
+  }
+
+  private func select(_ id: String?) {
+    withAnimation(reduceMotion ? nil : .spring(duration: 0.3)) {
+      selectedID = id == selectedID ? nil : id
+    }
+  }
+
+  private func open(_ id: String?) {
+    withAnimation(reduceMotion ? nil : .spring(duration: 0.35)) {
+      openedID = id
+      selectedID = id
+    }
+  }
+
+  // MARK: Formatting
 
   private func money(_ amount: Decimal) -> String {
     FinanceFormatters.currency(DecimalMoney(amount: amount, currency: graph.income.currency))
