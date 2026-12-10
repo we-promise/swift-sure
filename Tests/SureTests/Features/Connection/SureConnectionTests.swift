@@ -741,6 +741,44 @@ struct SureConnectionTests {
     #expect(harness.connection.completedLogOuts == 1)
   }
 
+  @Test("Wallet early access closed by Log Out's reset stays closed in the rebuilt first run",
+    arguments: [false, true])
+  func firstRunAfterLogOutKeepsWalletHeldBack(cleanupFails: Bool) async throws {
+    let domain = "SureConnectionTests.firstRun.\(UUID().uuidString)"
+    let defaults = try #require(UserDefaults(suiteName: domain))
+    defer { defaults.removePersistentDomain(forName: domain) }
+    WalletOnlyAccess(defaults: defaults).open()
+    let resetter = ApplicationDataResetter(
+      defaults: defaults, domain: domain,
+      appSupportDirectory: FileManager.default.temporaryDirectory.appendingPathComponent(domain),
+      clearSecrets: { if cleanupFails { throw DataFailure.cleanup } }
+    )
+    let lifecycle = ConnectionLifecycleSpy()
+    let harness = makeHarness(context: nil, lifecycle: lifecycle)
+    func firstRun() -> FirstRunStore? {
+      FirstRunAssembly.makeStore(defaults: defaults, isConfigured: harness.connection.isConfigured,
+        afterLogOut: true, walletAvailable: true, serverOffer: { .unknown },
+        connectWallet: { true })
+    }
+    // What the old trigger saw: isSignedOut is already true, the reset not yet run.
+    var builtBeforeReset: FirstRunStore?
+    lifecycle.onDidLogOut = {
+      builtBeforeReset = firstRun()
+      do { try resetter.reset() } catch { lifecycle.dataCleanupFailure = .cleanup }
+    }
+    var builtAfterLogOut: FirstRunStore?
+    let before = harness.connection.completedLogOuts
+
+    await harness.connection.logOut()
+    // ApplicationView rebuilds first run when completedLogOuts moves.
+    if harness.connection.completedLogOuts != before { builtAfterLogOut = firstRun() }
+
+    #expect(builtBeforeReset?.walletComingSoon == false)
+    let store = try #require(builtAfterLogOut)
+    #expect(store.walletComingSoon)
+    #expect(!WalletOnlyAccess(defaults: defaults).isOpen)
+  }
+
   // MARK: New accounts and single sign-on onboarding
 
   @Test("Sign-up commits the new account's tokens like any mobile sign-in")
