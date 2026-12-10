@@ -26,8 +26,8 @@ struct CashFlowChart: View {
 
   static let zoomRange: ClosedRange<CGFloat> = 1...4
 
-  @ScaledMetric(relativeTo: .caption) private var labelWidth: CGFloat = 84
-  @ScaledMetric(relativeTo: .caption) private var labelHeight: CGFloat = 34
+  @ScaledMetric(relativeTo: .footnote) private var labelWidth: CGFloat = 100
+  @ScaledMetric(relativeTo: .footnote) private var labelHeight: CGFloat = 40
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @State private var width: CGFloat = 0
   /// The category opened into its subcategories, if any.
@@ -287,10 +287,10 @@ struct CashFlowChart: View {
   private func label(for node: CashFlowGraph.Node, placement: Placement, isSelected: Bool) -> some View {
     VStack(alignment: placement == .leading ? .trailing : .leading, spacing: 0) {
       Text(node.name)
-        .font(SureTheme.font(12, isSelected ? .bold : .semibold, relativeTo: .caption))
+        .font(SureTheme.font(14, isSelected ? .bold : .semibold, relativeTo: .footnote))
         .foregroundStyle(SureTheme.text)
       Text(money(node.value))
-        .font(SureTheme.font(12, relativeTo: .caption))
+        .font(SureTheme.font(13, relativeTo: .footnote))
         .foregroundStyle(SureTheme.muted)
         .monospacedDigit()
         .amountPrivacy()
