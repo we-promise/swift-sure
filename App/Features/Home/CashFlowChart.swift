@@ -33,7 +33,8 @@ struct CashFlowChart: View {
   /// The category opened into its subcategories, if any.
   @State private var openedID: String?
   @State private var selectedID: String?
-  @State private var viewport: CGSize = .zero
+  /// What the explorer's scroll view shows, padding included.
+  @State private var container: CGSize = .zero
   /// What the explorer's scroll view reaches under: the Duo's side strip,
   /// the home indicator.
   @State private var safeInsets = EdgeInsets()
@@ -110,16 +111,19 @@ struct CashFlowChart: View {
     let part = shownPart
     let shape = SankeyLayout.shape(of: part)
     let scale = explorerScale
-    let labels = explorerLabelWidth
+    let pads = explorerPadding
     // At 1× the chart fills what is visible of the scroll view, which on a
     // Duo excludes the toolbar's side strip. Zooming lays it out again at
     // the new size, frame by frame while pinching, so subcategories appear
-    // once there is room for their labels.
-    let size = CGSize(width: max(requiredWidth(part, labelWidth: labels), viewport.width * scale),
+    // once there is room for their labels. The size follows the zoom
+    // alone: labels take only what room it leaves them, so the chart never
+    // jumps wider than the fingers asked for.
+    let size = CGSize(width: max(requiredWidth(part), viewport.width * scale),
       height: max(SankeyLayout.height(rows: shape.rows, labelHeight: labelHeight), viewport.height) * scale)
     return ScrollView([.horizontal, .vertical]) {
       if viewport != .zero {
-        diagram(part, size: size, labelWidth: labels)
+        diagram(part, size: size, labelWidth: explorerLabelWidth(part, width: size.width))
+          .padding(pads)
       }
     }
     .scrollPosition($scrollPosition)
@@ -129,11 +133,9 @@ struct CashFlowChart: View {
     .scrollDisabled(pinch != nil)
     // The chart runs to the screen's edges, under the Duo's side strip and
     // the home indicator, so a zoomed chart is not cut short by bare
-    // bars. Margins as wide as those keep it clear of them at 1× and when
-    // scrolled to an end.
-    .contentMargins(.leading, safeInsets.leading + SureTheme.margin, for: .scrollContent)
-    .contentMargins(.trailing, safeInsets.trailing + SureTheme.margin, for: .scrollContent)
-    .contentMargins(.bottom, safeInsets.bottom, for: .scrollContent)
+    // bars. Padding as wide as those keeps it clear of them at 1× and when
+    // scrolled to an end. Padding, not content margins: margins shift the
+    // scroll offset's origin, and the pinch's arithmetic with it.
     .clipped()
     .ignoresSafeArea(edges: [.horizontal, .bottom])
     .background {
@@ -152,7 +154,7 @@ struct CashFlowChart: View {
     .onScrollGeometryChange(for: CGSize.self) { geometry in
       CGSize(width: geometry.containerSize.width - geometry.contentInsets.leading - geometry.contentInsets.trailing,
         height: geometry.containerSize.height - geometry.contentInsets.top - geometry.contentInsets.bottom)
-    } action: { _, size in viewport = size }
+    } action: { _, size in container = size }
     // Kept outside SwiftUI's state so scrolling redraws nothing.
     .onScrollGeometryChange(for: CGPoint.self) { $0.contentOffset } action: { _, point in
       scrollOffset.point = point
@@ -161,16 +163,14 @@ struct CashFlowChart: View {
     // under them; the zoom buttons keep the middle of the screen in place.
     .onChange(of: size) { old, new in
       guard old.width > 0, old.height > 0, viewport != .zero else { return }
-      let target: CGPoint
-      if let pinch {
-        target = CGPoint(x: pinch.share.x * new.width - pinch.location.x,
-          y: pinch.share.y * new.height - pinch.location.y)
-      } else {
-        let point = scrollOffset.point
-        let middle = CGPoint(x: (point.x + viewport.width / 2) / old.width,
-          y: (point.y + viewport.height / 2) / old.height)
-        target = CGPoint(x: middle.x * new.width - viewport.width / 2, y: middle.y * new.height - viewport.height / 2)
-      }
+      // Offsets count from the padding's outer edge; shares are of the
+      // chart inside it.
+      let point = scrollOffset.point
+      let share = pinch?.share ?? CGPoint(x: (point.x + viewport.width / 2) / old.width,
+        y: (point.y + viewport.height / 2) / old.height)
+      let anchor = pinch.map { CGPoint(x: $0.location.x - pads.leading, y: $0.location.y - pads.top) }
+        ?? CGPoint(x: viewport.width / 2, y: viewport.height / 2)
+      let target = CGPoint(x: share.x * new.width - anchor.x, y: share.y * new.height - anchor.y)
       scrollPosition.scrollTo(point: CGPoint(
         x: min(max(0, target.x), max(0, new.width - viewport.width)),
         y: min(max(0, target.y), max(0, new.height - viewport.height))))
@@ -187,8 +187,8 @@ struct CashFlowChart: View {
           if pinch == nil {
             let point = scrollOffset.point
             pinch = Pinch(magnification: value.magnification, location: value.startLocation,
-              share: CGPoint(x: size.width > 0 ? (point.x + value.startLocation.x) / size.width : 0,
-                y: size.height > 0 ? (point.y + value.startLocation.y) / size.height : 0))
+              share: CGPoint(x: size.width > 0 ? (point.x + value.startLocation.x - pads.leading) / size.width : 0,
+                y: size.height > 0 ? (point.y + value.startLocation.y - pads.top) / size.height : 0))
           } else {
             pinch?.magnification = value.magnification
           }
@@ -214,10 +214,27 @@ struct CashFlowChart: View {
   }
 
   /// Labels gain room as the explorer zooms, so a long name that is cut
-  /// short at 1× reads in full once zoomed, up to a limit that keeps the
-  /// side gutters from swallowing the chart.
-  private var explorerLabelWidth: CGFloat {
-    labelWidth * min(explorerScale, 2.4)
+  /// short at 1× reads in full once zoomed: up to 2.4 times as wide, and
+  /// never wider than the chart's width leaves them.
+  private func explorerLabelWidth(_ part: SankeyPart, width: CGFloat) -> CGFloat {
+    var label = labelWidth * min(explorerScale, 2.4)
+    while label > labelWidth, requiredWidth(part, labelWidth: label) > width { label -= 4 }
+    return max(label, labelWidth)
+  }
+
+  /// What the explorer shows of the chart, inside its padding.
+  private var viewport: CGSize {
+    guard container != .zero else { return .zero }
+    let pads = explorerPadding
+    return CGSize(width: max(0, container.width - pads.leading - pads.trailing),
+      height: max(0, container.height - pads.top - pads.bottom))
+  }
+
+  /// The explorer's room around the chart: the margin, and what the scroll
+  /// view reaches under.
+  private var explorerPadding: EdgeInsets {
+    EdgeInsets(top: 0, leading: safeInsets.leading + SureTheme.margin, bottom: safeInsets.bottom,
+      trailing: safeInsets.trailing + SureTheme.margin)
   }
 
   /// What is drawn now: an opened category, or the month, without
