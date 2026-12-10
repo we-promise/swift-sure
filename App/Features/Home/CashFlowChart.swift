@@ -71,21 +71,27 @@ struct CashFlowChart: View {
     let shape = SankeyLayout.shape(of: part)
     let height = SankeyLayout.height(rows: shape.rows, labelHeight: labelHeight)
     let required = requiredWidth(part)
-    return Group {
-      if width == 0 {
-        Color.clear
-      } else if required > width {
-        ScrollView(.horizontal) {
-          diagram(part, size: CGSize(width: required, height: height))
+    // The width is measured from an empty frame that always takes what it
+    // is offered, with the chart laid over it. Measured from the chart
+    // itself, a width that was ever too wide (the Duo unfolded, then
+    // folded) kept the chart that wide, and the chart kept the page wide.
+    return Color.clear
+      .frame(maxWidth: .infinity, minHeight: height, maxHeight: height)
+      .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+      .overlay(alignment: .topLeading) {
+        if width == 0 {
+          EmptyView()
+        } else if required > width {
+          ScrollView(.horizontal) {
+            diagram(part, size: CGSize(width: required, height: height))
+          }
+          .scrollIndicators(.hidden)
+          .excludingTabSwipes()
+          .frame(width: width, height: height)
+        } else {
+          diagram(part, size: CGSize(width: width, height: height))
         }
-        .scrollIndicators(.visible)
-        .excludingTabSwipes()
-      } else {
-        diagram(part, size: CGSize(width: width, height: height))
       }
-    }
-    .frame(maxWidth: .infinity, minHeight: height, maxHeight: height)
-    .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
   }
 
   /// The explorer: the chart fills what the screen leaves it, times the zoom,
