@@ -18,6 +18,7 @@ extension ContentView {
       hasAccess: { access.hasAccess },
       isSignedIn: { connection.status == .connected },
       checkServer: checkServer,
+      recordServerCheck: { troubleshooting?.record($0) },
       troubleshootingDetails: { troubleshooting?.details ?? "" },
       walletCanBeAsked: { Self.walletSyncIsBuilt && wallet.isAvailable },
       walletAccess: {

@@ -23,9 +23,7 @@ final class ConnectionTroubleshooting: ConnectionEventRecording {
     }
 
     private static var systemName: String {
-      #if os(macOS)
-      "macOS"
-      #elseif os(watchOS)
+      #if os(watchOS)
       "watchOS"
       #else
       "iOS"

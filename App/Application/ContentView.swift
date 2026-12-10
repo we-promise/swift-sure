@@ -141,6 +141,7 @@ struct ContentView: View {
   /// behind it, otherwise back to the app.
   private func closeSetup() {
     connection.cancelAuthentication()
+    setup?.close()
     setup = nil
     firstRun?.reopen()
   }

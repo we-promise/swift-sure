@@ -62,6 +62,9 @@ final class SetupStore {
     /// Asks the address for a Sure server: the sign-on providers it offers,
     /// or why nothing answered.
     var checkServer: (String) async -> ServerCheck
+    /// Keeps a check for the details a person can share and for telemetry.
+    /// Called only for a check still current when it ends.
+    var recordServerCheck: (ServerCheckReport) -> Void = { _ in }
     /// What the last checks came to, as text the person can share.
     var troubleshootingDetails: () -> String = { "" }
     /// False where this device cannot share Wallet accounts.
@@ -89,6 +92,9 @@ final class SetupStore {
   /// The guide to leaving Sure's API outside a sign-in gateway, shown only
   /// when the check met one.
   private(set) var serverGuide: URL?
+  /// Moves on with every check, address change and close, so a check that
+  /// ends after any of them is dropped instead of shown or recorded.
+  private var serverCheckID = 0
   /// What the server last checked offers besides a password and a passkey.
   private(set) var providers: [SSOProvider] = []
   private(set) var importPhase = ImportPhase.idle
@@ -183,13 +189,17 @@ final class SetupStore {
 
   func submitServer(_ address: String) async {
     guard step == .server, !isBusy else { return }
+    serverCheckID += 1
+    let checkID = serverCheckID
     isBusy = true
     serverProblem = nil
     serverDetails = nil
     serverGuide = nil
     let check = await environment.checkServer(address)
+    guard checkID == serverCheckID else { return }
     isBusy = false
     guard step == .server else { return }
+    environment.recordServerCheck(check.report)
     if let found = check.providers {
       providers = found
       step = .signIn
@@ -201,9 +211,19 @@ final class SetupStore {
   }
 
   func serverAddressChanged() {
+    dropServerCheck()
     serverProblem = nil
     serverDetails = nil
     serverGuide = nil
+  }
+
+  /// Setup is closing: a check still running is not shown or recorded.
+  func close() { dropServerCheck() }
+
+  private func dropServerCheck() {
+    guard isBusy, step == .server else { return }
+    serverCheckID += 1
+    isBusy = false
   }
 
   /// Why no server answered, in words that say what to try next.

@@ -23,7 +23,11 @@ My Sure server:
    offers "Share details" (`ConnectionTroubleshooting.details`): the app
    version, the system, what the check and the last sign-in came to, and the
    kind of address, never the address itself. Settings › Developer shows the
-   same details.
+   same details. Continue takes any address, so one without `https://` is
+   told what is missing. A redirect loop on the provider listing leaves the
+   answer to the home page, and the last HTTP status a try saw is kept
+   through the fallback and the retry. A check that ends after the address
+   was edited or setup was closed is dropped, neither shown nor recorded.
 5. Sign in: email and password, a passkey, or the single sign-on providers the
    server lists. A two-factor code is its own screen. "Create an account"
    opens a step for a new account on the server (`SignUpView`). A single

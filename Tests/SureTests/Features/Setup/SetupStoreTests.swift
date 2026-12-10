@@ -63,6 +63,36 @@ struct SetupStoreTests {
     #expect(store.serverGuide == nil)
   }
 
+  @Test(arguments: [false, true]) func aCheckOvertakenByAnEditOrACloseIsDropped(closes: Bool) async {
+    var recorded: [ServerCheckReport] = []
+    var store: SetupStore!
+    store = makeStore(checkServer: { _ in
+      // The person edits the address, or closes setup, while the check runs.
+      if closes { store.close() } else { store.serverAddressChanged() }
+      return ServerCheck(providers: nil, report: ServerCheckReport(failure: .timedOut, attempts: 2, duration: .zero))
+    }, recordServerCheck: { recorded.append($0) })
+    await store.submitServer("https://sure.example")
+    #expect(!store.isBusy)
+    #expect(store.serverProblem == nil)
+    #expect(store.serverDetails == nil)
+    #expect(recorded.isEmpty)
+  }
+
+  @Test func aCurrentCheckIsRecordedOnce() async {
+    var recorded: [ServerCheckReport] = []
+    let store = makeStore(serverProviders: { _ in [] }, recordServerCheck: { recorded.append($0) })
+    await store.submitServer("https://sure.example")
+    #expect(recorded.count == 1)
+  }
+
+  /// Continue takes any address, so one without https:// hears what is missing.
+  @Test func anAddressWithoutItsSchemeSaysWhatIsMissing() async {
+    let store = makeStore(checkServer: { await ServerProbe(dataTransport: HTTPDataTransportStub([])).check($0) })
+    await store.submitServer("sure.example.com")
+    #expect(store.step == .server)
+    #expect(store.serverProblem?.contains("https://") == true)
+  }
+
   @Test func aCheckThatWasCancelledSaysNothing() async {
     let store = makeStore(checkServer: { _ in
       ServerCheck(providers: nil, report: ServerCheckReport(failure: .cancelled, attempts: 1, duration: .zero))
@@ -269,6 +299,7 @@ struct SetupStoreTests {
     isSignedIn: @escaping () -> Bool = { false },
     serverProviders: @escaping (String) async -> [SSOProvider]? = { _ in [] },
     checkServer: ((String) async -> ServerCheck)? = nil,
+    recordServerCheck: @escaping (ServerCheckReport) -> Void = { _ in },
     walletCanBeAsked: @escaping () -> Bool = { true },
     connectWallet: @escaping () async -> Bool = { true },
     walletAccess: @escaping () -> SetupStore.WalletAccess = { .notAsked },
@@ -283,6 +314,7 @@ struct SetupStoreTests {
         return ServerCheck(providers: providers, report: ServerCheckReport(
           failure: providers == nil ? .unknown : nil, attempts: 1, duration: .zero))
       },
+      recordServerCheck: recordServerCheck,
       troubleshootingDetails: { "details" },
       walletCanBeAsked: walletCanBeAsked, walletAccess: walletAccess, walletAccounts: { ["Apple Card"] }, connectWallet: connectWallet,
       allowNotifications: { true }, signInToDemo: signInToDemo, runImport: runImport, counts: counts

@@ -50,11 +50,7 @@ struct ApplicationView: View {
       dataTransfer: finance.dataTransfer,
       makeAssistantMessageID: { UUID() },
       now: { .now },
-      checkServer: { [troubleshooting = assembly.connectionTroubleshooting] address in
-        let check = await services.serverProbe.check(address)
-        await troubleshooting.record(check.report)
-        return check
-      },
+      checkServer: { await services.serverProbe.check($0) },
       connectionTroubleshooting: assembly.connectionTroubleshooting,
       transactionTotal: { try? await TransactionsAPIClient(transport: services.transport).totalCount() }
     )
