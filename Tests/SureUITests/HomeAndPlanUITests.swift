@@ -23,6 +23,11 @@ final class HomeAndPlanUITests: XCTestCase {
     XCTAssertTrue(app.staticTexts["Left over, $1,062.47"].exists)
 
     app.swipeUp()
+    XCTAssertTrue(app.staticTexts["Cash flow"].waitForExistence(timeout: 5))
+    XCTAssertTrue(app.staticTexts["Housing, Spending, $1,400.00"].exists)
+    XCTAssertTrue(app.staticTexts["Surplus, Left over, $1,062.47"].exists)
+
+    app.swipeUp()
     XCTAssertTrue(app.staticTexts["Latest transactions"].waitForExistence(timeout: 5))
     XCTAssertTrue(app.staticTexts["Insights"].exists)
   }

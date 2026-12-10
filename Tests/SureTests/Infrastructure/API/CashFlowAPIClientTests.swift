@@ -17,7 +17,8 @@ struct CashFlowAPIClientTests {
     let request = try #require(await stub.requests().first)
     #expect(request.httpMethod == "GET")
     #expect(request.url?.path == "/api/v1/cash_flow")
-    #expect(request.url?.query == "month=2024-02-01")
+    #expect(request.url?.query == "month=2024-02-01&include=sankey")
+    #expect(actual.sankey?.nodes.count == 4)
   }
 
   @Test("Zero income keeps savings rate unavailable")

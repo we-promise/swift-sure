@@ -112,6 +112,7 @@ struct OverviewView: View {
     NetWorthCard(sheet: data.balanceSheet)
     SpendingComparisonCard(store: spendingComparison)
     MonthSummaryCard(data: data)
+    CashFlowCard(data: data)
     latestTransactions
     InsightCard(
       insights: data.insights,

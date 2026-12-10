@@ -32,6 +32,17 @@ and push-registration contracts from the previously tested revision; its other
 OpenAPI changes affect trade mutations, which this client does not use. This pin
 is deliberate, not an older-server fallback.
 
+The month read asks for `include=sankey` (`CashFlowSankey`, added by Sure
+#3558) and draws Home's Cash flow card from it. The client reads the
+`net_by_category` graph only, including the `invested` node Sure #3952 adds
+for families that keep investing out of spending. It never sends `view`,
+`group_by` or a date range. A graph that is missing, has a kind or basis the
+client does not know, breaks its own balance, or disagrees with the month's
+net savings is dropped on its own: the month's income, spending and
+comparison still load, and the card says the flow is not available. Graph
+income and spending are netted by category and may differ from the month's
+gross totals; only net savings must agree.
+
 ## Current client policy
 
 - Sure remains the system of record for financial data and calculations.

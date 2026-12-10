@@ -517,6 +517,14 @@ protocols are for meaningful seams and alternate implementations.
   every run under Run history. It is read-only: rules are made in Sure on
   the web. A condition or action kind `RuleWording` does not know is shown
   as Sure wrote it, never dropped.
+- Home shows a Cash flow card (`CashFlowCard`) under the month summary,
+  for the same month and with no stepper of its own: Sure's
+  `include=sankey` graph drawn by `CashFlowChart`. Subcategories are drawn
+  where the card is wide enough (iPad, a wide Duo) and left off where it is
+  not; only when even that does not fit does it scroll sideways, in a strip
+  that does not change tabs. VoiceOver reads every node either way. Swift lays the graph out but never
+  adds it up. A graph Sure sends that the client cannot read is left out,
+  and the month's figures stay.
 - Plan shows a Whole month card (`BudgetOverviewCard`) under the summary:
   income, the month's budget, all spending and what no category has been
   given, read live from `GET /api/v1/budgets/{id}`. When that read fails the
