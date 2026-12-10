@@ -175,6 +175,12 @@ struct CashFlowChart: View {
         x: min(max(0, target.x), max(0, new.width - viewport.width)),
         y: min(max(0, target.y), max(0, new.height - viewport.height))))
     }
+    // VoiceOver's zoom, in place of the pinch.
+    .accessibilityZoomAction { action in
+      guard let zoom else { return }
+      let factor: CGFloat = action.direction == .zoomIn ? 1.5 : 1 / 1.5
+      zoom.wrappedValue = min(max(zoom.wrappedValue * factor, Self.zoomRange.lowerBound), Self.zoomRange.upperBound)
+    }
     .simultaneousGesture(
       MagnifyGesture()
         .updating($pinch) { value, pinch, _ in

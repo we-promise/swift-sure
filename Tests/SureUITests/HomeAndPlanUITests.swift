@@ -64,13 +64,11 @@ final class HomeAndPlanUITests: XCTestCase {
     // makes room for them.
     XCTAssertTrue(app.buttons["Groceries, Spending, $312.40"].waitForExistence(timeout: 5))
     XCTAssertFalse(app.buttons["Fit to screen"].isEnabled)
-    app.buttons["Zoom in"].tap()
+    app.scrollViews.firstMatch.pinch(withScale: 4, velocity: 2)
     XCTAssertTrue(app.buttons["Fit to screen"].isEnabled)
     let rent = app.buttons["Rent, Spending, $1,200.00"]
-    // A Duo, narrower once its side strip is left out, needs one more step.
-    for _ in 0..<2 where !rent.exists { app.buttons["Zoom in"].tap() }
     XCTAssertTrue(rent.waitForExistence(timeout: 5))
-    // Zooming keeps the middle in place; Rent may be off to one side.
+    // Zooming keeps the pinch point in place; Rent may be off to one side.
     for _ in 0..<4 where rent.frame.midY < app.buttons["Done"].frame.maxY { app.swipeDown() }
     for _ in 0..<4 where rent.frame.midX > app.frame.maxX - 40 { app.swipeLeft() }
     rent.tap()
