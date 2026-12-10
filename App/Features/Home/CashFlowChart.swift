@@ -50,10 +50,18 @@ struct CashFlowChart: View {
       }
       .id(openedID)
       .transition(.opacity)
-      if let selected = selectedNode {
+      if zoom != nil {
+        // A slot that keeps its height, so choosing a node never resizes
+        // the scroll view; a resize re-laid the chart out and threw away
+        // where it was scrolled to.
+        ZStack(alignment: .leading) {
+          if let selected = selectedNode { detail(for: selected).transition(.opacity) }
+        }
+        .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
+      } else if let selected = selectedNode {
         detail(for: selected)
           .transition(.opacity)
-      } else if zoom == nil {
+      } else {
         Text(hint)
           .font(SureTheme.small)
           .foregroundStyle(SureTheme.muted)
@@ -120,6 +128,7 @@ struct CashFlowChart: View {
     .scrollPosition($scrollPosition)
     .defaultScrollAnchor(.topLeading)
     .scrollIndicators(.hidden)
+    .scrollBounceBehavior(.basedOnSize, axes: [.horizontal, .vertical])
     .clipped()
     .onScrollGeometryChange(for: CGSize.self) { geometry in
       CGSize(width: geometry.containerSize.width - geometry.contentInsets.leading - geometry.contentInsets.trailing,
