@@ -8,7 +8,7 @@ label is worked out in [SentryAppPrivacy.md](SentryAppPrivacy.md).
 ## The switch
 
 Diagnostics is on by default. It is turned off under **More → Settings →
-Privacy → Diagnostics → Share diagnostics**, and the choice persists across
+Privacy → Crash reports**, and the choice persists across
 launches.
 
 Opting out stops collection, flushes what is queued and uninstalls the crash
@@ -33,6 +33,25 @@ handler. It does not delete events Sentry already received.
   failure categories. A rejected batch may also carry a known protocol
   rejection, validation field and validation rule. Pending imports, lock
   contention and cancelled work are not failures.
+- `server.check_failed`, when no Sure server answers at the address given in
+  setup. It carries a fixed failure (`invalid_address`, `subscription`,
+  `offline`, `host_not_found`, `cannot_connect`, `timed_out`, `certificate`,
+  `server_error`, `sign_in_gateway`, `moved_address` or `unknown`), the number
+  of tries and the last HTTP status. `sign_in_gateway` and `moved_address`
+  mean something in front of Sure answered instead of it
+  ([ReverseProxies.md](ReverseProxies.md)); the gateway's or the new
+  address's host is never sent.
+  A check the person cancels creates no issue.
+- `sign_in.failed`, when a sign-in does not go through, with a fixed method
+  (`password`, `passkey`, `provider`, `api_key`, `sign_up`, `link_account` or
+  `create_account`), a fixed failure (`SignInFailure`) and the HTTP status
+  when Sure sent one. `permission` means the credentials were accepted
+  but lack access, such as an API key without the read scope. A request for
+  a two-factor code is not a failure; a code Sure turns down is
+  (`second_factor_rejected`). A sign-in that succeeds is recorded once it is
+  saved, before the analytics identity is reset for the new connection.
+- A server check that ends after the address was edited or setup was closed
+  is dropped: it is neither shown nor recorded.
 
 Sentry adds app, device and OS metadata and an installation-scoped identifier.
 

@@ -544,6 +544,69 @@ struct SureConnectionTests {
     #expect(harness.connection.allowsWalletPreview)
   }
 
+  @Test("Each sign-in is recorded by method and fixed category, a second factor prompt is not")
+  func signInsAreRecorded() async throws {
+    let recorder = ConnectionEventRecorderSpy()
+    let mobile = MobileSSOAuthenticationFake(error: MobileSSOError.mfaRequired)
+    let harness = makeHarness(context: nil, mobileSSO: mobile, recorder: recorder)
+    harness.connection.email = "user@example.com"
+    harness.connection.password = "test-password"
+    await harness.connection.signInWithPassword()
+    #expect(recorder.signIns.isEmpty)
+
+    mobile.error = MobileSSOError.server(401)
+    harness.connection.secondFactorCode = "123456"
+    await harness.connection.signInWithPassword()
+    #expect(recorder.signIns == [SignInReport(method: .password, failure: .credentialsRejected, httpStatus: 401, isDemo: false)])
+
+    mobile.error = nil
+    mobile.result = .authenticated(PasskeyOAuthTokens(accessToken: "access", refreshToken: "refresh"), deviceID: "device")
+    harness.connection.secondFactorCode = "123456"
+    await harness.connection.signInWithPassword()
+    #expect(recorder.signIns.last == SignInReport(method: .password, isDemo: false))
+  }
+
+  @Test("A code Sure turns down is recorded; asking for one is not")
+  func rejectedSecondFactorIsRecorded() async {
+    let recorder = ConnectionEventRecorderSpy()
+    let mobile = MobileSSOAuthenticationFake(error: MobileSSOError.mfaRequired)
+    let harness = makeHarness(context: nil, mobileSSO: mobile, recorder: recorder)
+    harness.connection.email = "user@example.com"
+    harness.connection.password = "test-password"
+    await harness.connection.signInWithPassword()
+    #expect(recorder.signIns.isEmpty)
+    harness.connection.secondFactorCode = "000000"
+    await harness.connection.signInWithPassword()
+    #expect(harness.connection.status == .requiresSecondFactor)
+    #expect(recorder.signIns == [SignInReport(method: .password, failure: .secondFactorRejected, isDemo: false)])
+  }
+
+  @Test("A sign-in is recorded once saved, before the commit resets the analytics identity")
+  func successIsRecordedBeforeIdentityReset() async {
+    let recorder = ConnectionEventRecorderSpy()
+    let lifecycle = ConnectionLifecycleSpy()
+    let mobile = MobileSSOAuthenticationFake()
+    mobile.result = .authenticated(PasskeyOAuthTokens(accessToken: "access", refreshToken: "refresh"), deviceID: "device")
+    let harness = makeHarness(context: nil, mobileSSO: mobile, lifecycle: lifecycle, recorder: recorder)
+    var commitsWhenRecorded: Int?
+    recorder.onSignIn = { commitsWhenRecorded = lifecycle.committedConnectionChanges }
+    harness.connection.email = "user@example.com"
+    harness.connection.password = "test-password"
+    await harness.connection.signInWithPassword()
+    #expect(harness.connection.isConfigured)
+    #expect(recorder.signIns == [SignInReport(method: .password, isDemo: false)])
+    #expect(commitsWhenRecorded == 0)
+    #expect(lifecycle.committedConnectionChanges == 1)
+  }
+
+  @Test("A sign-in stopped by the subscription is recorded")
+  func lockedSignInIsRecorded() async {
+    let recorder = ConnectionEventRecorderSpy()
+    let harness = makeHarness(context: nil, accessGate: BackendAccessGate(), recorder: recorder)
+    await harness.connection.signInWithPasskey()
+    #expect(recorder.signIns == [SignInReport(method: .passkey, failure: .subscription, isDemo: false)])
+  }
+
   @Test("Locked access prevents every sign-in method and still permits logout")
   func subscriptionGateBlocksAuthentication() async throws {
     let gate = BackendAccessGate()
@@ -974,7 +1037,8 @@ struct SureConnectionTests {
     verifier: VerificationSpy = VerificationSpy(),
     lifecycle suppliedLifecycle: ConnectionLifecycleSpy? = nil,
     beginCredentialChange: @escaping () async -> Void = { },
-    endCredentialChange: @escaping () async -> Void = { }
+    endCredentialChange: @escaping () async -> Void = { },
+    recorder: (any ConnectionEventRecording)? = nil
   ) -> ConnectionHarness {
     let oauth = oauth ?? OAuthAuthenticationFake(
       tokens: PasskeyOAuthTokens(accessToken: "new-access", refreshToken: "new-refresh")
@@ -1027,7 +1091,8 @@ struct SureConnectionTests {
       beginCredentialChange: beginCredentialChange,
       endCredentialChange: endCredentialChange,
       lifecycle: lifecycle,
-      accessGate: accessGate ?? entitledTestGate()
+      accessGate: accessGate ?? entitledTestGate(),
+      recorder: recorder
     )
     return ConnectionHarness(
       connection: connection,
@@ -1256,6 +1321,12 @@ private final class ConnectionLifecycleSpy: SureConnectionLifecycleHandling {
     events.append("prepareForLogout")
   }
 
+  /// Counted apart from `events`, which other tests compare whole.
+  private(set) var committedConnectionChanges = 0
+  func didCommitConnectionChange() async {
+    committedConnectionChanges += 1
+  }
+
   var onDidLogOut: (() -> Void)?
 
   func didLogOut() {
@@ -1307,5 +1378,17 @@ private final class CredentialChangeGate {
   func resume() {
     continuation?.resume()
     continuation = nil
+  }
+}
+
+@MainActor
+final class ConnectionEventRecorderSpy: ConnectionEventRecording {
+  private(set) var serverChecks: [ServerCheckReport] = []
+  private(set) var signIns: [SignInReport] = []
+  func record(_ report: ServerCheckReport) { serverChecks.append(report) }
+  var onSignIn: (() -> Void)?
+  func record(_ report: SignInReport) {
+    signIns.append(report)
+    onSignIn?()
   }
 }

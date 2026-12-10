@@ -82,6 +82,9 @@ public struct FinanceKitHTTPBatchUploader: FinanceKitBatchUploading {
 
   private func decodeReceipt(data: Data, response: URLResponse) throws -> FinanceKitBatchReceipt {
     guard let http = response as? HTTPURLResponse else { throw FinanceKitBatchUploadError.invalidResponse }
+    if let intercepted = InterceptedAnswer(http, requestURL: http.url) {
+      throw FinanceKitBatchUploadError(kind: .intercepted(intercepted))
+    }
     guard [200, 202].contains(http.statusCode) else { throw Self.error(for: http, body: data) }
     do { return try Self.decoder().decode(FinanceKitBatchReceipt.self, from: data) }
     catch { throw FinanceKitBatchUploadError.invalidResponse }

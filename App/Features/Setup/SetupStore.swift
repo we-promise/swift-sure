@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import SureKit
 
 /// Setup after the first choice: which step is showing and what moves it on.
 /// The screens send intents here; the work itself is injected.
@@ -58,9 +59,14 @@ final class SetupStore {
   struct Environment {
     var hasAccess: () -> Bool
     var isSignedIn: () -> Bool
-    /// The sign-on providers the Sure server at this address offers; nil
-    /// when nothing answers there.
-    var serverProviders: (String) async -> [SSOProvider]?
+    /// Asks the address for a Sure server: the sign-on providers it offers,
+    /// or why nothing answered.
+    var checkServer: (String) async -> ServerCheck
+    /// Keeps a check for the details a person can share and for telemetry.
+    /// Called only for a check still current when it ends.
+    var recordServerCheck: (ServerCheckReport) -> Void = { _ in }
+    /// What the last checks came to, as text the person can share.
+    var troubleshootingDetails: () -> String = { "" }
     /// False where this device cannot share Wallet accounts.
     var walletCanBeAsked: () -> Bool
     var walletAccess: () -> WalletAccess = { .notAsked }
@@ -81,6 +87,14 @@ final class SetupStore {
   /// True while a step's own work runs: checking the server, a system sheet.
   private(set) var isBusy = false
   private(set) var serverProblem: String?
+  /// Shareable details of the failed check, while its problem shows.
+  private(set) var serverDetails: String?
+  /// The guide to leaving Sure's API outside a sign-in gateway, shown only
+  /// when the check met one.
+  private(set) var serverGuide: URL?
+  /// Moves on with every check, address change and close, so a check that
+  /// ends after any of them is dropped instead of shown or recorded.
+  private var serverCheckID = 0
   /// What the server last checked offers besides a password and a passkey.
   private(set) var providers: [SSOProvider] = []
   private(set) var importPhase = ImportPhase.idle
@@ -175,20 +189,74 @@ final class SetupStore {
 
   func submitServer(_ address: String) async {
     guard step == .server, !isBusy else { return }
+    serverCheckID += 1
+    let checkID = serverCheckID
     isBusy = true
     serverProblem = nil
-    let found = await environment.serverProviders(address)
+    serverDetails = nil
+    serverGuide = nil
+    let check = await environment.checkServer(address)
+    guard checkID == serverCheckID else { return }
     isBusy = false
     guard step == .server else { return }
-    if let found {
+    environment.recordServerCheck(check.report)
+    if let found = check.providers {
       providers = found
       step = .signIn
-    } else {
-      serverProblem = String(localized: "No Sure server answered at that address.")
+    } else if let failure = check.report.failure, failure != .cancelled {
+      serverProblem = Self.problem(failure, httpStatus: check.report.httpStatus)
+      serverDetails = environment.troubleshootingDetails()
+      if failure == .signInGateway { serverGuide = InterceptedAnswer.setupGuideURL }
     }
   }
 
-  func serverAddressChanged() { serverProblem = nil }
+  func serverAddressChanged() {
+    dropServerCheck()
+    serverProblem = nil
+    serverDetails = nil
+    serverGuide = nil
+  }
+
+  /// Setup is closing: a check still running is not shown or recorded.
+  func close() { dropServerCheck() }
+
+  private func dropServerCheck() {
+    guard isBusy, step == .server else { return }
+    serverCheckID += 1
+    isBusy = false
+  }
+
+  /// Why no server answered, in words that say what to try next.
+  static func problem(_ failure: ServerCheckFailure, httpStatus: Int?) -> String {
+    switch failure {
+    case .invalidAddress:
+      String(localized: "That isn’t a full web address. It starts with https://.")
+    case .subscription:
+      String(localized: "Your subscription couldn’t be confirmed, so the app can’t reach this server. Try again.")
+    case .offline:
+      String(localized: "This device is offline. Connect to the internet and try again.")
+    case .hostNotFound:
+      String(localized: "No server has that address. Check the spelling, and that Tailscale or your VPN is on if you use one.")
+    case .cannotConnect:
+      String(localized: "The server didn’t accept the connection. Check that Sure is running, and that Tailscale or your VPN is on if you use one.")
+    case .timedOut:
+      String(localized: "The server took too long to answer. A new Tailscale or self-hosted address can be slow the first time, so try again.")
+    case .certificate:
+      String(localized: "The server’s HTTPS certificate isn’t trusted on this device.")
+    case .serverError:
+      if let httpStatus {
+        String(localized: "Something answered, but with an error (HTTP \(httpStatus)). Check that Sure is running.")
+      } else {
+        String(localized: "Something answered, but with an error. Check that Sure is running.")
+      }
+    case .signInGateway:
+      InterceptedAnswer.signInGateway.message
+    case .movedAddress:
+      InterceptedAnswer.movedAddress.message
+    case .cancelled, .unknown:
+      String(localized: "No Sure server answered at that address.")
+    }
+  }
 
   /// Sign-in asked for, or stopped asking for, a second factor.
   func secondFactorRequired(_ required: Bool) {

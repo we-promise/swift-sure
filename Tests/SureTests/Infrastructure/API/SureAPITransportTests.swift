@@ -394,6 +394,72 @@ struct SureAPITransportTests {
     }
   }
 
+  @Test("A gateway's 401 is not taken for Sure rejecting the credentials")
+  func gatewayUnauthorized() async throws {
+    let stub = HTTPDataTransportStub([
+      try .http(json: "<html>Sign in</html>", status: 401, headers: ["Content-Type": "text/html"])
+    ])
+    let context = try SureRequestContext(
+      baseURL: #require(URL(string: "https://sure.example")), authorization: .bearer("access"))
+    let repository = RefreshCredentialRepository(session: try StoredOAuthSession(
+      serverURL: context.baseURL,
+      credentials: StoredOAuthCredentials(accessToken: "access", refreshToken: "refresh"),
+      isVerified: true))
+    let session = SureSession(context: context)
+    let transport = SureAPITransport(
+      session: session, dataTransport: stub,
+      unauthorizedRecovery: OAuthRefreshCoordinator(
+        session: session, credentials: repository,
+        tokenRefresher: FixedOAuthTokenRefresher(
+          tokens: PasskeyOAuthTokens(accessToken: "must-not", refreshToken: "be-used"))))
+
+    await #expect(throws: SureAPIError.intercepted(.signInGateway)) {
+      let _: ValueResponse = try await transport.send(APIRequest(method: .get, pathComponents: ["api", "v1", "items"]))
+    }
+    #expect(await stub.requests().count == 1)
+    #expect(repository.credentials?.accessToken == "access")
+  }
+
+  @Test("A redirect away from Sure is reported, and a documented one is not")
+  func redirects() async throws {
+    let gateway = HTTPDataTransportStub([
+      try .http(status: 302, headers: ["Location": "https://auth.example.com/?rd=x"])
+    ])
+    await #expect(throws: SureAPIError.intercepted(.signInGateway)) {
+      let _: ValueResponse = try await makeTransport(stub: gateway)
+        .send(APIRequest(method: .get, pathComponents: ["api", "v1", "items"]))
+    }
+
+    let documented = HTTPDataTransportStub([
+      try .http(json: #"{"value":"https://files.example/export.zip"}"#, status: 302,
+                headers: ["Location": "https://files.example/export.zip", "Content-Type": "text/html"])
+    ])
+    let response: ValueResponse = try await makeTransport(stub: documented)
+      .send(APIRequest(method: .get, pathComponents: ["api", "v1", "exports"], expectedStatusCodes: [302]))
+    #expect(response.value == "https://files.example/export.zip")
+  }
+
+  @Test("A refresh stopped by a gateway says so instead of asking to sign in again")
+  func gatewayDuringRefresh() async throws {
+    let stub = HTTPDataTransportStub([try .http(fixture: "error-unauthorized", status: 401)])
+    let context = try SureRequestContext(
+      baseURL: #require(URL(string: "https://sure.example")), authorization: .bearer("expired-access"))
+    let repository = RefreshCredentialRepository(session: try StoredOAuthSession(
+      serverURL: context.baseURL,
+      credentials: StoredOAuthCredentials(accessToken: "expired-access", refreshToken: "refresh"),
+      isVerified: true))
+    let session = SureSession(context: context)
+    let transport = SureAPITransport(
+      session: session, dataTransport: stub,
+      unauthorizedRecovery: OAuthRefreshCoordinator(
+        session: session, credentials: repository, tokenRefresher: GatewayOAuthTokenRefresher()))
+
+    await #expect(throws: SureAPIError.intercepted(.signInGateway)) {
+      let _: ValueResponse = try await transport.send(APIRequest(method: .get, pathComponents: ["api", "v1", "items"]))
+    }
+    #expect(repository.credentials?.refreshToken == "refresh")
+  }
+
   private func makeTransport(stub: HTTPDataTransportStub) -> SureAPITransport {
     SureAPITransport(
       baseURL: URL(string: "https://sure.example")!,
@@ -455,6 +521,16 @@ private final class RefreshCredentialRepository: CredentialRepository, @unchecke
 
   func replaceSession(_ session: StoredAuthenticatedSession?) throws {
     lock.withLock { storedSession = StoredCredentialSnapshot(session: session).oauthSession }
+  }
+}
+
+private struct GatewayOAuthTokenRefresher: OAuthTokenRefreshing {
+  func refresh(
+    refreshToken: String,
+    serverURL: String,
+    source: OAuthTokenSource
+  ) async throws -> PasskeyOAuthTokens {
+    throw PasskeyOAuthError.intercepted(.signInGateway)
   }
 }
 

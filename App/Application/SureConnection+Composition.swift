@@ -11,6 +11,7 @@ extension SureConnection {
     endCredentialChange: @escaping () async -> Void,
     lifecycle: any SureConnectionLifecycleHandling,
     accessGate: BackendAccessGate = BackendAccessGate(),
+    recorder: (any ConnectionEventRecording)? = nil,
     makeConnectionID: @escaping () -> UUID = { UUID() },
     waitForAuthenticationDeadline: @escaping @Sendable () async throws -> Void = {
       try await Task.sleep(for: .seconds(180))
@@ -21,9 +22,11 @@ extension SureConnection {
       beginCredentialChange: beginCredentialChange, endCredentialChange: endCredentialChange,
       lifecycle: lifecycle, gate: accessGate,
       revokeToken: { token, server in await oauth.revoke(token: token, serverURL: server) })
-    self.init(initialState: initialState, authentication: AuthenticationCoordinator(
+    let authentication = AuthenticationCoordinator(
       connection: committed, oauth: oauth, mobile: mobileSSO, gate: accessGate,
       initializationError: initialState.initializationError, makeConnectionID: makeConnectionID,
-      waitForDeadline: waitForAuthenticationDeadline))
+      waitForDeadline: waitForAuthenticationDeadline)
+    authentication.recorder = recorder
+    self.init(initialState: initialState, authentication: authentication)
   }
 }

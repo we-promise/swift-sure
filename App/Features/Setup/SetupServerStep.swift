@@ -27,19 +27,44 @@ struct SetupServerStep: View {
             .setupField(isFocused: isFocused)
             .accessibilityHint("The HTTPS address of your Sure server")
           if let problem = store.serverProblem { SetupProblem(message: problem) }
+          if let guide = store.serverGuide {
+            Link("Open the setup guide", destination: guide)
+              .font(SureTheme.small)
+              .foregroundStyle(SetupPalette.ink)
+              .underline()
+              .frame(maxWidth: .infinity, alignment: .leading)
+              .accessibilityHint("Shows which paths to leave outside the sign-in gateway")
+          }
         }
       },
       actions: {
         SetupPrimaryButton(title: "Continue", isBusy: store.isBusy, action: submit)
-          .disabled(!connection.canSignInWithPasskey || store.isBusy)
+          .disabled(!hasAddress || store.isBusy)
+        if let details = store.serverDetails {
+          ShareLink(item: details) {
+            Text("Share details")
+              .font(SureTheme.body)
+              .foregroundStyle(SetupPalette.ink.opacity(0.7))
+              .frame(maxWidth: .infinity, minHeight: 48)
+              .contentShape(.rect)
+          }
+          .buttonStyle(.plain)
+          .accessibilityHint("Shares what the check found, without the address, for a bug report")
+        }
       }
     )
     .onChange(of: connection.serverURL) { store.serverAddressChanged() }
     .onAppear { if connection.serverURL.isEmpty { isFocused = true } }
   }
 
+  /// Any address goes to the check, which says what is wrong with one that
+  /// is not a full HTTPS address rather than leaving Continue greyed out.
+  private var hasAddress: Bool {
+    !connection.serverURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+  }
+
   private func submit() {
-    guard connection.canSignInWithPasskey else { return }
+    guard hasAddress else { return }
     Task { await store.submitServer(connection.serverURL) }
   }
 }

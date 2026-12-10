@@ -496,10 +496,20 @@ private struct FixtureSetup: View {
       "subscribe": .subscribe, "server": .server, "sign-in": .signIn, "code": .secondFactor,
       "wallet": .wallet, "wallet-check": .walletCheck, "alerts": .notifications
     ]
+    // "server-gateway" and "server-moved" answer the server check as a
+    // forward-auth proxy in front of Sure would.
+    let failure: ServerCheckFailure? = ["server-gateway": .signInGateway, "server-moved": .movedAddress][step]
     _store = State(initialValue: SetupStore(path: .server, environment: .init(
       hasAccess: { step != "subscribe" }, isSignedIn: { false },
-      serverProviders: { _ in
-        [SSOProvider(rawValue: "authentik", label: "Sign in with Authentik", strategy: "openid_connect")]
+      checkServer: { _ in
+        if let failure {
+          return ServerCheck(providers: nil, report: ServerCheckReport(
+            failure: failure, httpStatus: 302, attempts: 1, duration: .zero))
+        }
+        return ServerCheck(
+          providers: [SSOProvider(rawValue: "authentik", label: "Sign in with Authentik", strategy: "openid_connect")],
+          report: ServerCheckReport(attempts: 1, duration: .zero)
+        )
       },
       walletCanBeAsked: { true },
       walletAccounts: { ["Apple Card", "Apple Cash", "Savings"] },

@@ -409,6 +409,8 @@ private extension DiagnosticWalletFailure {
       case .rejected: .rejected
       case .server: .server
       case .tooLarge: .tooLarge
+      case .intercepted(.signInGateway): .signInGateway
+      case .intercepted(.movedAddress): .movedAddress
       }
       return
     }
@@ -439,6 +441,8 @@ private extension DiagnosticWalletFailure {
     case .rateLimited: .rateLimited
     case .server: .server
     case .persistence: .persistence
+    case .signInGateway: .signInGateway
+    case .movedAddress: .movedAddress
     case .cancelled, .cleanup, .unknown: .unknown
     }
   }

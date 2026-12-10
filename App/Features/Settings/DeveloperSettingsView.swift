@@ -6,6 +6,7 @@ import SwiftUI
 /// Starting over is Log Out, which brings first run back.
 struct DeveloperSettingsView: View {
   var buildDetails: TelemetryBuildDetails
+  @Environment(\.connectionTroubleshooting) private var troubleshooting
   @AppStorage(WalletOnlyAccess.storageKey) private var walletOnlyIsOpen = false
 
   var body: some View {
@@ -19,6 +20,33 @@ struct DeveloperSettingsView: View {
         )
       }
       SettingsNote("Wallet access already given is not affected.")
+      if let troubleshooting {
+        MoreSection(title: "Connection") {
+          if troubleshooting.hasDetails {
+            Text(troubleshooting.details)
+              .font(.footnote.monospaced())
+              .foregroundStyle(SureTheme.text)
+              .textSelection(.enabled)
+              .frame(maxWidth: .infinity, alignment: .leading)
+              .padding(.horizontal, 16)
+              .padding(.vertical, 12)
+              .accessibilityIdentifier("connection-details")
+            ShareLink(item: troubleshooting.details) {
+              DestinationRow(title: "Share details", detail: "To paste into a bug report", systemImage: "square.and.arrow.up")
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Share connection details")
+          } else {
+            Text("No server check or sign-in since the app opened.")
+              .font(SureTheme.body)
+              .foregroundStyle(SureTheme.muted)
+              .frame(maxWidth: .infinity, alignment: .leading)
+              .padding(.horizontal, 16)
+              .padding(.vertical, 12)
+          }
+        }
+        SettingsNote("The last server check and sign-in since the app opened. Never the address, an email or a password.")
+      }
       #if DEBUG
       MoreSection(title: "Build keys") {
         buildSetting("PostHog project token", value: buildDetails.postHogProjectToken,

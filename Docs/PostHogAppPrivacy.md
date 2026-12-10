@@ -10,8 +10,12 @@ App Privacy page: https://appstoreconnect.apple.com/apps/6804843427/distribution
 
 The app captures `app_opened`, PostHog’s standard `$screen` event, and the
 app-initiated FinanceKit sync events `financekit_sync_started`,
-`financekit_sync_succeeded`, and `financekit_sync_failed`. The sync events
-carry only their fixed event names in the app-defined payload. A screen event
+`financekit_sync_succeeded`, and `financekit_sync_failed`, and the connection
+events `server_check_succeeded`, `server_check_failed`, `sign_in_succeeded` and
+`sign_in_failed`. The sync events carry only their fixed event names in the
+app-defined payload. The connection events carry only fixed categories: the
+sign-in method, whether the server is the public demo, and why a check or
+sign-in failed. Never the address. A screen event
 has one app-defined property, a fixed `$screen_name`. PostHog adds an
 installation-scoped anonymous ID, session metadata, and standard app/device
 metadata (including app version, OS, model, screen dimensions, locale/time zone,

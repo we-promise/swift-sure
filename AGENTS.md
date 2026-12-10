@@ -203,6 +203,12 @@ protocols are for meaningful seams and alternate implementations.
 - Treat the configured server as untrusted input. Validate its URL and do not
   weaken TLS behavior silently. Any development-only exception must be explicit
   and unavailable in release builds.
+- Sure traffic follows a redirect only on the origin it asked
+  (`SureRedirectPolicy`); export downloads alone use their own sessions. An
+  answer from something in front of Sure (a redirect away, a login page, a
+  proxy's 407) is an `InterceptedAnswer`, checked before a 401 starts a token
+  refresh, and reported as a sign-in gateway or a moved address. See
+  `Docs/ReverseProxies.md`.
 - Preserve cancellation. Do not implement polling with blocking sleeps, and
   bound retry attempts with testable policy.
 
@@ -457,7 +463,8 @@ protocols are for meaningful seams and alternate implementations.
   icon), Privacy (the usage analytics and crash report switches) and
   Developer; then Log Out. Log Out erases what the app saved, so first run
   starts again from its first screen; there is no separate reset.
-  Developer holds early-access switches and, in Debug, the build keys. It shows only in Debug and
+  Developer holds early-access switches, the shareable connection details
+  (`ConnectionTroubleshooting`) and, in Debug, the build keys. It shows only in Debug and
   TestFlight builds (`PrereleaseBuild`, `\.showsDeveloperSettings`); never
   put a tester tool anywhere else. Wallet sync is in Accounts, with the
   accounts it sends.

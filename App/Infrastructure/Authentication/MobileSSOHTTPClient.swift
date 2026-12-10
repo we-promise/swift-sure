@@ -173,11 +173,16 @@ actor MobileSSOHTTPClient {
       throw CancellationError()
     } catch let error as URLError where error.code == .cancelled {
       throw CancellationError()
+    } catch let error as URLError where error.code == .timedOut {
+      throw MobileSSOError.timedOut
     } catch {
       throw MobileSSOError.transport
     }
     guard let response = response as? HTTPURLResponse else {
       throw MobileSSOError.invalidCallback
+    }
+    if let intercepted = InterceptedAnswer(response, requestURL: request.url) {
+      throw MobileSSOError.intercepted(intercepted)
     }
     guard 200..<300 ~= response.statusCode else {
       if let documented = failure(response.statusCode, data) { throw documented }
