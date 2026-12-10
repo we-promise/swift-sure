@@ -718,6 +718,29 @@ struct SureConnectionTests {
     #expect(harness.connection.status == .notConnected)
   }
 
+  @Test("A Log Out counts as finished only after its app data reset, even when cleanup fails",
+    arguments: [false, true])
+  func logoutCompletesAfterReset(cleanupFails: Bool) async {
+    let lifecycle = ConnectionLifecycleSpy()
+    if cleanupFails { lifecycle.dataCleanupFailure = .cleanup }
+    let harness = makeHarness(context: nil, lifecycle: lifecycle)
+    var countDuringReset: Int?
+    var signedOutDuringReset: Bool?
+    lifecycle.onDidLogOut = {
+      countDuringReset = harness.connection.completedLogOuts
+      signedOutDuringReset = harness.connection.isSignedOut
+    }
+    #expect(harness.connection.completedLogOuts == 0)
+
+    await harness.connection.logOut()
+
+    // isSignedOut is already true while the reset runs, so first run must not
+    // be rebuilt from it; completedLogOuts moves only afterwards.
+    #expect(signedOutDuringReset == true)
+    #expect(countDuringReset == 0)
+    #expect(harness.connection.completedLogOuts == 1)
+  }
+
   // MARK: New accounts and single sign-on onboarding
 
   @Test("Sign-up commits the new account's tokens like any mobile sign-in")
@@ -1195,8 +1218,11 @@ private final class ConnectionLifecycleSpy: SureConnectionLifecycleHandling {
     events.append("prepareForLogout")
   }
 
+  var onDidLogOut: (() -> Void)?
+
   func didLogOut() {
     events.append("didLogOut")
+    onDidLogOut?()
   }
 
   func waitUntilConnectionPreparationStarted() async {

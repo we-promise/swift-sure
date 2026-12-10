@@ -72,13 +72,12 @@ struct ApplicationView: View {
         }
       }
     }
-    .onChange(of: connection.isSignedOut) { wasSignedOut, isSignedOut in
-      // Log Out (or deleting the account) starts first run again, even when
-      // part of the cleanup fails: the session is gone either way, and the
-      // failure stays on the Server row. A failed sign-in does not flip this.
-      if !wasSignedOut && isSignedOut {
-        firstRun = assembly.makeFirstRun(afterLogOut: true)
-      }
+    .onChange(of: connection.completedLogOuts) {
+      // Log Out (or deleting the account) starts first run again once its
+      // app data reset has run, even when part of the cleanup failed: the
+      // session is gone either way, and the failure stays on the Server row.
+      // Building earlier would read preferences the reset is about to clear.
+      firstRun = assembly.makeFirstRun(afterLogOut: true)
     }
     .onChange(of: services.subscriptionAccess.hasAccess, initial: true) { _, allowed in
       assembly.backendAccessChanged(allowed)

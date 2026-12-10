@@ -26,6 +26,10 @@ final class SureConnection {
   var inviteCode = ""
   private(set) var requiresSecondFactor = false
   private(set) var secondFactorRejected = false
+  /// Counts Log Outs that have finished, including their app data reset, even
+  /// when part of the cleanup failed. First run is rebuilt from this, not from
+  /// `isSignedOut`, which turns true before the reset has run.
+  private(set) var completedLogOuts = 0
   let authentication: any ConnectionAuthenticating
 
   init(initialState: SureConnectionInitialState, authentication: any ConnectionAuthenticating) {
@@ -199,6 +203,7 @@ final class SureConnection {
     clearAccountDrafts()
     await authentication.logOut()
     serverURL = ""
+    completedLogOuts += 1
   }
 
   private func signIn(_ method: AuthenticationMethod) async {

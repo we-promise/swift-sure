@@ -34,7 +34,7 @@ struct PrivacySettingsView: View {
           .accessibilityHint("Allow Sure to send crash reports and app diagnostics to Sentry.")
         }
       }
-      SettingsNote("Both carry the app version and device model. Neither ever carries amounts, accounts, transactions, your Sure server’s address, credentials or conversations. No screenshots, recordings or network addresses are collected. Either can be turned off at any time.")
+      SettingsNote("Both carry the app version and device model. Neither ever carries amounts, accounts, transactions, your Sure server’s address, credentials or conversations. Neither takes screenshots or recordings. PostHog keeps the network address each event comes from and works out a rough location from it. Either can be turned off at any time.")
     }
   }
 }
