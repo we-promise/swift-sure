@@ -6,6 +6,7 @@ import SwiftUI
 /// stays away.
 struct CashFlowCard: View {
   var data: FinanceDataStore
+  @State private var exploring = false
 
   var body: some View {
     if let summary = data.currentSummary {
@@ -16,15 +17,31 @@ struct CashFlowCard: View {
   }
 
   private func card(@ViewBuilder _ content: () -> some View) -> some View {
-    VStack(alignment: .leading, spacing: 12) {
-      Text("Cash flow")
-        .font(SureTheme.section)
-        .foregroundStyle(SureTheme.text)
-        .accessibilityAddTraits(.isHeader)
+    let graph = data.currentSummary?.sankey.flatMap { $0.nodes.isEmpty ? nil : $0 }
+    return VStack(alignment: .leading, spacing: 12) {
+      HStack(spacing: 0) {
+        Text("Cash flow")
+          .font(SureTheme.section)
+          .foregroundStyle(SureTheme.text)
+          .accessibilityAddTraits(.isHeader)
+        Spacer(minLength: 8)
+        if graph != nil {
+          Button("Explore full screen", systemImage: "arrow.up.left.and.arrow.down.right") { exploring = true }
+            .buttonStyle(IconButtonStyle())
+            // The button keeps its 44pt target; the row gives the extra back.
+            .padding(.vertical, -8)
+            .padding(.trailing, -12)
+        }
+      }
       content()
     }
     .frame(maxWidth: .infinity, alignment: .leading)
     .cardSurface()
+    .fullScreenCover(isPresented: $exploring) {
+      if let graph {
+        CashFlowExplorerView(graph: graph, monthLabel: data.reportingPeriodLabel)
+      }
+    }
   }
 
   @ViewBuilder

@@ -52,6 +52,30 @@ final class HomeAndPlanUITests: XCTestCase {
     XCTAssertTrue(app.buttons["Groceries, Spending, $312.40"].waitForExistence(timeout: 5))
   }
 
+  func testCashFlowExplorerZoomsIntoSubcategories() {
+    let app = launch("home")
+
+    let explore = app.buttons["Explore full screen"]
+    XCTAssertTrue(app.staticTexts["Home"].waitForExistence(timeout: 10))
+    for _ in 0..<4 where !explore.isHittable { app.swipeUp() }
+    explore.tap()
+
+    // On a phone the month fits at 1× without subcategories; zooming in
+    // makes room for them.
+    XCTAssertTrue(app.buttons["Groceries, Spending, $312.40"].waitForExistence(timeout: 5))
+    XCTAssertFalse(app.buttons["Fit to screen"].isEnabled)
+    app.buttons["Zoom in"].tap()
+    XCTAssertTrue(app.buttons["Fit to screen"].isEnabled)
+    app.buttons["Zoom in"].tap()
+    let rent = app.buttons["Rent, Spending, $1,200.00"]
+    XCTAssertTrue(rent.waitForExistence(timeout: 5))
+    rent.tap()
+    XCTAssertTrue(app.staticTexts["85.7% of Housing"].waitForExistence(timeout: 5))
+
+    app.buttons["Done"].tap()
+    XCTAssertTrue(explore.waitForExistence(timeout: 5))
+  }
+
   func testMoreOpensAccounts() {
     let app = launch("more")
 

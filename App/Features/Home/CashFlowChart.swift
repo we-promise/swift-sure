@@ -14,8 +14,17 @@ import SwiftUI
 /// subcategories, which open from the category instead; only when even that
 /// does not fit, as with very large text, does the chart scroll sideways,
 /// in a strip that does not change tabs.
+///
+/// Given a zoom, it is the full-screen explorer (`CashFlowExplorerView`):
+/// always every subcategory, filling the screen, moved around by dragging
+/// in any direction and zoomed by pinching. Zooming lays the chart out
+/// again at the larger size, so text stays sharp and labels gain room.
 struct CashFlowChart: View {
   let graph: CashFlowGraph
+  /// Set only in the explorer; 1 fits the screen.
+  var zoom: Binding<CGFloat>? = nil
+
+  static let zoomRange: ClosedRange<CGFloat> = 1...4
 
   @ScaledMetric(relativeTo: .caption) private var labelWidth: CGFloat = 84
   @ScaledMetric(relativeTo: .caption) private var labelHeight: CGFloat = 34
@@ -24,6 +33,10 @@ struct CashFlowChart: View {
   /// The category opened into its subcategories, if any.
   @State private var openedID: String?
   @State private var selectedID: String?
+  @State private var viewport: CGSize = .zero
+  @State private var scrollGeometry: ScrollGeometry?
+  @State private var scrollPosition = ScrollPosition()
+  @GestureState private var pinch: CGFloat = 1
 
   var body: some View {
     VStack(alignment: .leading, spacing: 12) {
@@ -32,14 +45,16 @@ struct CashFlowChart: View {
           .buttonStyle(PillButtonStyle())
           .accessibilityHint("Shows every category again")
       }
-      chart
-        .id(openedID)
-        .transition(.opacity)
+      Group {
+        if zoom != nil { explorerChart } else { chart }
+      }
+      .id(openedID)
+      .transition(.opacity)
       if let selected = selectedNode {
         detail(for: selected)
           .transition(.opacity)
       } else {
-        Text(openedNode == nil ? "Tap a category to follow its money." : "Tap a subcategory for its share.")
+        Text(hint)
           .font(SureTheme.small)
           .foregroundStyle(SureTheme.muted)
           .accessibilityHidden(true)
@@ -73,12 +88,73 @@ struct CashFlowChart: View {
     .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
   }
 
+  /// The explorer: the chart fills what the screen leaves it, times the zoom,
+  /// inside a view that scrolls both ways.
+  private var explorerChart: some View {
+    let part = shownPart
+    let shape = SankeyLayout.shape(of: part)
+    let scale = explorerScale
+    // At 1× the chart fills what is visible of the scroll view, which on a
+    // Duo excludes the toolbar's side strip. Zooming in lays it out again
+    // wider, so subcategories appear once there is room for their labels.
+    let size = CGSize(width: max(requiredWidth(part), viewport.width * scale),
+      height: max(SankeyLayout.height(rows: shape.rows, labelHeight: labelHeight), viewport.height) * scale)
+    return ScrollView([.horizontal, .vertical]) {
+      if viewport != .zero {
+        diagram(part, size: size)
+      }
+    }
+    .scrollPosition($scrollPosition)
+    .defaultScrollAnchor(.topLeading)
+    .scrollIndicators(.visible)
+    .onScrollGeometryChange(for: ScrollGeometry.self) { $0 } action: { _, geometry in
+      scrollGeometry = geometry
+      viewport = CGSize(
+        width: geometry.containerSize.width - geometry.contentInsets.leading - geometry.contentInsets.trailing,
+        height: geometry.containerSize.height - geometry.contentInsets.top - geometry.contentInsets.bottom)
+    }
+    // Zooming keeps the middle of what is on screen in the middle.
+    .onChange(of: scale) { old, new in
+      guard let scrollGeometry, old > 0 else { return }
+      let half = CGSize(width: scrollGeometry.containerSize.width / 2, height: scrollGeometry.containerSize.height / 2)
+      let center = CGPoint(x: scrollGeometry.contentOffset.x + half.width, y: scrollGeometry.contentOffset.y + half.height)
+      let ratio = new / old
+      scrollPosition.scrollTo(point: CGPoint(x: max(0, center.x * ratio - half.width),
+        y: max(0, center.y * ratio - half.height)))
+    }
+    .simultaneousGesture(
+      MagnifyGesture()
+        .updating($pinch) { value, pinch, _ in pinch = value.magnification }
+        .onEnded { value in
+          guard let zoom else { return }
+          zoom.wrappedValue = min(max(zoom.wrappedValue * value.magnification, Self.zoomRange.lowerBound),
+            Self.zoomRange.upperBound)
+        }
+    )
+    .frame(maxHeight: .infinity)
+  }
+
+  private var hint: LocalizedStringKey {
+    switch (zoom != nil, openedNode != nil) {
+    case (true, false): "Pinch to zoom, drag to move. Tap a category to follow its money."
+    case (true, true): "Pinch to zoom, drag to move. Tap a subcategory for its share."
+    case (false, false): "Tap a category to follow its money."
+    case (false, true): "Tap a subcategory for its share."
+    }
+  }
+
+  private var explorerScale: CGFloat {
+    min(max((zoom?.wrappedValue ?? 1) * pinch, Self.zoomRange.lowerBound), Self.zoomRange.upperBound)
+  }
+
   /// What is drawn now: an opened category, or the month, without
-  /// subcategories when the card is too narrow for them.
+  /// subcategories when the card, or the explorer at its zoom, is too
+  /// narrow for them.
   private var shownPart: SankeyPart {
     if let openedID, let part = SankeyPart.category(openedID, in: graph) { return part }
     let whole = SankeyPart(graph)
-    guard width > 0, requiredWidth(whole) > width, let topLevel = SankeyPart.topLevel(of: graph) else {
+    let room = zoom == nil ? width : viewport.width * explorerScale
+    guard room > 0, requiredWidth(whole) > room, let topLevel = SankeyPart.topLevel(of: graph) else {
       return whole
     }
     return topLevel
