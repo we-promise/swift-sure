@@ -64,11 +64,6 @@ struct CashFlowChart: View {
       } else if let selected = selectedNode {
         detail(for: selected)
           .transition(.opacity)
-      } else {
-        Text(hint)
-          .font(SureTheme.small)
-          .foregroundStyle(SureTheme.muted)
-          .accessibilityHidden(true)
       }
     }
     .sensoryFeedback(.selection, trigger: selectedID)
@@ -201,10 +196,6 @@ struct CashFlowChart: View {
         }
     )
     .frame(maxHeight: .infinity)
-  }
-
-  private var hint: LocalizedStringKey {
-    openedNode == nil ? "Tap a category to follow its money." : "Tap a subcategory for its share."
   }
 
   /// The explorer's zoom, with a pinch in progress applied.
