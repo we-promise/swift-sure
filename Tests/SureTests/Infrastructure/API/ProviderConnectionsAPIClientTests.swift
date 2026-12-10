@@ -19,6 +19,8 @@ struct ProviderConnectionsAPIClientTests {
     #expect(healthy.linkedAccountCount == 3)
     #expect(healthy.lastSyncedAt == Date(timeIntervalSince1970: 1_789_354_800))
     #expect(healthy.health == .ok)
+    #expect(healthy.accountIDs == [id("a001"), id("a002")])
+    #expect(!healthy.isPendingAccountSetup)
     // A failed sync keeps the last time one finished.
     #expect(connections[1].health == .failed)
     #expect(connections[1].lastSyncedAt == Date(timeIntervalSince1970: 1_789_115_400))
@@ -27,10 +29,28 @@ struct ProviderConnectionsAPIClientTests {
     #expect(connections[2].health == .needsReconnect)
     #expect(connections[2].name == "Lunch Flow")
     #expect(connections[2].lastSyncedAt == nil)
+    #expect(connections[2].isPendingAccountSetup)
+    #expect(connections[2].accountIDs == [])
 
     let request = try #require(await stub.requests().first)
     #expect(request.httpMethod == "GET")
     #expect(request.url?.path == "/api/v1/provider_connections")
+  }
+
+  @Test("A server from before linked_account_ids still decodes, and names no accounts")
+  func withoutAccountIDs() async throws {
+    let stub = HTTPDataTransportStub([try .http(fixture: "provider-connections-without-account-ids")])
+    let connection = try #require(try await ProviderConnectionsAPIClient(transport: transport(stub)).fetchAll().first)
+    #expect(connection.accountIDs == nil)
+    #expect(connection.linkedAccountCount == 3)
+  }
+
+  @Test("An account ID that is not a UUID fails the read instead of being dropped")
+  func malformedAccountIDs() async throws {
+    let stub = HTTPDataTransportStub([try .http(fixture: "provider-connections-malformed-account-ids")])
+    await #expect(throws: (any Error).self) {
+      try await ProviderConnectionsAPIClient(transport: transport(stub)).fetchAll()
+    }
   }
 
   @Test("No connections is an empty list")

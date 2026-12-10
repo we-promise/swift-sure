@@ -13,6 +13,7 @@ struct ProviderConnectionDTO: Decodable {
   var status: String?
   var requiresUpdate: Bool?
   var scheduledForDeletion: Bool?
+  var pendingAccountSetup: Bool?
   var institution: InstitutionDTO
   var accounts: AccountsDTO
   var sync: SyncDTO
@@ -24,10 +25,14 @@ struct ProviderConnectionDTO: Decodable {
   struct AccountsDTO: Decodable {
     var totalCount: Int
     var linkedCount: Int
+    /// Required upstream once added (we-promise/sure#6209); optional here so
+    /// a server from before it still decodes, and its accounts show no time.
+    var linkedAccountIDs: [UUID]?
 
     enum CodingKeys: String, CodingKey {
       case totalCount = "total_count"
       case linkedCount = "linked_count"
+      case linkedAccountIDs = "linked_account_ids"
     }
   }
 
@@ -50,5 +55,6 @@ struct ProviderConnectionDTO: Decodable {
     case id, provider, name, status, institution, accounts, sync
     case requiresUpdate = "requires_update"
     case scheduledForDeletion = "scheduled_for_deletion"
+    case pendingAccountSetup = "pending_account_setup"
   }
 }
