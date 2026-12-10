@@ -1,4 +1,3 @@
-#if os(iOS)
 import SwiftUI
 
 /// The field the Search toolbar button opens, pinned above the screen's
@@ -56,4 +55,3 @@ struct SearchField: View {
     .onAppear { isFocused.wrappedValue = true }
   }
 }
-#endif

@@ -14,6 +14,7 @@ struct TransactionDetail: Equatable, Sendable {
   var categoryID: UUID?
   /// The merchant, when the transaction's title is something else.
   var merchantName: String?
+  var merchantLogoURL: URL? = nil
   /// The bank's own line for the transaction, when the title is the merchant.
   var statementDescription: String?
   var notes: String?

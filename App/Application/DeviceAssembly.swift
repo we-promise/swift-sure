@@ -37,7 +37,6 @@ struct DeviceAssembly {
       storage: LiveNotificationStateStore(),
       environment: { .current }
     )
-    #if os(iOS)
     let watchSequence = WatchSnapshotSequence(defaults: .standard)
     let watchInsightsSync = WatchInsightsSync(
       transport: WatchConnectivityInsightsSender(),
@@ -47,15 +46,8 @@ struct DeviceAssembly {
     let syncInsights: ([BackendInsight]) -> Void = { insights in
       watchInsightsSync.send(insights)
     }
-    #else
-    let syncInsights: ([BackendInsight]) -> Void = { _ in }
-    #endif
     notifications = notificationManager
     self.syncInsights = syncInsights
-    #if os(iOS)
     activate = { watchInsightsSync.activate() }
-    #else
-    activate = {}
-    #endif
   }
 }

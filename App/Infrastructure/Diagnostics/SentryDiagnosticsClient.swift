@@ -1,4 +1,3 @@
-#if os(iOS)
 import Sentry
 
 @MainActor
@@ -104,4 +103,3 @@ final class SentryDiagnosticsClient: DiagnosticsClient {
     SentrySDK.close()
   }
 }
-#endif

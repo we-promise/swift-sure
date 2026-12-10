@@ -16,7 +16,6 @@ struct AppearanceSettingsView: View {
         .accessibilityHint("Blurs every amount in the app")
       }
       SettingsNote("The eye in Home’s top bar does the same.")
-      #if os(iOS)
       if AppIconSwitcher.supportsAlternateIcons {
         MoreSection(title: "App icon") {
           NavigationLink {
@@ -27,7 +26,6 @@ struct AppearanceSettingsView: View {
           .accessibilityLabel("App icon")
         }
       }
-      #endif
     }
   }
 }

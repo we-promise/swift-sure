@@ -94,9 +94,7 @@ struct BillDetailView: View {
     }
     .screenBackground()
     .navigationTitle(bill.isIncome ? "Money in" : "Bill")
-    #if os(iOS)
     .navigationBarTitleDisplayMode(.inline)
-    #endif
     .toolbar {
       if bill.status != .suggested {
         ToolbarItem(placement: .primaryAction) {

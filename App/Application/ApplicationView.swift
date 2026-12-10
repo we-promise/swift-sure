@@ -55,6 +55,9 @@ struct ApplicationView: View {
     )
     .environment(\.showsDeveloperSettings, isPrerelease)
     .task { isPrerelease = await PrereleaseBuild.detect() }
+    .environment(\.merchantLogoImageCache, assembly.merchantLogos.images)
+    .environment(\.merchantLogoLoader, assembly.merchantLogos.loader)
+    .environment(\.merchantLogoGeneration, assembly.merchantLogos.generation)
     .task(id: scenePhase) {
       guard scenePhase == .active else { return }
       await finance.appleCardConnection.refresh()
@@ -63,7 +66,7 @@ struct ApplicationView: View {
       if phase == .active {
         Task {
           await services.subscriptionAccess.refresh()
-          #if os(iOS) && FINANCEKIT_ENABLED
+          #if FINANCEKIT_ENABLED
           if services.subscriptionAccess.hasAccess { await finance.financeKitSync.syncOnForeground() }
           #endif
         }
@@ -86,6 +89,9 @@ struct ApplicationView: View {
     }
     // The account is managed on a Sure server only, and starts over with the session.
     .environment(\.accountManagement, connection.connectedServerURL == nil ? nil : finance.accountManagement)
-    .onChange(of: connection.sessionGeneration) { finance.accountManagement.resetForSessionChange() }
+    .onChange(of: connection.sessionGeneration) {
+      finance.accountManagement.resetForSessionChange()
+      assembly.merchantLogos.reset()
+    }
   }
 }

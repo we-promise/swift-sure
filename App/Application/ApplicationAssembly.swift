@@ -3,6 +3,7 @@ import SureKit
 
 @MainActor
 final class ApplicationAssembly {
+  let merchantLogos: MerchantLogoAssembly
   let connection: ConnectionAssembly
   let finance: FinanceAssembly
   let notifications: NotificationManager
@@ -39,6 +40,9 @@ final class ApplicationAssembly {
     lifecycle.transactionHistoryFactories = [finance.transactionHistoryStoreFactory, finance.localTransactionHistoryStoreFactory]
     lifecycle.restoreInitialState(isExplicitlySignedOut: connection.initialState.isExplicitlySignedOut)
 
+    let merchantLogos = MerchantLogoAssembly(gate: connection.accessGate, apiSession: connection.session)
+    lifecycle.clearMerchantLogos = { [weak merchantLogos] in merchantLogos?.reset() }
+    self.merchantLogos = merchantLogos
     self.connection = connection
     self.finance = finance
     self.analytics = analytics

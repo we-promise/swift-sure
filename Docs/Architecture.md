@@ -113,3 +113,37 @@ not instantiate production services. A separate UI test executable renders
 production views with memory-only fixtures and checks source boundaries, retry,
 and accessibility descriptions on iPhone and iPad. CI runs those tests, the app
 and Watch suites/builds, and a focused SwiftLint correctness gate.
+
+## Merchant artwork
+
+Merchant `logo_url` is optional decoration. DTOs preserve absolute HTTPS URLs
+without embedded credentials or fragments, but that is not permission to fetch.
+`MerchantLogoLoader` requires the committed connection and accepts only its exact
+scheme, host, port and `/api/v1/merchants/{UUID}/logo` route below the configured
+base path. Third-party/provider/Brandfetch URLs are rejected before any transport
+call: the app must not disclose a person's IP address or merchants to an artwork
+host. No website or merchant-name lookup is performed.
+
+Every admitted request uses the committed API-key/Bearer authorizer and the
+subscription-gated transport. The session is checked again before accepting the
+response. The ephemeral URLSession has no credential store or cookies and halts
+all redirects, including same-origin redirects. The loader accepts only successful
+image responses up to 5 MiB; it does not refresh credentials on image failure.
+
+Rows and detail use `MerchantLogoTile` with the original category `SureSymbol`
+and tint while loading, on failure (including 401/403), or without eligible artwork.
+Wallet rows never request merchant artwork. Decorative images do not change the
+accessible transaction name or amount.
+
+`MerchantLogoAssembly` owns a 10 MiB memory-only HTTP cache and a separate bounded
+`MerchantLogoImageCache` of decoded 128-pixel thumbnails (10 MiB, at most 256 URLs).
+ImageIO parsing and eager thumbnail decoding run on a separate actor. Cache access
+and SwiftUI image construction stay on the main actor; cancellation and connection
+generation are checked again after decoding before insertion.
+Rows consult the decoded cache synchronously when they reappear, so scrolling does
+not clear an already loaded logo back to its fallback. The checksum-versioned URL
+is the cache key. Logout and connection changes cancel the old URLSession, clear
+both caches, and advance the rendered generation. The decoded cache rejects a
+late completion across reset so it cannot repopulate artwork from the old session.
+Neither cache is persisted. No production loader is installed in test hosts;
+UI fixtures supply local artwork and the same decoded-cache boundary.

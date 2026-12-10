@@ -195,6 +195,7 @@ private struct TransactionPayload: Codable {
     var accountName: String?
     var categoryID: UUID?
     var merchantName: String?
+    var merchantLogoURL: URL?
     var statementDescription: String?
     var notes: String?
     var tags: [String]?
@@ -222,6 +223,7 @@ private struct TransactionPayload: Codable {
       accountName: source.accountName,
       categoryID: source.categoryID,
       merchantName: source.merchantName,
+      merchantLogoURL: source.merchantLogoURL,
       statementDescription: source.statementDescription,
       notes: source.notes,
       tags: source.tags.isEmpty ? nil : source.tags,
@@ -253,6 +255,7 @@ private struct TransactionPayload: Codable {
           accountName: payload.accountName,
           categoryID: payload.categoryID,
           merchantName: payload.merchantName,
+          merchantLogoURL: payload.merchantLogoURL,
           statementDescription: payload.statementDescription,
           notes: payload.notes,
           tags: payload.tags ?? [],

@@ -28,9 +28,7 @@ struct ConnectionSettingsView: View {
     }
     .screenBackground()
     .navigationTitle("Settings")
-    #if os(iOS)
     .navigationBarTitleDisplayMode(.inline)
-    #endif
   }
 
   // MARK: Sure
@@ -92,7 +90,6 @@ struct ConnectionSettingsView: View {
         DestinationRow(title: "Appearance", detail: "Hide amounts and the app icon", systemImage: "eye")
       }
       .accessibilityLabel("Appearance")
-      #if os(iOS)
       if services.analytics != nil || services.diagnostics != nil {
         NavigationLink {
           PrivacySettingsView(analytics: services.analytics, diagnostics: services.diagnostics)
@@ -109,7 +106,6 @@ struct ConnectionSettingsView: View {
         }
         .accessibilityLabel("Developer")
       }
-      #endif
     }
   }
 

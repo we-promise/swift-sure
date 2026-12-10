@@ -18,8 +18,6 @@ struct SettingsPage<Content: View>: View {
     }
     .screenBackground()
     .navigationTitle(title)
-    #if os(iOS)
     .navigationBarTitleDisplayMode(.inline)
-    #endif
   }
 }

@@ -10,11 +10,10 @@ struct TransactionRow: View {
   var body: some View {
     let tint = Tint(name: transaction.category)
     HStack(spacing: 12) {
-      SureSymbol(transaction.symbol)
-        .foregroundStyle(tint.ink)
-        .frame(width: 40, height: 40)
-        .background(tint.background, in: .rect(cornerRadius: SureTheme.tileRadius))
-        .accessibilityHidden(true)
+      MerchantLogoTile(
+        symbol: transaction.symbol, tint: tint,
+        url: transaction.detail.source == .sure ? transaction.detail.merchantLogoURL : nil
+      )
       NameAmount {
         VStack(alignment: .leading, spacing: 2) {
           Text(transaction.merchant)

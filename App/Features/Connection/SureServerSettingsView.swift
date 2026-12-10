@@ -115,12 +115,10 @@ struct SureServerSettingsView: View {
         .foregroundStyle(SureTheme.text)
         .accessibilityLabel("Server URL")
         .accessibilityIdentifier("settings-server-url")
-        #if os(iOS)
         .keyboardType(.URL)
         .textContentType(.URL)
         .textInputAutocapitalization(.never)
         .autocorrectionDisabled()
-        #endif
     }
     .padding(.horizontal, 16)
     .padding(.vertical, 12)
@@ -173,9 +171,7 @@ struct SureServerSettingsView: View {
           .font(SureTheme.body)
           .accessibilityLabel("API key")
           .accessibilityIdentifier("settings-api-key")
-          #if os(iOS)
           .textContentType(.password)
-          #endif
           .padding(.horizontal, 14)
           .frame(minHeight: 48)
           .background(SureTheme.raised, in: .rect(cornerRadius: 12))

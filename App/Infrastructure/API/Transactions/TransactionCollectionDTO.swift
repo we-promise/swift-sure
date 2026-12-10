@@ -68,6 +68,12 @@ struct TransactionCollectionDTO: Decodable {
   struct MerchantDTO: Decodable {
     var id: UUID
     var name: String
+    var logoURL: String?
+
+    enum CodingKeys: String, CodingKey {
+      case id, name
+      case logoURL = "logo_url"
+    }
   }
 
   struct TagDTO: Decodable {

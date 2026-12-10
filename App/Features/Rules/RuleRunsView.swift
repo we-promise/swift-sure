@@ -16,9 +16,7 @@ struct RuleRunsView: View {
     }
     .screenBackground()
     .navigationTitle("Run history")
-    #if os(iOS)
     .navigationBarTitleDisplayMode(.inline)
-    #endif
     .task { await store.loadRuns(.all) }
     .refreshable { await store.loadRuns(.all) }
   }

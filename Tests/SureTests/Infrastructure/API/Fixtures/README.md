@@ -110,3 +110,11 @@ connection-detail responses for FinanceKit pin
 identity, pagination (including the endpoint's zero-page empty collection), and
 rejection of malformed account IDs. Existing authorization error fixtures cover
 failure on a later mapping page.
+
+## Merchant-logo integration candidate
+
+`transactions-page-1.json` includes the nullable merchant `logo_url` field from
+Sure candidate `1a073bf2775a39074f77c89fd8e02976ac0b36f1`. This is the draft
+integration pin recorded in `Docs/SureContractBaseline.md`, not a released main
+baseline. Other fixtures without the optional field still exercise nil decoding.
+All image URLs are synthetic; tests never download them.

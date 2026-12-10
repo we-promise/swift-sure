@@ -1,10 +1,6 @@
 import Foundation
 
-#if os(iOS)
 import UIKit
-#elseif os(macOS)
-import AppKit
-#endif
 
 @MainActor
 struct MobileDeviceInformationProvider {
@@ -43,10 +39,6 @@ struct MobileDeviceInformationProvider {
   }
 
   private var deviceName: String {
-    #if os(iOS)
     UIDevice.current.name
-    #elseif os(macOS)
-    Host.current().localizedName ?? "Mac"
-    #endif
   }
 }

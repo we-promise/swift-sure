@@ -4,4 +4,5 @@ import Foundation
 struct TransactionMerchant: Equatable, Identifiable, Sendable {
   var id: UUID
   var name: String
+  var logoURL: URL? = nil
 }

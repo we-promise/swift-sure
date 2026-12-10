@@ -9,7 +9,6 @@ struct FirstRunAssembly {
   /// `afterLogOut` starts first run again even when the app data reset that
   /// Log Out runs could not clear every preference.
   init(connection services: ConnectionAssembly, finance: FinanceAssembly, afterLogOut: Bool = false) {
-    #if os(iOS)
     let preferences = UserDefaultsFirstRunPreferences()
     if afterLogOut { preferences.setHasCompletedFirstRun(false) }
     let isFirstRun = !preferences.hasCompletedFirstRun() && !services.connection.isConfigured
@@ -39,8 +38,5 @@ struct FirstRunAssembly {
       },
       markCompleted: { preferences.setHasCompletedFirstRun(true) }
     )
-    #else
-    store = nil
-    #endif
   }
 }

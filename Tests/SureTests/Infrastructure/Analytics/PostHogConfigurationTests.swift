@@ -32,7 +32,6 @@ struct PostHogConfigurationTests {
     #expect(!UserDefaultsAnalyticsPreferences(defaults: defaults).analyticsEnabled)
   }
 
-  #if os(iOS)
   @Test @MainActor func disablesAutomaticCollection() throws {
     let settings = try #require(PostHogConfiguration(projectToken: "phc_test", host: "https://analytics.example"))
     let config = PostHogAnalyticsClient.makeConfig(settings)
@@ -81,5 +80,4 @@ struct PostHogConfigurationTests {
     #expect(!PostHogAnalyticsClient.allowsCapture(of: "$screen", screenName: nil))
     #expect(!PostHogAnalyticsClient.allowsCapture(of: "$screen", screenName: "unexpected_screen"))
   }
-  #endif
 }

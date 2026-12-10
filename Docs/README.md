@@ -2,7 +2,8 @@
 
 Start with the [README](../README.md) for what the app is and how to run it.
 Rules for anyone changing the code, people and agents alike, are in
-[AGENTS.md](../AGENTS.md).
+[AGENTS.md](../AGENTS.md). How a change goes from an issue to `main` is in
+[CONTRIBUTING.md](../CONTRIBUTING.md).
 
 ## How the app works
 

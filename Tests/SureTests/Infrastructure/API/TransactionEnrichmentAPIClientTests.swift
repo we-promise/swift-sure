@@ -110,13 +110,13 @@ struct TransactionEnrichmentAPIClientTests {
   @Test("Merchants are read from one unpaginated array")
   func merchants() async throws {
     let json = """
-    [{"id":"\(lower(merchantID))","name":"Blue Bottle","type":"FamilyMerchant",
+    [{"id":"\(lower(merchantID))","name":"Blue Bottle","type":"FamilyMerchant","logo_url":"https://sure.example/api/v1/merchants/\(lower(merchantID))/logo?v=fixture-checksum",
       "created_at":"2026-08-27T10:00:00Z","updated_at":"2026-08-27T10:00:00Z"}]
     """
     let stub = HTTPDataTransportStub([try .http(json: json)])
     let merchants = try await MerchantsAPIClient(transport: transport(stub)).fetchAll()
 
-    #expect(merchants == [TransactionMerchant(id: merchantID, name: "Blue Bottle")])
+    #expect(merchants == [TransactionMerchant(id: merchantID, name: "Blue Bottle", logoURL: URL(string: "https://sure.example/api/v1/merchants/\(lower(merchantID))/logo?v=fixture-checksum"))])
     let request = try #require(await stub.requests().first)
     #expect(request.httpMethod == "GET")
     #expect(request.url?.path == "/api/v1/merchants")

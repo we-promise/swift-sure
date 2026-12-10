@@ -1,10 +1,10 @@
-![Your finances, in your pocket. A blazing fast Swift app for your self-hosted Sure server, on iPhone, iPad and Mac, with Apple Wallet sync. An iPhone shows the Plan tab and a folded iPhone Duo shows Home.](Docs/Images/banner.jpg)
+![Your finances, in your pocket. A blazing fast Swift app for your self-hosted Sure server, on iPhone and iPad, with Apple Wallet sync. An iPhone shows the Plan tab and a folded iPhone Duo shows Home.](Docs/Images/banner.jpg)
 
 # Sure for Apple platforms
 
 A native Swift client for your self-hosted
 [Sure](https://github.com/we-promise/sure) server, the open source personal
-finance app. It runs on iPhone, iPad and Mac, with a companion Apple Watch
+finance app. It runs on iPhone and iPad, with a companion Apple Watch
 app, and talks straight to your server with no relay in between.
 
 ## Install
@@ -20,8 +20,7 @@ app, and talks straight to your server with no relay in between.
 
 Requires Xcode 26.2 or later and
 [XcodeGen](https://github.com/yonaskolb/XcodeGen). CI builds with Xcode 26.2,
-so newer SDK APIs are off limits. Deployment targets are iOS 18, macOS 15 and
-watchOS 11.
+so newer SDK APIs are off limits. Deployment targets are iOS 18 and watchOS 11.
 
 ```sh
 xcodegen generate --spec Project.json
@@ -40,7 +39,7 @@ Telemetry is off in a local build unless you supply your own keys: copy
 ```sh
 swiftlint lint --strict --quiet
 
-# Unit and contract tests (also run this on a macOS destination)
+# Unit and contract tests
 xcodebuild -project Sure.xcodeproj -scheme Sure \
   -destination 'platform=iOS Simulator,name=iPhone 17 Pro' \
   CODE_SIGNING_ALLOWED=NO test
@@ -135,7 +134,7 @@ signing and delivery on a real device are not verified yet
 The iPhone and iPad app sends usage events to PostHog and crash reports to
 Sentry, both on by default and both switched off under **More → Settings →
 Privacy**. Neither receives financial data, server addresses, credentials or
-chat text. Mac and Watch send nothing. See
+chat text. Watch sends nothing. See
 [Docs/Analytics.md](Docs/Analytics.md) and
 [Docs/Diagnostics.md](Docs/Diagnostics.md).
 
@@ -190,4 +189,5 @@ appStoreConnect/      App Store listing and subscription products
 ## Documentation
 
 [Docs/README.md](Docs/README.md) lists every document. Rules for changing the
-code are in [AGENTS.md](AGENTS.md).
+code are in [AGENTS.md](AGENTS.md), and how to propose a change is in
+[CONTRIBUTING.md](CONTRIBUTING.md).

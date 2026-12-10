@@ -1,7 +1,6 @@
 import AuthenticationServices
 import SwiftUI
 
-#if os(iOS)
 import UIKit
 
 struct AppleSSOButton: UIViewRepresentable {
@@ -47,16 +46,3 @@ struct AppleSSOButton: UIViewRepresentable {
     }
   }
 }
-#else
-struct AppleSSOButton: View {
-  var isEnabled: Bool
-  var action: () -> Void
-
-  var body: some View {
-    Button("Continue with Apple", systemImage: "apple.logo", action: action)
-      .buttonStyle(.borderedProminent)
-      .tint(.black)
-      .disabled(!isEnabled)
-  }
-}
-#endif

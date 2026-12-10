@@ -21,9 +21,7 @@ struct UITestApp: App {
   @State private var showsSyncDetails = false
 
   init() {
-    #if os(iOS)
     SureTheme.applyBarFonts()
-    #endif
     // UI tests set the environment. A launch argument (`-SURE_SCENARIO name`)
     // does the same for opening a scenario by hand.
     let scenario = ProcessInfo.processInfo.environment["SURE_SCENARIO"]
@@ -76,6 +74,8 @@ struct UITestApp: App {
         FixtureInsightTabs(finance: finance, client: client)
         .preferredColorScheme(scenario.hasSuffix("dark") ? .dark : .light)
         .task { await finance.refresh() }
+      } else if scenario == "merchant-logos" {
+        FixtureMerchantLogos()
       } else if scenario == "assistant-history" {
         FixtureAssistantTabs(connection: sureConnection)
       } else if scenario == "activity" {

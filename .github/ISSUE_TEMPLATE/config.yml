@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Problems with Sure itself (the server or web app)
+    url: https://github.com/we-promise/sure/issues
+    about: Report those in the Sure repository.

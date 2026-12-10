@@ -59,9 +59,7 @@ struct TransactionDetailView: View {
     }
     .screenBackground()
     .navigationTitle("Transaction")
-    #if os(iOS)
     .navigationBarTitleDisplayMode(.inline)
-    #endif
     .toolbar {
       if editor != nil {
         ToolbarItem(placement: .primaryAction) {
@@ -116,11 +114,10 @@ struct TransactionDetailView: View {
     let tint = Tint(name: transaction.category)
     return VStack(alignment: .leading, spacing: 16) {
       HStack(alignment: .top, spacing: 12) {
-        SureSymbol(transaction.symbol)
-          .foregroundStyle(tint.ink)
-          .frame(width: 40, height: 40)
-          .background(tint.background, in: .rect(cornerRadius: SureTheme.tileRadius))
-          .accessibilityHidden(true)
+        MerchantLogoTile(
+          symbol: transaction.symbol, tint: tint,
+          url: transaction.detail.source == .sure ? transaction.detail.merchantLogoURL : nil
+        )
         VStack(alignment: .leading, spacing: 2) {
           Text(transaction.merchant)
             .font(SureTheme.bodyStrong)

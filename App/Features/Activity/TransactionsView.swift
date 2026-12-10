@@ -203,9 +203,7 @@ private struct TransactionsTitle: ViewModifier {
     } else {
       content
         .navigationTitle(title)
-        #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
-        #endif
     }
   }
 }

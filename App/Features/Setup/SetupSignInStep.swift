@@ -31,11 +31,9 @@ struct SetupSignInStep: View {
             .focused($focus, equals: .email)
             .submitLabel(.next)
             .onSubmit { focus = .password }
-            #if os(iOS)
             .keyboardType(.emailAddress)
             .textInputAutocapitalization(.never)
             .autocorrectionDisabled()
-            #endif
             .setupField(isFocused: focus == .email)
           SecureField("Password", text: $connection.password, prompt: Text("Password").foregroundStyle(SetupPalette.ink.opacity(0.4)))
             .textContentType(.password)
@@ -120,9 +118,7 @@ struct SetupSecondFactorStep: View {
             .textContentType(.oneTimeCode)
             .focused($isFocused)
             .onSubmit(submit)
-            #if os(iOS)
             .keyboardType(.numberPad)
-            #endif
             .font(SureTheme.font(24, .medium, relativeTo: .title2).monospacedDigit())
             .setupField(isFocused: isFocused)
             .privacySensitive()

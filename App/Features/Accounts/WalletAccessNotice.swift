@@ -56,8 +56,6 @@ struct WalletAccessNotice: View {
       reviewSync()
       return
     }
-    #if os(iOS)
     if let settings = URL(string: UIApplication.openSettingsURLString) { openURL(settings) }
-    #endif
   }
 }
