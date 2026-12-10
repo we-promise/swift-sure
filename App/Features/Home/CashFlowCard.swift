@@ -48,7 +48,6 @@ struct CashFlowCard: View {
   private func content(_ graph: CashFlowGraph?) -> some View {
     if let graph, !graph.nodes.isEmpty {
       CashFlowChart(graph: graph)
-      note("Refunds are taken off within each category, so these totals can differ from the ones above.")
     } else if graph != nil {
       note("Nothing came in or went out this month.")
     } else {
