@@ -10,7 +10,8 @@ struct AccountsView: View {
   var localTransactionHistoryStoreFactory: TransactionHistoryStoreFactory
   /// Sends Wallet's accounts to the Sure server; nil where that is not built.
   var walletSync: FinanceKitSyncStore? = nil
-  /// When each bank feed last synced; nil without a Sure server.
+  /// When each bank feed last synced, listed and set against the accounts it
+  /// feeds; nil without a Sure server.
   var bankConnections: BankConnectionsStore? = nil
 
   private var listing: AccountsListing {
@@ -18,7 +19,10 @@ struct AccountsView: View {
       local: appleCardConnection.accounts(
         excludingSyncedSourceIDs: Set(data.accounts.compactMap(\.walletSourceAccountID))
       ),
-      sure: data.accounts
+      sure: data.accounts,
+      connections: BankConnectionAccounts.connections(
+        for: data.accounts.map(\.id), from: bankConnections?.connections ?? []
+      )
     )
   }
 

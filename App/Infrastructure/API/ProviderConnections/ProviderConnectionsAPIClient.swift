@@ -17,13 +17,19 @@ struct ProviderConnectionsAPIClient {
 
   static func map(_ dto: ProviderConnectionDTO) throws -> BankConnection {
     guard dto.accounts.linkedCount >= 0, dto.accounts.totalCount >= 0 else { throw SureAPIError.decoding }
+    let accountIDs = dto.accounts.linkedAccountIDs.map(Set.init)
+    // Sure documents the list as unique; a repeat means the payload is not
+    // what the contract says.
+    if let ids = dto.accounts.linkedAccountIDs, ids.count != accountIDs?.count { throw SureAPIError.decoding }
     let institution = dto.institution.name?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
     return BankConnection(
       id: dto.id,
       name: institution.isEmpty ? dto.name : institution,
       linkedAccountCount: dto.accounts.linkedCount,
       lastSyncedAt: dto.sync.lastSyncedAt,
-      health: health(dto)
+      health: health(dto),
+      accountIDs: accountIDs,
+      isPendingAccountSetup: dto.pendingAccountSetup == true
     )
   }
 

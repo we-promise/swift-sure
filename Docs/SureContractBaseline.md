@@ -81,17 +81,28 @@ All of this is in the pinned OpenAPI document.
 - Accounts shows when each bank feed last synced, from `GET
   /api/v1/provider_connections` (read scope). The response is one unpaginated
   `data` array.
-- Sure syncs a connection as a whole and reports only how many accounts it
-  feeds, not which. The time is therefore shown per connection, never against
-  an account. `AccountDetail.updated_at` changes on any edit, so it is not a
-  sync time.
+- Sure syncs a connection as a whole. `accounts.linked_account_ids` lists the
+  accounts it feeds that the caller can see (we-promise/sure#6209, PR #6348),
+  and Accounts dates each of those with the connection's sync time
+  (`BankConnectionAccounts`). IDs not in the account list are ignored. A
+  connection with `pending_account_setup` dates nothing. When several
+  connections list one account, the latest `sync.last_synced_at` wins.
+  Nothing is matched by name, so an account no connection lists (one entered
+  by hand) shows no time.
+- Compatibility exception: the pinned revision predates the field, so it is
+  decoded as optional. A server without it lists the connections as before
+  and dates no account. Make it required when the pin moves past #6348.
+  `linked_count` stays connection-wide and can exceed the IDs listed.
+  `AccountDetail.updated_at` changes on any edit, so it is not a sync time.
 - `sync.last_synced_at` is when the last sync finished. `requires_update`
   means the bank needs signing in again, which the app cannot do; it
   outranks `sync.syncing`. A `latest.status` of `failed` or `stale` is a
   failed sync. A connection with `scheduled_for_deletion` is left out.
 - Read live, never cached: a downloaded copy could show a failed bank as
-  fine. A 403 or 404 hides the section.
-- Fixtures: `provider-connections-success`, `-empty` and `-malformed`.
+  fine. A 403 or 404 hides the section and the times on accounts.
+- Fixtures: `provider-connections-success` (with IDs, mirroring PR #6348),
+  `-without-account-ids` (the pinned shape), `-empty`, `-malformed` and
+  `-malformed-account-ids`.
 
 ## Password second-factor authentication
 

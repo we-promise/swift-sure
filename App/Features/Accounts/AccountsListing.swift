@@ -17,6 +17,9 @@ struct AccountsListing: Equatable {
     var institution: String
     /// Nil when Wallet has not reported one.
     var balance: DecimalMoney?
+    /// The Sure bank connection that feeds this account, by the IDs Sure
+    /// lists (`BankConnectionAccounts`). Its sync time is the account's.
+    var connection: BankConnection? = nil
   }
 
   struct Section: Equatable, Identifiable {
@@ -39,7 +42,7 @@ struct AccountsListing: Equatable {
 
   var sections: [Section]
 
-  init(local: [LocalFinancialAccount], sure: [FinanceAccount]) {
+  init(local: [LocalFinancialAccount], sure: [FinanceAccount], connections: [UUID: BankConnection] = [:]) {
     var sections: [Section] = []
     if !local.isEmpty {
       let rows = local.map { account in
@@ -55,7 +58,7 @@ struct AccountsListing: Equatable {
       let rows = sure.filter { $0.kind == kind }.map { account in
         Row(
           id: account.id, source: .sure, name: account.name, institution: account.displayInstitution,
-          balance: account.displayBalance
+          balance: account.displayBalance, connection: connections[account.id]
         )
       }
       if !rows.isEmpty {

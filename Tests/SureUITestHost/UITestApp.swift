@@ -63,6 +63,7 @@ struct UITestApp: App {
       postHogProjectToken: "phc_ui_fixture",
       sentryDSN: URL(string: "https://publickey@o1.ingest.example/42")
     )
+    client.showsLinkedAccounts = scenario == "accounts-connections"
     bankConnections = scenario == "accounts-connections"
       ? BankConnectionsStore(client: FixtureBankConnections()) : nil
     if scenario.hasPrefix("sign-in-progress") || scenario.hasPrefix("sign-in-mfa") { sureConnection.prepareDemoSignIn() }
@@ -401,8 +402,11 @@ private final class FixtureClient: FinanceDataClient, TransactionHistoryClient, 
   init(failFirst: Bool, syncedWallet: Bool = false) { self.failFirst = failFirst; self.syncedWallet = syncedWallet }
   /// Every read after this fails as if Sure were unreachable.
   var isOffline = false
+  /// The accounts `FixtureBankConnections` feeds, plus one entered by hand.
+  var showsLinkedAccounts = false
   func fetchAccounts() async throws -> [FinanceAccount] {
     if isOffline { throw DataFailure.offline }
+    if showsLinkedAccounts { return FixtureBankConnections.accounts }
     if syncedWallet {
       return [.init(id: UUID(uuidString: "00000000-0000-4000-8000-000000000002")!, name: "Synchronized Apple Card",
         institution: "Institution unavailable", kind: .credit,

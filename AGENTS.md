@@ -484,8 +484,11 @@ protocols are for meaningful seams and alternate implementations.
   (`TransactionHistoryStoreFactory.apply`), which follows in place instead of
   loading again, so a pushed screen stays up.
 - Accounts lists Sure's bank connections with when each last synced
-  (`BankConnectionsSection`). Sure syncs per connection and does not say
-  which accounts a connection feeds, so no sync time is shown on an account.
+  (`BankConnectionsSection`), and an account row shows its connection's sync
+  time when Sure lists the account under that connection
+  (`linked_account_ids`, `BankConnectionAccounts`). Never match an account
+  to a connection by name; a server that does not send the IDs shows no
+  time on accounts.
 - Bills (`App/Features/Bills`) are Sure's recurring transactions. A bill is
   paid when `BillSchedule` finds its payment among this month's
   transactions, not when Sure says so: Sure's own record can lag the bank

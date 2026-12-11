@@ -19,6 +19,17 @@ struct AccountRow: View {
               .foregroundStyle(SureTheme.muted)
               .lineLimit(1)
           }
+          if let connection = row.connection {
+            // "Synced 2 hours ago" has to move on while the screen is up.
+            TimelineView(.periodic(from: .now, by: 60)) { timeline in
+              Text(BankConnectionStatusText.detail(for: connection, now: timeline.date))
+                .font(SureTheme.small)
+                .foregroundStyle(connection.needsAttention ? SureTheme.negative : SureTheme.muted)
+                // A failed sync says when it last worked; that part must not be cut.
+                .lineLimit(2)
+                .fixedSize(horizontal: false, vertical: true)
+            }
+          }
         }
       } amount: {
         if let balance = row.balance {

@@ -11,7 +11,10 @@
       "scheduled_for_deletion": false,
       "pending_account_setup": false,
       "institution": { "name": "First Harbor Bank", "domain": "firstharbor.example", "url": null },
-      "accounts": { "total_count": 4, "linked_count": 3, "unlinked_count": 1 },
+      "accounts": {
+        "total_count": 4, "linked_count": 3, "unlinked_count": 1,
+        "linked_account_ids": ["00000000-0000-4000-8000-00000000a001", "00000000-0000-4000-8000-00000000a002"]
+      },
       "sync": {
         "syncing": false,
         "status_summary": "3 accounts synced",
@@ -40,7 +43,10 @@
       "scheduled_for_deletion": false,
       "pending_account_setup": false,
       "institution": { "name": "Coastal Credit Union", "domain": null, "url": null },
-      "accounts": { "total_count": 2, "linked_count": 2, "unlinked_count": 0 },
+      "accounts": {
+        "total_count": 2, "linked_count": 2, "unlinked_count": 0,
+        "linked_account_ids": ["00000000-0000-4000-8000-00000000a002", "00000000-0000-4000-8000-00000000a003"]
+      },
       "sync": {
         "syncing": false,
         "status_summary": null,
@@ -67,9 +73,9 @@
       "requires_update": true,
       "credentials_configured": true,
       "scheduled_for_deletion": false,
-      "pending_account_setup": false,
+      "pending_account_setup": true,
       "institution": { "name": null, "domain": null, "url": null },
-      "accounts": { "total_count": 1, "linked_count": 1, "unlinked_count": 0 },
+      "accounts": { "total_count": 1, "linked_count": 0, "unlinked_count": 1, "linked_account_ids": [] },
       "sync": { "syncing": true, "status_summary": null, "last_synced_at": null, "latest": null },
       "created_at": "2026-03-02T10:00:00Z",
       "updated_at": "2026-09-13T10:00:00Z"
@@ -85,7 +91,7 @@
       "scheduled_for_deletion": true,
       "pending_account_setup": false,
       "institution": { "name": "Old Bank", "domain": null, "url": null },
-      "accounts": { "total_count": 1, "linked_count": 0, "unlinked_count": 1 },
+      "accounts": { "total_count": 1, "linked_count": 0, "unlinked_count": 1, "linked_account_ids": [] },
       "sync": { "syncing": false, "status_summary": null, "last_synced_at": null, "latest": null },
       "created_at": "2025-03-02T10:00:00Z",
       "updated_at": "2026-09-01T10:00:00Z"
