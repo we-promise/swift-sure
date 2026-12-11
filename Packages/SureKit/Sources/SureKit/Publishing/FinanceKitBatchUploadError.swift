@@ -17,6 +17,8 @@ public struct FinanceKitBatchUploadError: Error, Equatable, Sendable {
     case rejected
     case server(Int)
     case tooLarge
+    /// Something in front of Sure answered instead of Sure.
+    case intercepted(InterceptedAnswer)
   }
 
   public var kind: Kind

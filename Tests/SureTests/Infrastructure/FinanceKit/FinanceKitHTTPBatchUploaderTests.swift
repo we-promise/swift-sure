@@ -95,6 +95,17 @@ struct FinanceKitHTTPBatchUploaderTests {
     }
   }
 
+  @Test("An upload stopped by a sign-in gateway says so")
+  func uploadBehindAGateway() async throws {
+    let stub = HTTPDataTransportStub([
+      try .http(status: 302, headers: ["Location": "https://auth.example.com/?rd=x"],
+                url: URL(string: "https://sure.example/api/v1/financekit/batches")!)
+    ])
+    await #expect(throws: FinanceKitBatchUploadError(kind: .intercepted(.signInGateway))) {
+      try await makeUploader(stub).upload(Self.batch, configuration: Self.configuration())
+    }
+  }
+
   @Test("A failure without a protocol error body still classifies by status code")
   func uploadWithoutErrorBody() async throws {
     let stub = HTTPDataTransportStub([

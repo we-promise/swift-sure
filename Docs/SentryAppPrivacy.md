@@ -22,8 +22,11 @@ Once a DSN is configured, the app sends crash reports, two log records
 (`app.launched` and `cleanup.failed`), a `transactions.load_failed` issue
 when transaction history cannot load and no downloaded-data fallback is shown,
 a `budgets.load_failed` issue on a failed budget read, and a `wallet.sync_failed`
-issue on a Wallet sync failure. The cleanup log has one fixed `operation`
-attribute. The transaction issue has only fixed `source` (`sure` or `wallet`),
+issue on a Wallet sync failure, a `server.check_failed` issue when no Sure
+server answers at the address given in setup, and a `sign_in.failed` issue when
+a sign-in does not go through. The connection issues carry only a fixed failure
+category, the sign-in method, the number of tries and an HTTP status, never the
+address. The cleanup log has one fixed `operation` attribute. The transaction issue has only fixed `source` (`sure` or `wallet`),
 `scope` (`account`, `recent_activity` or `all_activity`), and failure-category tags.
 The budget issue has a fixed failure category and downloaded-data availability.
 The Wallet issue has fixed operation and failure categories, with a known

@@ -74,6 +74,24 @@ struct PostHogConfigurationTests {
     }
   }
 
+  @Test @MainActor func connectionEventsCarryOnlyFixedCategories() {
+    let found = PostHogAnalyticsClient.payload(for: .serverCheck(failure: nil))
+    #expect(found.name == "server_check_succeeded")
+    #expect(found.properties.isEmpty)
+    let failed = PostHogAnalyticsClient.payload(for: .serverCheck(failure: .hostNotFound))
+    #expect(failed.name == "server_check_failed")
+    #expect(failed.properties == ["failure": "host_not_found"])
+    let signedIn = PostHogAnalyticsClient.payload(for: .signIn(method: .passkey, failure: nil, isDemo: true))
+    #expect(signedIn.name == "sign_in_succeeded")
+    #expect(signedIn.properties == ["method": "passkey", "server": "demo"])
+    let rejected = PostHogAnalyticsClient.payload(for: .signIn(method: .password, failure: .credentialsRejected, isDemo: false))
+    #expect(rejected.name == "sign_in_failed")
+    #expect(rejected.properties == ["method": "password", "failure": "credentials_rejected", "server": "own"])
+    for payload in [found, failed, signedIn, rejected] {
+      #expect(PostHogAnalyticsClient.allowsCapture(of: payload.name, screenName: nil))
+    }
+  }
+
   @Test func rejectsLegacyAndUnexpectedScreenEvents() {
     #expect(!PostHogAnalyticsClient.allowsCapture(of: "screen_viewed", screenName: "overview"))
     #expect(!PostHogAnalyticsClient.allowsCapture(of: "$autocapture", screenName: "overview"))

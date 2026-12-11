@@ -30,7 +30,11 @@ struct ContentView: View {
   var dataTransfer: DataTransferAssembly? = nil
   var makeAssistantMessageID: () -> UUID
   var now: () -> Date
-  var serverProviders: (String) async -> [SSOProvider]? = { _ in [] }
+  var checkServer: (String) async -> ServerCheck = { _ in
+    ServerCheck(providers: [], report: ServerCheckReport(attempts: 1, duration: .zero))
+  }
+  /// Nil where nothing records connection checks, as in the UI test host.
+  var connectionTroubleshooting: ConnectionTroubleshooting? = nil
   /// Every transaction on the server, not only the recent ones the app loads.
   var transactionTotal: () async -> Int? = { nil }
 
@@ -137,6 +141,7 @@ struct ContentView: View {
   /// behind it, otherwise back to the app.
   private func closeSetup() {
     connection.cancelAuthentication()
+    setup?.close()
     setup = nil
     firstRun?.reopen()
   }

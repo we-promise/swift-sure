@@ -16,7 +16,18 @@ My Sure server:
 
 3. Subscribe: the paywall. Skipped for subscribers.
 4. Server address: one field. `ServerProbe` checks the server answers before
-   moving on.
+   moving on. It waits 30 seconds and tries once more after a timeout or a
+   refused connection: the first HTTPS request to a new Tailscale name waits
+   while its certificate is issued, which has taken over 30 seconds. A
+   failure says why (no such name, timed out, certificate, server error) and
+   offers "Share details" (`ConnectionTroubleshooting.details`): the app
+   version, the system, what the check and the last sign-in came to, and the
+   kind of address, never the address itself. Settings › Developer shows the
+   same details. Continue takes any address, so one without `https://` is
+   told what is missing. A redirect loop on the provider listing leaves the
+   answer to the home page, and the last HTTP status a try saw is kept
+   through the fallback and the retry. A check that ends after the address
+   was edited or setup was closed is dropped, neither shown nor recorded.
 5. Sign in: email and password, a passkey, or the single sign-on providers the
    server lists. A two-factor code is its own screen. "Create an account"
    opens a step for a new account on the server (`SignUpView`). A single

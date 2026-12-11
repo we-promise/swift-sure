@@ -145,12 +145,17 @@ actor OAuthHTTPClient {
       throw CancellationError()
     } catch let error as URLError where error.code == .cancelled {
       throw CancellationError()
+    } catch let error as URLError where error.code == .timedOut {
+      throw PasskeyOAuthError.timedOut
     } catch {
       throw PasskeyOAuthError.transport
     }
 
     guard let response = response as? HTTPURLResponse else {
       throw PasskeyOAuthError.invalidResponse
+    }
+    if let intercepted = InterceptedAnswer(response, requestURL: request.url) {
+      throw PasskeyOAuthError.intercepted(intercepted)
     }
     guard 200..<300 ~= response.statusCode else {
       let payload = try? JSONDecoder().decode(OAuthFailureResponse.self, from: data)

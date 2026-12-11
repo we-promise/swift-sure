@@ -1,4 +1,5 @@
 import Foundation
+import SureKit
 
 enum MobileSSOError: Equatable, LocalizedError {
   case invalidCallback
@@ -9,6 +10,8 @@ enum MobileSSOError: Equatable, LocalizedError {
   case signInFailed
   case server(Int)
   case transport
+  /// The request ran out of time before the server answered.
+  case timedOut
   /// Sure did not accept the details for a new account, in its own words.
   case rejected([String])
   case inviteCodeRequired
@@ -18,6 +21,12 @@ enum MobileSSOError: Equatable, LocalizedError {
   case linkExpired
   case linkUnavailable
   case accountCreationUnavailable
+  /// Something in front of Sure answered instead of Sure.
+  case intercepted(InterceptedAnswer)
+
+  var intercepted: InterceptedAnswer? {
+    if case .intercepted(let answer) = self { answer } else { nil }
+  }
 
   var errorDescription: String? {
     switch self {
@@ -29,6 +38,7 @@ enum MobileSSOError: Equatable, LocalizedError {
     case .signInFailed: "Sure’s server couldn’t complete provider sign-in. Check its SSO logs."
     case .server(let statusCode): "Sure returned sign-in error \(statusCode)."
     case .transport: "The app could not reach the Sure server."
+    case .timedOut: "The Sure server took too long to answer. Try again."
     case .rejected(let messages):
       messages.isEmpty
         ? "Sure didn’t accept those details. Check them and try again."
@@ -40,6 +50,7 @@ enum MobileSSOError: Equatable, LocalizedError {
     case .linkExpired: "This sign-in took too long and has expired. Go back and start again."
     case .linkUnavailable: "An administrator removed this sign-in from Sure. Ask them to restore it."
     case .accountCreationUnavailable: "This Sure server doesn’t allow new accounts from this sign-in."
+    case .intercepted(let answer): answer.message
     }
   }
 }

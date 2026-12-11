@@ -16,7 +16,7 @@ struct ConnectionAssembly {
   let serverProbe: ServerProbe
   let apiClient: SureAPIClient
 
-  init() {
+  init(recorder: (any ConnectionEventRecording)? = nil) {
     let preferences = UserDefaultsConnectionPreferences()
     let credentials = KeychainCredentialRepository(
       legacyServerURL: preferences.serverURL() ?? SureConnectionInitialState.defaultServerURL
@@ -42,7 +42,7 @@ struct ConnectionAssembly {
     }
     let dataTransport = SubscriptionHTTPDataTransport(
       base: URLSessionHTTPDataTransport(session: URLSession(
-        configuration: configuration, delegate: DemoRedirectPolicy(), delegateQueue: nil
+        configuration: configuration, delegate: SureRedirectPolicy(), delegateQueue: nil
       )), gate: accessGate
     )
     let oauthClient = OAuthHTTPClient(
@@ -89,7 +89,8 @@ struct ConnectionAssembly {
         await refreshCoordinator.endCredentialChange()
       },
       lifecycle: lifecycle,
-      accessGate: accessGate
+      accessGate: accessGate,
+      recorder: recorder
     )
     let transport = SureAPITransport(
       session: session,

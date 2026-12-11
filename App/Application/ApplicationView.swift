@@ -50,10 +50,12 @@ struct ApplicationView: View {
       dataTransfer: finance.dataTransfer,
       makeAssistantMessageID: { UUID() },
       now: { .now },
-      serverProviders: { await services.serverProbe.providers(at: $0) },
+      checkServer: { await services.serverProbe.check($0) },
+      connectionTroubleshooting: assembly.connectionTroubleshooting,
       transactionTotal: { try? await TransactionsAPIClient(transport: services.transport).totalCount() }
     )
     .environment(\.showsDeveloperSettings, isPrerelease)
+    .environment(\.connectionTroubleshooting, assembly.connectionTroubleshooting)
     .task { isPrerelease = await PrereleaseBuild.detect() }
     .environment(\.merchantLogoImageCache, assembly.merchantLogos.images)
     .environment(\.merchantLogoLoader, assembly.merchantLogos.loader)

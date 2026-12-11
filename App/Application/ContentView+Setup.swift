@@ -13,10 +13,13 @@ extension ContentView {
     let notifications = notificationManager
     let transactionTotal = transactionTotal
     let totals = SetupTotals()
+    let troubleshooting = connectionTroubleshooting
     return SetupStore(path: path, environment: .init(
       hasAccess: { access.hasAccess },
       isSignedIn: { connection.status == .connected },
-      serverProviders: serverProviders,
+      checkServer: checkServer,
+      recordServerCheck: { troubleshooting?.record($0) },
+      troubleshootingDetails: { troubleshooting?.details ?? "" },
       walletCanBeAsked: { Self.walletSyncIsBuilt && wallet.isAvailable },
       walletAccess: {
         switch wallet.state {
