@@ -17,6 +17,8 @@ on:
       - "appStoreConnect/**"
       - "Watch/**"
       - "Project.json"
+      - "Tuist.swift"
+      - "mise.toml"
       - ".swiftlint.yml"
       - "Scripts/**"
       - ".github/workflows/bitrig-native.yml"
@@ -179,6 +181,11 @@ jobs:
     name: Build ${{ matrix.name }}
     runs-on: macos-15
     timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      TUIST_BUILD_INSIGHTS: ${{ github.repository == 'we-promise/swift-sure' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') }}
     strategy:
       fail-fast: false
       matrix:
@@ -193,6 +200,8 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
+        with:
+          persist-credentials: false
 
       - name: Install XcodeGen
         run: brew install xcodegen
@@ -200,16 +209,32 @@ jobs:
       - name: Generate Xcode project
         run: xcodegen generate --spec Project.json
 
+      - name: Install Tuist
+        id: tuist
+        if: env.TUIST_BUILD_INSIGHTS == 'true'
+        continue-on-error: true
+        uses: jdx/mise-action@c2a87611a18de5b3828c5652fe268e992400cb5c # v4.3.0
+
       - name: Build
-        run: >-
-          xcodebuild
-          -project Sure.xcodeproj
-          -scheme "${{ matrix.scheme }}"
-          -configuration Debug
-          -destination "${{ matrix.destination }}"
-          -derivedDataPath "${{ runner.temp }}/DerivedData-${{ strategy.job-index }}"
-          CODE_SIGNING_ALLOWED=NO
-          build
+        shell: bash
+        env:
+          BUILD_SCHEME: ${{ matrix.scheme }}
+          BUILD_DESTINATION: ${{ matrix.destination }}
+          TUIST_READY: ${{ steps.tuist.outcome == 'success' }}
+        run: |
+          build_args=(
+            -project Sure.xcodeproj
+            -scheme "$BUILD_SCHEME"
+            -configuration Debug
+            -destination "$BUILD_DESTINATION"
+            -derivedDataPath "$RUNNER_TEMP/DerivedData"
+            CODE_SIGNING_ALLOWED=NO
+          )
+          if [ "$TUIST_READY" = "true" ]; then
+            tuist xcodebuild build "${build_args[@]}" -resultBundlePath "$RUNNER_TEMP/Sure.xcresult"
+          else
+            xcodebuild "${build_args[@]}" build
+          fi
 
   testflight:
     name: Upload to TestFlight
