@@ -49,11 +49,17 @@ struct BackendAccessGateTests {
 
     _ = try await transport.data(for: URLRequest(url: demo))
     #expect(await base.requests().count == 1)
+    #expect(SureDemoServer.baseURL.absoluteString == "https://app.sure.am")
+    #expect(gate.isAllowed(for: URL(string: "https://demo.sure.am")))
     #expect(gate.isAllowed(for: SureDemoServer.baseURL))
     #expect(!gate.isAllowed)
 
     for url in [
+      "https://app.sure.am.evil.example/api/v1/accounts",
       "https://demo.sure.am.evil.example/api/v1/accounts",
+      "http://app.sure.am/api/v1/accounts",
+      "https://app.sure.am:8443/api/v1/accounts",
+      "https://someone@app.sure.am/api/v1/accounts",
       "http://demo.sure.am/api/v1/accounts",
       "https://demo.sure.am:8443/api/v1/accounts",
       "https://sure.example/api/v1/accounts"
@@ -87,16 +93,18 @@ struct BackendAccessGateTests {
   @Test func publicDemoRedirectsCannotLeaveTheCanonicalHost() {
     let demo = SureDemoServer.baseURL.appending(path: "api/v1/accounts")
     #expect(DemoRedirectPolicy.allowsRedirect(from: demo,
-      to: URL(string: "https://demo.sure.am/api/v1/accounts?page=2")))
+      to: URL(string: "https://app.sure.am/api/v1/accounts?page=2")))
+    #expect(!DemoRedirectPolicy.allowsRedirect(from: demo,
+      to: URL(string: "https://demo.sure.am/api/v1/accounts")))
     #expect(!DemoRedirectPolicy.allowsRedirect(from: demo,
       to: URL(string: "https://other.example/api/v1/accounts")))
     #expect(!DemoRedirectPolicy.allowsRedirect(from: demo,
       to: URL(string: "http://demo.sure.am/api/v1/accounts")))
   }
 
-  @Test func publicDemoDiscardsResponsesFromAnotherHost() async throws {
+  @Test func publicDemoDiscardsResponsesFromTheOtherDemoHost() async throws {
     let gate = BackendAccessGate()
-    let base = HTTPDataTransportStub([try .http(json: "{}", url: URL(string: "https://other.example")!)])
+    let base = HTTPDataTransportStub([try .http(json: "{}", url: URL(string: "https://demo.sure.am")!)])
     let transport = SubscriptionHTTPDataTransport(base: base, gate: gate)
     await #expect(throws: BackendAccessError.self) {
       try await transport.data(for: URLRequest(url: SureDemoServer.baseURL))

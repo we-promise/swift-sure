@@ -4,8 +4,8 @@ import SureKit
 /// Prevent a public-demo request from redirecting outside the free host boundary.
 final class DemoRedirectPolicy: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
   static func allowsRedirect(from original: URL?, to destination: URL?) -> Bool {
-    !SureDemoServer.allowsRequest(to: original)
-      || SureDemoServer.allowsRequest(to: destination)
+    guard let host = SureDemoServer.allowedHost(for: original) else { return true }
+    return SureDemoServer.allowedHost(for: destination) == host
   }
 
   func urlSession(_ session: URLSession, task: URLSessionTask,

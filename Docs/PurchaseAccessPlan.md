@@ -7,7 +7,7 @@ sandbox purchase testing remain pending before release.
 ## Objective
 
 Require a verified in-app-purchase entitlement before this Apple client connects
-to a Sure backend other than the public `https://demo.sure.am` host. Keep Sure
+to a Sure backend other than the public demo. Keep Sure
 credentials and purchase ownership independent.
 Buying client access does not create a Sure account or purchase server hosting.
 
@@ -66,11 +66,12 @@ Buying client access does not create a Sure account or purchase server hosting.
   no new billing server is required. This is a product constraint, not a temporary
   implementation choice. The deferred app.sure.am entitlement integration remains
   separate and must not introduce RevenueCat into the client.
-- Only the canonical HTTPS `demo.sure.am` host is available before an active
-  trial or paid/shared entitlement. No other production bypass exists for
+- Only the exact HTTPS public demo hosts are available before an active
+  trial or paid/shared entitlement: `app.sure.am` for new demo sign-ins and
+  `demo.sure.am` for existing ones. Demo requests cannot redirect between hosts. No other production bypass exists for
   development/TestFlight; test with injected fakes and real sandbox entitlements.
 - Credential entry itself is gated, not just the Connect action. Except for the
-  public `https://demo.sure.am` connection, before Apple verifies an active
+  public demo connection, before Apple verifies an active
   trial, paid subscription, or Family Sharing entitlement, do not present
   API-key, email/password, passkey, or provider-SSO entry points. Do
   not accept credentials through paste/import, deep links, or another window.

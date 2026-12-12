@@ -524,8 +524,9 @@ private struct FixtureSetup: View {
     // "server-gateway" and "server-moved" answer the server check as a
     // forward-auth proxy in front of Sure would.
     let failure: ServerCheckFailure? = ["server-gateway": .signInGateway, "server-moved": .movedAddress][step]
-    _store = State(initialValue: SetupStore(path: .server, environment: .init(
-      hasAccess: { step != "subscribe" }, isSignedIn: { false },
+    let isDemo = step == "demo"
+    _store = State(initialValue: SetupStore(path: isDemo ? .demo : .server, environment: .init(
+      hasAccess: { !isDemo && step != "subscribe" }, isSignedIn: { false },
       checkServer: { _ in
         if let failure {
           return ServerCheck(providers: nil, report: ServerCheckReport(
@@ -541,7 +542,7 @@ private struct FixtureSetup: View {
       connectWallet: { true }, allowNotifications: { true }, signInToDemo: { true },
       runImport: { _, _ in try? await Task.sleep(for: .seconds(2)) },
       counts: { .init(accounts: 4, transactions: 86, budgets: 9, wallet: 2) }
-    ), startingAt: steps[step] ?? .server))
+    ), startingAt: isDemo ? nil : steps[step] ?? .server))
   }
 
   var body: some View {

@@ -1,3 +1,4 @@
+import SureKit
 import SwiftUI
 
 /// Signing in to the server: email and password first, then Apple, Google or
@@ -96,6 +97,49 @@ struct SetupSignInStep: View {
   private func signIn() {
     guard connection.canSignInWithPassword, !isConnecting else { return }
     Task { await connection.signInWithPassword() }
+  }
+}
+
+/// Public sample credentials are fixed to the demo. This screen does not
+/// write to the connection until the person chooses to continue.
+struct SetupDemoSignInStep: View {
+  var leading: SetupLeading
+  var proceed: () -> Void
+
+  var body: some View {
+    SetupStepScaffold(
+      title: "Try the Sure demo.",
+      detail: "Explore with sample data. No personal information needed.",
+      leading: leading,
+      content: {
+        VStack(alignment: .leading, spacing: 12) {
+          field("Server", value: SureDemoServer.baseURL.absoluteString)
+            .accessibilityIdentifier("demo-server")
+          field("Email", value: SureDemoServer.email)
+            .accessibilityIdentifier("demo-email")
+          VStack(alignment: .leading, spacing: 4) {
+            Text("Password").font(SureTheme.small)
+            SecureField("Password", text: .constant(SureDemoServer.password))
+              .setupField(isFocused: false)
+              .disabled(true)
+              .accessibilityLabel("Demo password")
+              .accessibilityValue("Already filled in")
+              .accessibilityIdentifier("demo-password")
+          }
+        }
+      },
+      actions: { SetupPrimaryButton(title: "Continue", action: proceed) }
+    )
+  }
+
+  private func field(_ label: LocalizedStringKey, value: String) -> some View {
+    VStack(alignment: .leading, spacing: 4) {
+      Text(label).font(SureTheme.small)
+      Text(verbatim: value)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .setupField(isFocused: false)
+    }
+    .accessibilityElement(children: .combine)
   }
 }
 

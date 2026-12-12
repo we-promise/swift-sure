@@ -5,7 +5,7 @@ public final class BackendAccessGate: @unchecked Sendable {
   public enum Permit: Equatable, Sendable {
     case subscription(Int)
     /// Public demo requests remain valid when a StoreKit entitlement changes.
-    case demo
+    case demo(host: String)
   }
 
   private let lock = NSLock()
@@ -53,7 +53,7 @@ public final class BackendAccessGate: @unchecked Sendable {
   }
 
   public func permit(for url: URL?) throws -> Permit {
-    if SureDemoServer.allowsRequest(to: url) { return .demo }
+    if let host = SureDemoServer.allowedHost(for: url) { return .demo(host: host) }
     return try permit()
   }
 
@@ -63,8 +63,8 @@ public final class BackendAccessGate: @unchecked Sendable {
       switch permit {
       case .subscription(let issuedGeneration):
         valid = generation == issuedGeneration && expiration.map({ $0 > now() }) == true
-      case .demo:
-        valid = SureDemoServer.allowsRequest(to: url)
+      case .demo(let host):
+        valid = SureDemoServer.allowedHost(for: url) == host
       }
       guard valid else {
         throw BackendAccessError.subscriptionRequired
@@ -80,8 +80,8 @@ public final class BackendAccessGate: @unchecked Sendable {
         guard generation == issuedGeneration, expiration.map({ $0 > now() }) == true else {
           throw BackendAccessError.subscriptionRequired
         }
-      case .demo:
-        guard SureDemoServer.allowsRequest(to: url) else { throw BackendAccessError.subscriptionRequired }
+      case .demo(let host):
+        guard SureDemoServer.allowedHost(for: url) == host else { throw BackendAccessError.subscriptionRequired }
       }
       cancellations[id] = (permit, cancel)
     }

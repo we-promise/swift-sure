@@ -16,7 +16,7 @@ one question and hands the answer to setup, which does the rest
 | --- | --- | --- |
 | Apple Wallet only | Free, or "Soon" while held back | The system FinanceKit sheet, through `AppleCardConnectionStore.connect()`. Granting access starts setup's Wallet path. |
 | My Sure server | The price, a free trial, or "Included" | Setup's server path: subscribe, server address, sign in, Wallet, alerts, importing. |
-| Just looking | Demo | Setup's demo path on `https://demo.sure.am`, with sample data. |
+| Just looking | Demo | Confirm the already-filled public demo sign-in on `https://app.sure.am` to view sample data. |
 
 Details that are easy to get wrong:
 
