@@ -527,6 +527,26 @@ protocols are for meaningful seams and alternate implementations.
   every run under Run history. It is read-only: rules are made in Sure on
   the web. A condition or action kind `RuleWording` does not know is shown
   as Sure wrote it, never dropped.
+- Home shows a Cash flow card (`CashFlowCard`) under the month summary,
+  for the same month and with no stepper of its own: Sure's
+  `include=sankey` graph drawn by `CashFlowChart`. Subcategories are drawn
+  where the card is wide enough (iPad, a wide Duo) and left off where it is
+  not; only when even that does not fit does it scroll sideways, in a strip
+  that does not change tabs. It is explored in place: tapping a node lights
+  its flows and says its amount and Sure's percentage under the chart; a
+  category with subcategories opens into them (`SankeyPart`), with "All of
+  the month" to go back. Each node is a button for VoiceOver. The expand
+  button on the card opens `CashFlowExplorerView` full screen: 1× fits
+  the screen, pinch, or VoiceOver's zoom, zooms (1–4×, laid out
+  again at each size, not scaled) and subcategories appear once there is
+  room, drag moves both ways, and tapping works the same. The chart runs
+  under the Duo's side strip and the home indicator, kept clear of them
+  by its margins, and what is picked shows in a card over it. Done (an
+  ×) and Fit to screen are toolbar items: both in the side strip on a
+  Duo; on an iPhone Done top left and Fit to screen top right. The bar is kept visible, so Done does
+  not scroll away. Swift lays the graph out but never
+  adds it up. A graph Sure sends that the client cannot read is left out,
+  and the month's figures stay.
 - Plan shows a Whole month card (`BudgetOverviewCard`) under the summary:
   income, the month's budget, all spending and what no category has been
   given, read live from `GET /api/v1/budgets/{id}`. When that read fails the

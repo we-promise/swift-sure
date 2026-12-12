@@ -98,6 +98,18 @@ and complete unfurled daily curves. Existing fixtures continue to cover the
 unchanged portions of the public contracts. Push registration also permits a
 per-server installation proof, tested in the typed request contract.
 
+### Cash-flow graph
+
+`cash-flow-success` carries the `sankey` object that `include=sankey` adds,
+in the shape of Sure `aef866856b85be1e7047756d18484c5f57b9edbd`
+(`IncomeStatement::Sankey`): `invested`, and `category_id`, `filter_value`
+and `color` on every node. `cash-flow-sankey-deficit` is a spending-only
+month (income zero, a Deficit node into Cash Flow).
+`cash-flow-sankey-invested` is a family that keeps investing out of
+spending (Sure #3952): an `invested` node beside spending, the Cash Flow
+node carrying income, and a subcategory under Housing, so four columns.
+All amounts are synthetic.
+
 The merged baseline preserves all existing GET operations, shared schemas, and
 push registration from the reviewed branch. Response fixtures are unchanged;
 upstream trade-mutation changes do not affect this read-only client.

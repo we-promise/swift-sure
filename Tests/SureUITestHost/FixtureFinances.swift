@@ -18,9 +18,41 @@ enum FixtureFinances {
       spending: DecimalMoney(amount: Decimal(string: "2140.65")!, currency: usd),
       netSavings: DecimalMoney(amount: Decimal(string: "1062.47")!, currency: usd),
       savingsRate: Decimal(string: "0.33"),
-      comparison: comparison
+      comparison: comparison,
+      sankey: cashFlowGraph
     )
   }
+
+  /// Salary through the month's cash flow to five categories, one of them
+  /// split further: Rent shows only where the card is wide enough.
+  static let cashFlowGraph: CashFlowGraph = {
+    func money(_ value: String) -> DecimalMoney { DecimalMoney(amount: Decimal(string: value)!, currency: usd) }
+    func node(_ id: String, _ name: String, _ kind: CashFlowGraph.Kind, _ value: String, _ percentage: String,
+              _ color: String? = nil) -> CashFlowGraph.Node {
+      .init(id: id, name: name, kind: kind, value: Decimal(string: value)!,
+        percentage: Decimal(string: percentage)!, categoryColor: color)
+    }
+    func link(_ source: Int, _ target: Int, _ value: String) -> CashFlowGraph.Link {
+      .init(source: source, target: target, value: Decimal(string: value)!, percentage: 0)
+    }
+    return try! CashFlowGraph(
+      income: money("3203.12"), spending: money("2140.65"), netSavings: money("1062.47"),
+      nodes: [
+        node("cash_flow_node", "Cash Flow", .cashFlow, "3203.12", "100"),
+        node("income_salary", "Salary", .income, "3203.12", "100", "#10A861"),
+        node("expense_housing", "Housing", .expense, "1400.00", "65.4", "#6172F3"),
+        node("expense_sub_rent", "Rent", .expense, "1200.00", "85.71", "#6172F3"),
+        node("expense_groceries", "Groceries", .expense, "312.40", "14.59", "#F79009"),
+        node("expense_eating_out", "Eating out", .expense, "189.50", "8.85", "#EF4444"),
+        node("expense_transport", "Transport", .expense, "164.80", "7.7", "#0EA5E9"),
+        node("expense_subscriptions", "Subscriptions", .expense, "73.95", "3.45", "#A855F7"),
+        node("surplus_node", "Surplus", .surplus, "1062.47", "33.17")
+      ],
+      links: [
+        link(1, 0, "3203.12"), link(0, 2, "1400.00"), link(2, 3, "1200.00"), link(0, 4, "312.40"),
+        link(0, 5, "189.50"), link(0, 6, "164.80"), link(0, 7, "73.95"), link(0, 8, "1062.47")
+      ])
+  }()
 
   /// One category under, one close to and one over its limit.
   static let budget: [BudgetCategory] = [
