@@ -6,6 +6,8 @@ import Foundation
 enum SyncStatus: Equatable, Sendable {
   /// Every read came back. Nothing needs saying.
   case current
+  /// Home restored net worth before Sure answered.
+  case downloadedBalance(since: Date)
   /// Sure couldn't be reached. `since` is when the oldest shown data came in.
   case offline(since: Date?)
   /// Sure answered, but some reads failed, so some data is older.
@@ -50,12 +52,14 @@ enum SyncStatus: Equatable, Sendable {
     case .behind: 2
     case .paused: 3
     case .signInNeeded: 4
+    case .downloadedBalance: 5
     }
   }
 
   var since: Date? {
     switch self {
     case .offline(let since), .behind(let since), .paused(let since): since
+    case .downloadedBalance(let since): since
     case .current, .signInNeeded: nil
     }
   }

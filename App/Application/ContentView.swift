@@ -298,7 +298,7 @@ struct ContentView: View {
     case .paused: connectionPresentation = .settings
     case .signInNeeded:
       if let startSetup { startSetup() } else { connectionPresentation = .signIn }
-    case .current, .offline, .behind: break
+    case .current, .downloadedBalance, .offline, .behind: break
     }
   }
 

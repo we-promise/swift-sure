@@ -34,7 +34,9 @@ struct UITestApp: App {
     client.holdsInsightDismissal = scenario.contains("pending")
     client.showInsights = scenario.hasPrefix("insight-dismissal")
     client.showsActivity = scenario == "activity"
-    client.showsFinances = scenario == "home" || scenario == "plan" || scenario == "home-offline" || scenario == "more"
+    client.showsFinances = scenario.hasPrefix("home") || scenario == "plan" || scenario == "more"
+    client.downloadedBalance = scenario == "home-downloaded"
+    client.unavailableBalance = scenario == "home-unavailable"
     client.showInsights = client.showInsights || client.showsFinances
     self.connection = connection; self.client = client; self.wallet = wallet
     finance = FinanceDataStore(connection: connection, client: client, calendar: .current,
@@ -120,7 +122,7 @@ struct UITestApp: App {
           }
           Tab("Chat", systemImage: "bubble.left.and.bubble.right") { Text("Chat fixture") }
         }
-      } else if scenario == "home" || scenario == "plan" || scenario == "home-offline" || scenario == "more" {
+      } else if scenario.hasPrefix("home") || scenario == "plan" || scenario == "more" {
         let accounts = AccountsView(data: finance,
           hasSyncAccess: connection.isConfigured, appleCardConnection: wallet,
           transactionHistoryStoreFactory: factory, localTransactionHistoryStoreFactory: factory)
@@ -420,8 +422,14 @@ private final class FixtureClient: FinanceDataClient, TransactionHistoryClient, 
   }
   /// Home and Plan with every block filled in.
   var showsFinances = false
+  var downloadedBalance = false
+  var unavailableBalance = false
+  func readMetadata(for key: String) async -> ReadMetadata? {
+    guard downloadedBalance, key == "balance-sheet" else { return nil }
+    return ReadMetadata(fetchedAt: Self.date, source: .cache)
+  }
   func fetchBalanceSheet() async throws -> BalanceSheetRecord {
-    guard showsFinances else { throw DataFailure.unavailable }
+    guard showsFinances, !unavailableBalance else { throw DataFailure.unavailable }
     if isOffline { throw DataFailure.offline }
     return FixtureFinances.balanceSheet
   }

@@ -3,7 +3,6 @@ import SwiftUI
 /// Net worth, with what is owned against what is owed as shares of one bar.
 struct NetWorthCard: View {
   var sheet: BalanceSheetRecord?
-  /// True when the last refresh failed and the figures are the earlier ones.
 
   var body: some View {
     VStack(alignment: .leading, spacing: 16) {
