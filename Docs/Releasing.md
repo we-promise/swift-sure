@@ -36,6 +36,33 @@ two conversation turns, swipe-to-dismiss and preservation of an unsent draft.
 When a source directory, target or test target is added, add it to the
 workflow's path filters and jobs.
 
+## Tuist Build Insights
+
+Build timings go to the private [Sure Builds dashboard](https://tuist.dev/Sure/swift-sure/builds).
+`Project.json` still defines the app and XcodeGen generates the project.
+Tuist uploads the Xcode activity log for server-side processing.
+[Tuist’s Build Insights guide](https://tuist.dev/en/docs/guides/features/build-insights/xcode)
+
+To opt in locally, install Tuist (`brew install --cask tuist`) and run
+`tuist auth login` if needed. Run these commands from the repository root.
+
+```sh
+xcodegen generate --spec Project.json
+pwd -P > .tuist-build-insights
+```
+
+The `Sure` and `Sure Watch` schemes report successful local Debug builds. The ignored
+file points Tuist at the checkout so Bitrig can discard its temporary project
+while Tuist waits for the completed log. Builds with local PostHog or Sentry
+keys skip reporting. Remove the file to turn reporting off.
+
+CI reports the unsigned Debug build matrix for `main` in
+`we-promise/swift-sure`. The workflow uses GitHub Actions OIDC. To activate
+it, install the Tuist GitHub App for the Sure account and link
+`we-promise/swift-sure` to the `Sure/swift-sure` Tuist project. Pull request
+checks and TestFlight archives use their regular build commands.
+[Tuist’s GitHub integration guide](https://tuist.dev/en/docs/guides/integrations/gitforge/github)
+
 ## TestFlight
 
 Pushing a tag whose name starts with `v` runs the same tests and builds. Once

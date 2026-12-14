@@ -41,6 +41,7 @@ node_modules/
 Config/Debug.local.xcconfig
 Config/Release.local.xcconfig
 .sentryclirc
+.tuist-build-insights
 
 # Build
 build/

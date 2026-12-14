@@ -55,7 +55,7 @@ The `Sure Watch` scheme tests Watch state on a paired Watch simulator. All
 tests are offline. Anything involving real Wallet data needs a physical
 iPhone: [Docs/FinanceKitDeviceTesting.md](Docs/FinanceKitDeviceTesting.md).
 
-CI, versions and TestFlight uploads are in
+CI, optional Tuist Build Insights, versions and TestFlight uploads are in
 [Docs/Releasing.md](Docs/Releasing.md).
 
 </details>
