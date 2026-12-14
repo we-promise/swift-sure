@@ -19,7 +19,7 @@ on:
       - "Project.json"
       - ".swiftlint.yml"
       - "Scripts/**"
-      - ".github/workflows/bitrig-native.yml"
+      - ".github/workflows/**"
   push:
     branches:
       - main
@@ -30,17 +30,25 @@ on:
 permissions:
   contents: read
 
-env:
-  DEVELOPER_DIR: /Applications/Xcode_26.2.app/Contents/Developer
-
 concurrency:
   group: bitrig-native-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: true
 
 jobs:
+  ci-runner:
+    if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
+    permissions:
+      actions: write
+      checks: read
+    uses: ./.github/workflows/poppi-availability.yml
+
   test:
     name: Unit tests
-    runs-on: macos-15
+    needs: ci-runner
+    if: ${{ !cancelled() }}
+    runs-on: &ci-runner ${{ fromJSON(needs.ci-runner.outputs.available == 'true' && '["self-hosted","macOS","ARM64","poppi"]' || '["macos-15"]') }}
+    env: &ci-toolchain
+      DEVELOPER_DIR: ${{ needs.ci-runner.outputs.available == 'true' && '/Applications/Xcode.app/Contents/Developer' || '/Applications/Xcode_26.2.app/Contents/Developer' }}
     timeout-minutes: 30
 
     steps:
@@ -95,7 +103,7 @@ jobs:
 
       - name: Test
         run: |
-          simulator_id="$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries[] | select(.key | contains("iOS")) | .value[]] | first | .udid')"
+          simulator_id="$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries[] | select(.key | contains("iOS")) | .value[] | select(.name | startswith("iPhone") and . != "iPhone Duo")] | first | .udid')"
           test -n "$simulator_id"
           xcodebuild \
             -project Sure.xcodeproj \
@@ -108,7 +116,10 @@ jobs:
 
   ui-test:
     name: Isolated view and accessibility tests
-    runs-on: macos-15
+    needs: ci-runner
+    if: ${{ !cancelled() }}
+    runs-on: *ci-runner
+    env: *ci-toolchain
     timeout-minutes: 30
     steps:
       - name: Check out repository
@@ -119,7 +130,7 @@ jobs:
         run: xcodegen generate --spec Project.json
       - name: Test production views with in-memory fixtures
         run: |
-          simulator_id="$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries[] | select(.key | contains("iOS")) | .value[] | select(.name | contains("iPhone"))] | first | .udid')"
+          simulator_id="$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries[] | select(.key | contains("iOS")) | .value[] | select(.name | startswith("iPhone") and . != "iPhone Duo")] | first | .udid')"
           test -n "$simulator_id"
           xcodebuild -project Sure.xcodeproj -scheme 'Sure UI Host' -configuration Debug \
             -destination "platform=iOS Simulator,id=$simulator_id" \
@@ -143,7 +154,10 @@ jobs:
 
   watch-test:
     name: Watch unit tests
-    runs-on: macos-15
+    needs: ci-runner
+    if: ${{ !cancelled() }}
+    runs-on: *ci-runner
+    env: *ci-toolchain
     timeout-minutes: 30
 
     steps:
@@ -159,7 +173,7 @@ jobs:
       - name: Test Watch state
         run: |
           simulator_id="$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries[] | select(.key | contains("watchOS")) | .value[]] | first | .udid')"
-          phone_simulator_id="$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries[] | select(.key | contains("iOS")) | .value[]] | first | .udid')"
+          phone_simulator_id="$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries[] | select(.key | contains("iOS")) | .value[] | select(.name | startswith("iPhone") and . != "iPhone Duo")] | first | .udid')"
           test -n "$simulator_id"
           test -n "$phone_simulator_id"
           pair_id="$(xcrun simctl list pairs -j | jq -r --arg watch "$simulator_id" '[.pairs | to_entries[] | select(.value.watch.udid == $watch)] | first | .key // empty')"
@@ -177,7 +191,10 @@ jobs:
 
   build:
     name: Build ${{ matrix.name }}
-    runs-on: macos-15
+    needs: ci-runner
+    if: ${{ !cancelled() }}
+    runs-on: *ci-runner
+    env: *ci-toolchain
     timeout-minutes: 30
     strategy:
       fail-fast: false
@@ -211,17 +228,25 @@ jobs:
           CODE_SIGNING_ALLOWED=NO
           build
 
-  testflight:
-    name: Upload to TestFlight
+  release-runner:
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     needs:
       - test
       - ui-test
       - watch-test
       - build
-    runs-on: xcode-27
+    permissions:
+      actions: write
+      checks: read
+    uses: ./.github/workflows/poppi-availability.yml
+
+  testflight:
+    name: Upload to TestFlight
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: release-runner
+    runs-on: ${{ fromJSON(needs.release-runner.outputs.available == 'true' && '["self-hosted","macOS","ARM64","poppi"]' || '["xcode-27"]') }}
     env:
-      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+      DEVELOPER_DIR: ${{ needs.release-runner.outputs.available == 'true' && '/Applications/Xcode.app/Contents/Developer' || '/Applications/Xcode_27.2.app/Contents/Developer' }}
     timeout-minutes: 45
 
     steps:
@@ -282,6 +307,8 @@ jobs:
             -S apple-tool:,apple: \
             -k "$keychain_password" \
             "$keychain_path"
+          # Preserve the runner account's keychain search list on poppi.
+          security list-keychains -d user > "$RUNNER_TEMP/sure-keychain-search-list"
           security list-keychains -d user -s "$keychain_path"
 
           fingerprint="$(security find-identity -v -p codesigning "$keychain_path" |
@@ -411,3 +438,13 @@ jobs:
           rm -f \
             "$RUNNER_TEMP/apple-distribution.p12" \
             "$RUNNER_TEMP"/AuthKey_*.p8
+
+          search_list="$RUNNER_TEMP/sure-keychain-search-list"
+          if [ -f "$search_list" ]; then
+            keychains=()
+            while IFS= read -r keychain; do
+              keychains+=("$keychain")
+            done < <(sed -E 's/^[[:space:]]*"//; s/"$//' "$search_list")
+            security list-keychains -d user -s "${keychains[@]}"
+            rm -f "$search_list"
+          fi

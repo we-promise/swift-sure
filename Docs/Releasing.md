@@ -18,8 +18,8 @@ the version to CI, where `SURE_APP_VERSION` must equal it.
 ## Continuous integration
 
 The `Bitrig Native` workflow (`.github/workflows/bitrig-native.yml`) runs on
-pull requests that touch the app, and on pushes to `main`. Its test and
-unsigned build jobs pin Xcode 26.2.
+pull requests that touch the app, and on pushes to `main`. Test and unsigned
+build jobs on GitHub-hosted runners pin Xcode 26.2.
 
 | Job | What it does |
 | --- | --- |
@@ -36,6 +36,22 @@ two conversation turns, swipe-to-dismiss and preservation of an unsent draft.
 When a source directory, target or test target is added, add it to the
 workflow's path filters and jobs.
 
+### Runner selection
+
+On `main` pushes, manual runs on `main`, and release tag pushes, a hosted
+job dispatches a short readiness probe to `poppi`. If the probe passes
+within 45 seconds, the macOS jobs use `poppi`. A busy or offline runner, an
+SDK mismatch, or a failed probe sends the jobs to GitHub instead. A fresh
+probe runs before the TestFlight upload. Pull-request jobs use GitHub-hosted
+runners.
+
+Give the Apple Silicon runner the custom label `poppi`, alongside its
+default `self-hosted`, `macOS`, and `ARM64` labels. It uses Xcode 27.2 at
+`/Applications/Xcode.app` with the iOS and watchOS 27.2 simulators. The
+probe uses the workflow's built-in GitHub token. Runner choice is made
+before a job is queued, so a laptop that goes offline afterward can leave
+jobs waiting until it comes back online.
+
 ## TestFlight
 
 Pushing a tag whose name starts with `v` runs the same tests and builds. Once
@@ -44,8 +60,8 @@ picks a build number above the latest uploaded build for the current
 marketing version, so manual uploads and workflow reruns cannot reuse a
 number. Pushes to `main` never deploy.
 
-The TestFlight job pins Xcode 27.2 on GitHub's `xcode-27` runner, using the
-iOS and watchOS 27.2 SDKs. [GitHub runner software inventory][runner]
+The TestFlight job uses Xcode 27.2 on `poppi` or GitHub's `xcode-27` runner.
+Both use the iOS and watchOS 27.2 SDKs. [GitHub runner software inventory][runner]
 
 [runner]: https://github.com/actions/runner-images/blob/main/images/macos/xcode-27-arm64-Readme.md#xcode
 
@@ -65,7 +81,8 @@ ID `am.sure.insights`. The distribution identity is imported into a keychain
 that exists only on the runner. The workflow uses the API key to find or create
 App Store provisioning profiles for the app, the Watch app and the FinanceKit
 extension with that certificate, and the archive and export use those
-profiles. The deployment job removes the keychain and the private key files.
+profiles. The deployment job removes the temporary keychain and private key
+files and restores the runner account's keychain search list.
 
 Two optional secrets turn on telemetry in the archive:
 `SURE_POSTHOG_PROJECT_TOKEN` ([Analytics.md](Analytics.md)) and

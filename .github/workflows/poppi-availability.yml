@@ -1,0 +1,41 @@
+name: Check poppi availability
+
+on:
+  workflow_call:
+    outputs:
+      available:
+        description: Whether poppi accepted a readiness job
+        value: ${{ jobs.check.outputs.available }}
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      actions: write
+      checks: read
+    outputs:
+      available: ${{ steps.probe.outputs.available }}
+    steps:
+      - name: Check whether poppi can pick up work
+        id: probe
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Dispatch on main so poppi only runs the probe from the default branch.
+          probe_run="$(timeout 15s gh api --method POST \
+            -H 'X-GitHub-Api-Version: 2026-03-10' \
+            "repos/$GITHUB_REPOSITORY/actions/workflows/poppi-probe.yml/dispatches" \
+            -f ref=main --jq '.workflow_run_id')" || probe_run=
+
+          if [[ "$probe_run" =~ ^[0-9]+$ ]]; then
+            trap 'timeout 10s gh run cancel "$probe_run" --repo "$GITHUB_REPOSITORY" || true' EXIT
+            if timeout 45s gh run watch "$probe_run" --repo "$GITHUB_REPOSITORY" --interval 3 --exit-status; then
+              trap - EXIT
+              echo 'available=true' >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          fi
+
+          echo 'poppi readiness check did not pass. Using GitHub-hosted macOS runners.'
+          echo 'available=false' >> "$GITHUB_OUTPUT"
