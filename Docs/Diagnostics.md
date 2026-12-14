@@ -134,7 +134,9 @@ post-build action, `Scripts/upload_local_sentry_symbols.sh`.
    ignored `.sentryclirc` in the project root containing `[auth]` and, on the
    next line, `token=<your token>`.
 
-It uses the DE endpoint and `chancen` / `swift-sure` unless `SENTRY_URL`,
+The action looks for `sentry-cli` on the build's `PATH` first, then checks
+the usual Homebrew directories. It uses the DE endpoint and
+`chancen` / `swift-sure` unless `SENTRY_URL`,
 `SENTRY_ORG` and `SENTRY_PROJECT` say otherwise. Without the CLI or a token the
 build still runs and still reports, but frames may stay unsymbolicated.
 

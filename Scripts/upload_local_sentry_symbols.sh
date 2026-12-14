@@ -11,7 +11,7 @@ if [ -z "${SURE_SENTRY_DSN:-}" ]; then
   exit 0
 fi
 
-export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
+export PATH="$PATH:/opt/homebrew/bin:/usr/local/bin"
 if ! command -v sentry-cli >/dev/null 2>&1; then
   echo "warning: Install sentry-cli to upload local iOS Debug symbols to Sentry."
   exit 0
