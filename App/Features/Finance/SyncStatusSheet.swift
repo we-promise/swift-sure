@@ -46,6 +46,7 @@ struct SyncStatusSheet: View {
   private var title: LocalizedStringKey {
     switch status {
     case .current: "Up to date"
+    case .downloadedBalance: "Downloaded net worth"
     case .offline: "You’re offline"
     case .behind: "Some data is older"
     case .paused: "Sync is paused"
@@ -63,6 +64,8 @@ struct SyncStatusSheet: View {
     switch status {
     case .current:
       String(localized: "Everything shown is Sure’s latest.")
+    case .downloadedBalance:
+      downloaded
     case .offline:
       String(localized: "Couldn’t reach your Sure server.") + " " + downloaded
     case .behind:
@@ -76,7 +79,7 @@ struct SyncStatusSheet: View {
 
   private var action: LocalizedStringKey? {
     switch status {
-    case .current: nil
+    case .current, .downloadedBalance: nil
     case .offline, .behind: "Try again"
     case .paused: "Subscription"
     case .signInNeeded: "Sign in"

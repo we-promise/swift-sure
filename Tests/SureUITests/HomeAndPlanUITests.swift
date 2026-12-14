@@ -10,6 +10,29 @@ final class HomeAndPlanUITests: XCTestCase {
     return app
   }
 
+  func testDownloadedNetWorthShowsItsAgeAndOpensDownloadDetails() {
+    let app = launch("home-downloaded")
+    XCTAssertTrue(app.staticTexts["Net worth, $48,210.37"].waitForExistence(timeout: 10))
+    let capsule = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Net worth downloaded'")).firstMatch
+    XCTAssertTrue(capsule.waitForExistence(timeout: 5))
+    XCTAssertTrue(capsule.label.contains("ago"))
+    XCTAssertFalse(app.staticTexts["LIVE"].exists)
+    let screenshot = XCTAttachment(screenshot: app.screenshot())
+    screenshot.name = "home-downloaded"
+    screenshot.lifetime = .keepAlways
+    add(screenshot)
+    capsule.tap()
+    XCTAssertTrue(app.staticTexts["Downloaded net worth"].waitForExistence(timeout: 5))
+    XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS '2024'")).firstMatch.exists)
+  }
+
+  func testUnavailableNetWorthHasNoFreshnessBadge() {
+    let app = launch("home-unavailable")
+    XCTAssertTrue(app.staticTexts["Net worth, Unavailable"].waitForExistence(timeout: 10))
+    XCTAssertFalse(app.staticTexts["LIVE"].exists)
+    XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Net worth downloaded'")).firstMatch.exists)
+  }
+
   func testHomeShowsNetWorthTheMonthAndTheLatestTransactions() {
     let app = launch("home")
 

@@ -16,7 +16,7 @@ struct SyncStatusAccessory: ViewModifier {
     content
       .safeAreaInset(edge: .bottom, spacing: 0) {
         VStack {
-          if showsRecovered {
+          if showsRecovered && status.isCurrent {
             SyncStatusCapsule.Recovered()
               .transition(transition)
           } else if !status.isCurrent, hiddenKind != status.kind {
@@ -27,9 +27,11 @@ struct SyncStatusAccessory: ViewModifier {
         .animation(reduceMotion ? .easeInOut(duration: 0.2) : .spring(duration: 0.4), value: showsRecovered)
         .animation(reduceMotion ? .easeInOut(duration: 0.2) : .spring(duration: 0.4), value: visibleKind)
       }
-      .onChange(of: status.kind) { old, new in
+      .onChange(of: status) { old, new in
         // Coming back is worth a moment's word; staying current is not.
-        if old != SyncStatus.current.kind, new == SyncStatus.current.kind { showsRecovered = true }
+        guard new.isCurrent else { showsRecovered = false; return }
+        if case .downloadedBalance = old { return }
+        showsRecovered = true
       }
       .task(id: showsRecovered) {
         guard showsRecovered else { return }
@@ -69,9 +71,15 @@ private struct SyncStatusCapsule: View {
     HStack(spacing: 12) {
       Button(action: showDetails) {
         HStack(spacing: 8) {
-          Circle()
-            .fill(SureTheme.warning)
-            .frame(width: 8, height: 8)
+          if case .downloadedBalance = status {
+            Image(systemName: "clock")
+              .foregroundStyle(SureTheme.muted)
+              .accessibilityHidden(true)
+          } else {
+            Circle()
+              .fill(SureTheme.warning)
+              .frame(width: 8, height: 8)
+          }
           Text(status.capsuleTitle)
             .font(SureTheme.smallStrong)
             .foregroundStyle(SureTheme.text)
@@ -168,6 +176,7 @@ extension SyncStatus {
   var capsuleTitle: LocalizedStringKey {
     switch self {
     case .current: "Up to date"
+    case .downloadedBalance: "Net worth downloaded"
     case .offline: "Offline"
     case .behind: "Not fully updated"
     case .paused: "Sync paused"
@@ -179,7 +188,7 @@ extension SyncStatus {
   var canRetry: Bool {
     switch self {
     case .offline, .behind: true
-    case .current, .paused, .signInNeeded: false
+    case .current, .downloadedBalance, .paused, .signInNeeded: false
     }
   }
 }

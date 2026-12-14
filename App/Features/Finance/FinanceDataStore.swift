@@ -72,10 +72,13 @@ final class FinanceDataStore {
   /// What the app says once about how fresh the shown data is.
   var syncStatus: SyncStatus {
     guard state == .loaded else { return .current }
-    return SyncStatus.resolve([
+    let status = SyncStatus.resolve([
       read(balanceSheetResource), read(accountsResource), read(transactionsResource),
       read(budgetsResource), read(insightsResource), read(summaryResource)
     ])
+    guard status.isCurrent, balanceSheet != nil,
+          let metadata = balanceSheetResource.metadata, metadata.source == .cache else { return status }
+    return .downloadedBalance(since: metadata.fetchedAt)
   }
   private func read<Value>(_ resource: FinanceResource<Value>) -> SyncStatus.Read {
     SyncStatus.Read(hasValue: resource.hasValue, failure: resource.failure, fetchedAt: resource.metadata?.fetchedAt)

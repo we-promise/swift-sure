@@ -52,6 +52,34 @@ struct FinanceDataStoreTests {
     #expect(store.budgetsResource.failure == nil)
   }
 
+  @Test("Restored net worth keeps its download date until the server answers")
+  func downloadedBalance() async throws {
+    let client = FinanceReadFake()
+    let store = makeStore(client)
+    let date = testReadDate.addingTimeInterval(-3600)
+    let sheet = try await client.fetchBalanceSheet()
+    store.balanceSheetResource.restore(sheet, metadata: .init(fetchedAt: date, source: .cache))
+    #expect(store.balanceSheetError == nil)
+    #expect(store.syncStatus == .downloadedBalance(since: date))
+    #expect(store.syncStatus.since == date)
+    #expect(!store.syncStatus.canRetry)
+
+    await store.refresh()
+    #expect(store.syncStatus == .current)
+  }
+
+  @Test("A failed refresh takes priority over the download date")
+  func downloadedBalanceOffline() async throws {
+    let client = FinanceReadFake()
+    let store = makeStore(client)
+    let sheet = try await client.fetchBalanceSheet()
+    store.balanceSheetResource.restore(sheet, metadata: .init(fetchedAt: testReadDate, source: .cache))
+    _ = await store.balanceSheetResource.load(now: { testReadDate }, metadata: { nil }) {
+      throw DataFailure.offline
+    }
+    #expect(store.syncStatus == .offline(since: testReadDate))
+  }
+
   @Test("Sync status is current after a clean refresh and names a failed one")
   func syncStatus() async {
     let client = FinanceReadFake()
