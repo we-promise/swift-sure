@@ -18,7 +18,8 @@ the version to CI, where `SURE_APP_VERSION` must equal it.
 ## Continuous integration
 
 The `Bitrig Native` workflow (`.github/workflows/bitrig-native.yml`) runs on
-pull requests that touch the app, and on pushes to `main`. It pins Xcode 26.2.
+pull requests that touch the app, and on pushes to `main`. Its test and
+unsigned build jobs pin Xcode 26.2.
 
 | Job | What it does |
 | --- | --- |
@@ -42,6 +43,11 @@ they pass, CI archives the iOS app and uploads it to App Store Connect. CI
 picks a build number above the latest uploaded build for the current
 marketing version, so manual uploads and workflow reruns cannot reuse a
 number. Pushes to `main` never deploy.
+
+The TestFlight job pins Xcode 27.2 on GitHub's `xcode-27` runner, using the
+iOS and watchOS 27.2 SDKs. [GitHub runner software inventory][runner]
+
+[runner]: https://github.com/actions/runner-images/blob/main/images/macos/xcode-27-arm64-Readme.md#xcode
 
 The workflow needs these GitHub Actions secrets:
 

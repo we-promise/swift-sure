@@ -646,9 +646,9 @@ protocols are for meaningful seams and alternate implementations.
 ## SwiftUI and platform support
 
 - Support the deployment targets in `Project.json`: iOS 18 and watchOS 11.
-  There is no Mac app. The background extension alone targets iOS 26. CI
-  builds with Xcode 26.2, so do not use SDK 27 APIs even when a newer Xcode
-  is installed.
+  There is no Mac app. The background extension alone targets iOS 26.
+  The CI test and unsigned build jobs use Xcode 26.2, so do not use SDK 27
+  APIs even when a newer Xcode is installed.
 - Guard newer platform APIs with the appropriate availability checks and keep
   substantial platform-specific implementations in separate files rather than
   large conditional-compilation blocks.

@@ -19,8 +19,9 @@ app, and talks straight to your server with no relay in between.
 <summary>For developers: build and run from source</summary>
 
 Requires Xcode 26.2 or later and
-[XcodeGen](https://github.com/yonaskolb/XcodeGen). CI builds with Xcode 26.2,
-so newer SDK APIs are off limits. Deployment targets are iOS 18 and watchOS 11.
+[XcodeGen](https://github.com/yonaskolb/XcodeGen). The CI test and unsigned
+build jobs use Xcode 26.2, so newer SDK APIs are off limits. Deployment
+targets are iOS 18 and watchOS 11.
 
 ```sh
 xcodegen generate --spec Project.json
