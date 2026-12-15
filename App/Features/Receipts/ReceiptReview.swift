@@ -1,39 +1,73 @@
 import Foundation
 import Observation
 
-/// One review per navigation stack. Only the local original and the filing
-/// decision go to disk. Refresh suggestions when the downloaded expenses change.
+/// One review for the whole app. Keep OCR in memory while the receipt is
+/// open so a refresh can compare new charges without rereading the image.
 @MainActor
 @Observable
 final class ReceiptReview {
   private(set) var expenses: [FinanceTransaction] = []
   private(set) var matches: [Receipt.ID: [FinanceTransaction]] = [:]
   private(set) var failures: Set<Receipt.ID> = []
+  private(set) var printed: [Receipt.ID: ReceiptPrint] = [:]
+  private(set) var linked: [String: FinanceTransaction] = [:]
+  @ObservationIgnored private var evidence: [Receipt.ID: ReceiptEvidence] = [:]
   private var identity: String?
+  private var generation = 0
+
+  func forget(_ id: Receipt.ID, keepReading: Bool = false) {
+    generation += 1
+    matches[id] = nil
+    if keepReading { return }
+    printed[id] = nil
+    evidence[id] = nil
+    failures.remove(id)
+  }
 
   func load(_ receipts: [Receipt], store: ReceiptStore, activity: ReceiptActivity?) async {
-    guard let activity else { return }
-    let current = await activity.downloaded()
-    guard !Task.isCancelled else { return }
-    let charges = current.filter { $0.detail.source == .sure && $0.kind == .expense }
-      .sorted { $0.date > $1.date }
-    if identity != activity.connectionID || charges != expenses {
-      identity = activity.connectionID
-      expenses = charges
+    generation += 1
+    let request = generation
+    if identity != activity?.connectionID || receipts.isEmpty {
+      identity = activity?.connectionID
+      expenses.removeAll()
+      linked.removeAll()
       matches.removeAll()
       failures.removeAll()
     }
-    // Process one document at a time. Opening a receipt prioritizes that one
-    // when SwiftUI cancels the inbox task.
+    guard !receipts.isEmpty else { return }
+    let current = await activity?.downloaded() ?? []
+    guard !Task.isCancelled, generation == request else { return }
+    let charges = current.filter { $0.detail.source == .sure && $0.kind == .expense }
+      .sorted { $0.date > $1.date }
+    if charges != expenses {
+      expenses = charges
+      linked = Dictionary(charges.compactMap { charge in
+        activity?.reference(for: charge).map { ($0, charge) }
+      }, uniquingKeysWith: { first, _ in first })
+      matches.removeAll()
+    }
     for receipt in receipts where receipt.filing == .inbox && matches[receipt.id] == nil {
-      guard !Task.isCancelled else { return }
+      guard !Task.isCancelled, generation == request else { return }
       do {
-        let suggestions = try await store.suggestions(for: receipt, from: charges)
-        guard !Task.isCancelled else { return }
+        let reading: ReceiptEvidence
+        if let cached = evidence[receipt.id] {
+          reading = cached
+        } else {
+          reading = try await store.evidence(for: receipt)
+          guard !Task.isCancelled, generation == request else { return }
+          evidence[receipt.id] = reading
+          printed[receipt.id] = ReceiptPrint(evidence: reading)
+        }
+        let candidates = await reading.suggestions(in: charges)
+        guard !Task.isCancelled, generation == request else { return }
         failures.remove(receipt.id)
-        matches[receipt.id] = suggestions
+        matches[receipt.id] = candidates.filter { charge in
+          guard let key = activity?.reference(for: charge) else { return false }
+          return receipt.dismissedLinks?.contains(key) != true
+        }
       } catch {
-        if !Task.isCancelled { failures.insert(receipt.id) }
+        guard !Task.isCancelled, generation == request else { return }
+        failures.insert(receipt.id)
       }
     }
   }

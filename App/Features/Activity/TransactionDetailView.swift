@@ -39,7 +39,7 @@ struct TransactionDetailView: View {
           let linked = receipts.receipts.filter { $0.filing == key }
           if !linked.isEmpty {
             SectionHeading("Receipts")
-            ReceiptRows(store: receipts, receipts: linked)
+            ReceiptRows(store: receipts, rows: linked.map { ReceiptInbox.Row($0, review: receipts.review) })
           }
         }
         if let categoryError { Notice(categoryError) }

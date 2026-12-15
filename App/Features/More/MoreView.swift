@@ -26,7 +26,8 @@ struct MoreView: View {
               NavigationLink {
                 ReceiptsView(store: receipts)
               } label: {
-                DestinationRow(title: "Receipts", detail: "Scans, photos and PDFs", systemImage: "tray")
+                DestinationRow(title: "Receipts", detail: "Scans, photos and PDFs", systemImage: "tray", badge: receipts.reviewCount)
+                  .accessibilityValue(receipts.reviewCount > 0 ? Text("\(receipts.reviewCount) to review") : Text(""))
               }
             }
             NavigationLink {

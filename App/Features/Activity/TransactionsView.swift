@@ -6,6 +6,7 @@ struct TransactionsView: View {
   @State private var filter: TransactionFilter = .all
   @Environment(\.receiptStore) private var receipts
   @State private var isAdding = false
+  @State private var reviewingReceipts = false
   @Environment(\.transactionEditing) private var editing
   /// The account this history belongs to, shown above the list with its balance.
   private var account: AccountsListing.Row?
@@ -38,6 +39,30 @@ struct TransactionsView: View {
         }
         if let account { balanceCard(account) }
         heading
+        if isRoot, store.isSureBacked, let receipts, receipts.reviewCount > 0 {
+          Button { reviewingReceipts = true } label: {
+            HStack(spacing: 12) {
+              SureSymbol("receipt")
+                .foregroundStyle(SureTheme.muted)
+                .frame(width: 40, height: 40)
+                .background(SureTheme.raised, in: .circle)
+                .accessibilityHidden(true)
+              Text(receipts.reviewCount == 1
+                ? String(localized: "1 receipt ready to match")
+                : String(localized: "\(receipts.reviewCount) receipts ready to match"))
+                .font(SureTheme.bodyStrong)
+                .foregroundStyle(SureTheme.text)
+              Spacer()
+              DisclosureChevron()
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
+            .contentShape(.rect)
+          }
+          .buttonStyle(RowButtonStyle())
+          .rowGroup()
+          .accessibilityIdentifier("review-receipts")
+        }
         content
       }
       .frame(maxWidth: 640, alignment: .leading)
@@ -47,6 +72,12 @@ struct TransactionsView: View {
     }
     .screenBackground()
     .modifier(TransactionsTitle(title: store.scope.navigationTitle, isRoot: isRoot))
+    .navigationDestination(isPresented: $reviewingReceipts) {
+      if let receipts { ReceiptsView(store: receipts, filter: .review) }
+    }
+    .onChange(of: store.transactions) {
+      if isRoot, store.isSureBacked, store.state == .loaded { receipts?.refreshMatches() }
+    }
     .activityAddMenu(
       store: isRoot ? receipts : nil,
       newTransaction: editing != nil && store.isSureBacked ? { isAdding = true } : nil

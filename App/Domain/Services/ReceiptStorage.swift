@@ -18,6 +18,9 @@ struct Receipt: Identifiable, Codable, Equatable, Sendable {
   let pages: Int
   let isPDF: Bool
   var filing: Filing = .inbox
+  // Only fields copied from the original, never data from a connected account.
+  var printed: ReceiptPrint?
+  var dismissedLinks: Set<String>?
 }
 
 protocol ReceiptStorage: Sendable {

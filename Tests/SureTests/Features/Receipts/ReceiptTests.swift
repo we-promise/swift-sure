@@ -146,6 +146,87 @@ struct ReceiptTests {
     #expect(review.matches[receipt.id]?.isEmpty == true)
   }
 
+  @Test func inboxScopesUseSavedDatesAndKeepIndependentOrders() async throws {
+    let review = ReceiptReview()
+    let items = (0..<1_284).map { index in
+      Receipt(id: String(index), savedAt: date.addingTimeInterval(-Double(index) * 86_400),
+              pages: 1, isPDF: false, filing: index < 3 ? .inbox : .filed)
+    }
+    let rows = items.map { ReceiptInbox.Row($0, review: review) }
+    var inbox = ReceiptInbox()
+    #expect(inbox.results(rows).items.count == 1_284)
+    #expect(inbox.results(rows).items.first?.id == "0")
+    inbox.filter = .filed
+    #expect(inbox.results(rows).items.first?.id == "3")
+    inbox.filter = .unmatched
+    #expect(inbox.results(rows).items.map(\.id) == ["2", "1", "0"])
+    inbox.order = .newest
+    inbox.filter = .review
+    #expect(inbox.order == .oldest)
+    inbox.filter = .unmatched
+    #expect(inbox.order == .newest)
+    inbox.period = DateInterval(start: items[2].savedAt, end: date)
+    #expect(inbox.results(rows).items.map(\.id) == ["1", "2"])
+  }
+
+  @Test func printedDetailsSupportSearchAndSortWithoutAServer() {
+    let review = ReceiptReview()
+    let rows = ["", "North Park\nTOTAL $48.26", "Ace\nTOTAL $9.25", "Woods\nTOTAL $100.00"]
+      .enumerated().map { index, text in
+        var receipt = Receipt(id: String(index), savedAt: date, pages: 1, isPDF: true, filing: .filed)
+        receipt.printed = ReceiptPrint(evidence: ReceiptEvidence(text: text))
+        return ReceiptInbox.Row(receipt, review: review)
+      }
+    var inbox = ReceiptInbox()
+    inbox.order = .lowest
+    #expect(inbox.results(rows).items.map(\.id) == ["2", "1", "3", "0"])
+    inbox.order = .highest
+    #expect(inbox.results(rows).items.map(\.id) == ["3", "1", "2", "0"])
+    inbox.order = .merchant
+    #expect(inbox.results(rows).items.map(\.id) == ["2", "1", "3", "0"])
+    inbox.search = "park"
+    #expect(inbox.results(rows).items.map(\.id) == ["1"])
+    inbox.search = "9.25"
+    #expect(inbox.results(rows).items.map(\.id) == ["2"])
+    inbox.search = date.formatted(date: .abbreviated, time: .omitted)
+    #expect(inbox.results(rows).items.count == 4)
+    #expect(ReceiptPrint(evidence: ReceiptEvidence(text: "Subtotal 29.45", total: "29.45")).total == nil)
+    #expect(ReceiptPrint(evidence: ReceiptEvidence(text: "TOTAL 1.00\nTOTAL 2.00")).total == nil)
+  }
+
+  @Test func reviewCountAndDismissalFollowTheCurrentConnection() async throws {
+    let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let disk = ReceiptFiles(directory: directory)
+    let store = ReceiptStore(storage: disk, reader: SampleReader(), now: { date })
+    try await store.save(photo)
+    let first = try expense()
+    var second = first
+    second.id = UUID()
+    let activity = ReceiptActivity(connectionID: "first") { [first, second] }
+    await store.review.load(store.receipts, store: store, activity: activity)
+    let receipt = try #require(store.inbox.first)
+    #expect(store.reviewCount == 1)
+    #expect(ReceiptInbox.Row(receipt, review: store.review).multiple)
+    try await store.dismissSuggestions(receipt, activity: activity)
+    #expect(store.reviewCount == 0)
+    let reopened = ReceiptStore(storage: disk, reader: SampleReader(), now: { date })
+    await reopened.load()
+    await reopened.review.load(reopened.receipts, store: reopened, activity: activity)
+    #expect(reopened.reviewCount == 0)
+    let other = ReceiptActivity(connectionID: "other") { [first] }
+    await reopened.review.load(reopened.receipts, store: reopened, activity: other)
+    #expect(reopened.reviewCount == 1)
+    let link = try #require(other.link(for: first))
+    try await reopened.file(receipt, as: link)
+    #expect(reopened.reviewCount == 0)
+    let filed = try #require(reopened.filed.first)
+    #expect(ReceiptInbox.Row(filed, review: reopened.review).transaction == first)
+    await reopened.review.load(reopened.receipts, store: reopened, activity: nil)
+    #expect(reopened.review.expenses.isEmpty)
+    #expect(ReceiptInbox.Row(filed, review: reopened.review).transaction == nil)
+  }
+
   @Test func failedWriteDoesNotFileTheReceipt() async throws {
     let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
     defer { try? FileManager.default.removeItem(at: directory) }

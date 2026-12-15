@@ -34,7 +34,7 @@ struct UITestApp: App {
     let scenario = ProcessInfo.processInfo.environment["SURE_SCENARIO"]
       ?? UserDefaults.standard.string(forKey: "SURE_SCENARIO") ?? "onboarding"
     self.scenario = scenario
-    let receipts = scenario.hasPrefix("receipts") ? FixtureReceipts(date: FixtureClient.date) : nil
+    let receipts = scenario.hasPrefix("receipts") ? FixtureReceipts(date: FixtureClient.date, large: scenario == "receipts-library") : nil
     receiptStore = receipts.map { ReceiptStore(storage: $0, reader: $0, now: { FixtureClient.date }) }
     let preferences = UserDefaults(suiteName: "am.sure.uitest-host.\(scenario)") ?? .standard
     receiptPreferences = preferences
@@ -52,7 +52,7 @@ struct UITestApp: App {
     } else {
       receiptCamera = .live
     }
-    receiptEditing = scenario == "receipts" || scenario == "receipts-launch"
+    receiptEditing = ["receipts", "receipts-launch", "receipts-library"].contains(scenario)
       ? TransactionEditingStore(client: FixtureReceiptEditing(), accounts: { [] }, didChange: { _ in }) : nil
     let connection = FixtureConnection(preview: scenario == "onboarding" || scenario == "plan-setup")
     let client = FixtureClient(failFirst: scenario == "failure", syncedWallet: scenario == "wallet-synced")
@@ -184,7 +184,9 @@ struct UITestApp: App {
           Tab("More", image: "TabMore", value: AppSection.more) {
             MoreView(connection: sureConnection, hasSyncAccess: connection.isConfigured, accounts: accounts)
           }
+          .badge(receiptStore?.reviewCount ?? 0)
         }
+        .modifier(ReceiptMatching(recent: finance.transactions))
         .modifier(ReceiptScanPresentation(
           selection: $receiptTab, automatic: launchDestination == .camera, blocked: { false }
         ))
@@ -198,7 +200,15 @@ struct UITestApp: App {
         .environment(\.hidesAmounts, scenario == "receipts-private")
         .environment(\.receiptStore, receiptStore)
         .environment(\.transactionEditing, receiptEditing)
-        .environment(\.receiptActivity, receiptEditing == nil ? nil : ReceiptActivity(connectionID: "fixture") { FixtureActivity.transactions })
+        .environment(\.receiptActivity, receiptEditing == nil ? nil : ReceiptActivity(connectionID: "fixture") {
+          guard scenario == "receipts-library" else { return FixtureActivity.transactions }
+          return FixtureActivity.transactions.map { transaction in
+            var copy = transaction
+            copy.detail.source = .sure
+            copy.detail.accountName = "Sure Checking"
+            return copy
+          }
+        })
         .sheet(isPresented: $showsSyncDetails) {
           SyncStatusSheet(status: finance.syncStatus, retry: { await finance.refresh() }, fix: { _ in })
         }

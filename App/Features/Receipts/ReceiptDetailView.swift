@@ -26,12 +26,20 @@ struct ReceiptDetailView: View {
           if receipt.filing == .inbox {
             if activity != nil {
               matches
+              if !suggestions.isEmpty, !choosing, let activity {
+                Button(suggestions.count == 1 ? "Dismiss suggestion" : "Dismiss suggestions") {
+                  change { try await store.dismissSuggestions(receipt, activity: activity) }
+                }
+                .font(SureTheme.smallStrong)
+                .foregroundStyle(SureTheme.muted)
+                .frame(maxWidth: .infinity, minHeight: 44)
+              }
             }
             Button("File without linking") { file(receipt, as: .filed) }
               .buttonStyle(SheetButtonStyle(fill: SureTheme.raised, ink: SureTheme.text))
           } else {
-            if case .linked = receipt.filing {
-              if let charge = expenses.first(where: { activity?.link(for: $0) == receipt.filing }) {
+            if case .linked(let key) = receipt.filing {
+              if let charge = review.linked[key] {
                 SectionHeading("Linked transaction")
                 ReceiptChargeRow(charge: charge).rowGroup()
               } else {
@@ -55,16 +63,14 @@ struct ReceiptDetailView: View {
         .disabled(busy)
       }
       .screenBackground()
-      .navigationTitle("Receipt")
+      .onAppear { store.prioritize(id) }
+      .navigationTitle(suggestions.isEmpty ? "Receipt" : "Review match")
       .navigationBarTitleDisplayMode(.inline)
       .toolbar {
         ToolbarItem(placement: .primaryAction) {
           Button("Delete receipt", systemImage: "trash") { removing = true }
             .disabled(busy)
         }
-      }
-      .task(id: receipt.filing) {
-        await review.load([receipt], store: store, activity: activity)
       }
       .sheet(isPresented: $removing) {
         ConfirmSheet(title: "Delete receipt?", message: "This removes the copy on this device. Your transactions stay unchanged.", action: "Delete") {
@@ -163,13 +169,19 @@ struct ReceiptDetailView: View {
   }
 
   private func file(_ receipt: Receipt, as filing: Receipt.Filing?) {
+    change {
+      if let filing { try await store.file(receipt, as: filing) }
+      else { try await store.delete(receipt) }
+    }
+  }
+
+  private func change(_ operation: @escaping @MainActor () async throws -> Void) {
     guard !busy else { return }
     busy = true
     Task {
       defer { busy = false }
       do {
-        if let filing { try await store.file(receipt, as: filing) }
-        else { try await store.delete(receipt) }
+        try await operation()
         dismiss()
       } catch {
         self.error = String(localized: "Sure could not change this receipt. Try again.")

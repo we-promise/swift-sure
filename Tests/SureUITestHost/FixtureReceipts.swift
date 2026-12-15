@@ -11,17 +11,51 @@ actor FixtureReceipts: ReceiptStorage, ReceiptReading {
 
   func recordScan(_ data: Data) { scanned.insert(data) }
 
-  init(date: Date) {
-    let sample = UIGraphicsImageRenderer(size: CGSize(width: 270, height: 350)).pngData { context in
+  private let samples: [Data: ReceiptEvidence]
+
+  init(date: Date, large: Bool = false) {
+    let catalog = [
+      ("Blue Bottle Coffee", "$6.50"), ("North Park Deli", "$18.40"), ("Whole Foods", "$84.12"),
+      ("Target", "$32.67"), ("Trader Joe’s", "$56.43"), ("Shell", "$47.80"),
+      ("The Home Depot", "$126.98"), ("Philz Coffee", "$5.75"), ("Seaside Market", "$42.50"),
+      ("Pharmacy", "$22.99"), ("Costco", "$172.53"), ("Netflix", "$15.49"),
+      ("REI", "$116.24"), ("Blue Bottle Coffee", "$9.25"), ("Local Roots", "$27.53")
+    ]
+    var data: [String: Data] = [:]
+    var records: [Receipt] = []
+    var evidence: [Data: ReceiptEvidence] = [:]
+    let count = large ? 1_284 : 1
+    let images = catalog.prefix(large ? catalog.count : 1).map { merchant, price in
+      let bytes = Self.image(merchant, price: price)
+      evidence[bytes] = ReceiptEvidence(text: "\(merchant)\nTOTAL \(price)")
+      return bytes
+    }
+    for index in 0..<count {
+      let id = index == 0 ? "coffee" : "sample-\(index)"
+      let image = images[index % images.count]
+      let saved = date.addingTimeInterval(-Double(index) * 43_200)
+      var receipt = Receipt(id: id, savedAt: saved, pages: 1, isPDF: false)
+      if index >= 15 || [3, 6, 8].contains(index) {
+        receipt.filing = .filed
+        receipt.printed = evidence[image].map(ReceiptPrint.init)
+      }
+      records.append(receipt)
+      data[id] = image
+    }
+    samples = evidence
+    originals = data
+    items = records
+  }
+
+  private static func image(_ merchant: String, price: String) -> Data {
+    UIGraphicsImageRenderer(size: CGSize(width: 270, height: 350)).pngData { context in
       UIColor.white.setFill()
       context.fill(CGRect(x: 0, y: 0, width: 270, height: 350))
-      let body = "Blue Bottle Coffee\n\nFeb 15, 2024\n\nCappuccino      $6.50\n\n--------------------\nTOTAL           $6.50\n\nThank you!"
+      let body = "\(merchant)\n\n--------------------\n\nPurchase    \(price)\n\n--------------------\nTOTAL       \(price)\n\nThank you!"
       (body as NSString).draw(at: CGPoint(x: 20, y: 30), withAttributes: [
         .font: UIFont.monospacedSystemFont(ofSize: 17, weight: .medium), .foregroundColor: UIColor.black
       ])
     }
-    originals = ["coffee": sample]
-    items = [Receipt(id: "coffee", savedAt: date, pages: 1, isPDF: false)]
   }
 
   func list() -> [Receipt] { items }
@@ -55,7 +89,7 @@ actor FixtureReceipts: ReceiptStorage, ReceiptReading {
   }
 
   func evidence(_ data: Data) -> ReceiptEvidence {
-    ReceiptEvidence(text: originals["coffee"] == data || scanned.contains(data) ? "Blue Bottle Coffee\nTOTAL $6.50" : "")
+    samples[data] ?? ReceiptEvidence(text: scanned.contains(data) ? "Blue Bottle Coffee\nTOTAL $6.50" : "")
   }
 }
 

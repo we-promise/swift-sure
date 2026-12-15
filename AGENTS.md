@@ -493,7 +493,9 @@ protocols are for meaningful seams and alternate implementations.
   loading again, so a pushed screen stays up.
 - The Receipts screen lives in More under Money. Activity offers Scan receipt and
   Import receipt under Add alongside New transaction when available.
-  Keep the five tabs and the transaction list unchanged. Receipt originals
+  Keep the five tabs. The Activity review row and the More badge count
+  receipts with suggestions. The inbox filters are All, Review, Unmatched
+  and Filed. Receipt originals
   belong to the device. Only a person can confirm a local link to a Sure
   expense. This version keeps receipts local and leaves Wallet records alone.
   Open on launch in Settings offers the five tabs and Camera. Home is the default.

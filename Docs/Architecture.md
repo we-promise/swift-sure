@@ -47,17 +47,30 @@ The app protects both files with complete file protection.
 The app keeps these documents across logout and server changes. Device backups can include them.
 Hide amounts covers each receipt image and any suggested amounts.
 
-When the inbox opens, Sure compares receipts with downloaded expenses from the current Sure connection.
+More opens All. All and Filed show the most recently saved receipt first.
+Review and Unmatched show the oldest first. Each filter keeps its own sort order while the screen stays open.
+Use Search for the merchant, amount or date. Use the calendar for a year or month.
+Dates refer to when you saved the receipt. Amounts sort by their printed value without currency conversion.
+Receipts with missing fields come last when you sort by those fields.
+
+Sure compares open receipts with downloaded expenses when the app starts, after a capture and when downloaded transactions change.
+Only receipts with suggestions count toward the badge on More.
+The Activity row opens Review. Each receipt counts once, even if several charges match.
+Unmatched holds receipts without a suggestion. Filed holds linked receipts and those you filed without a link.
+
+Sure keeps recognized text in memory while it compares expenses.
+When you file a receipt or dismiss suggestions, the protected record can also keep the printed merchant and total.
+Each field comes from the document itself. The record contains no copy of the bank transaction.
 Vision reads the first and last pages on the device.
 On supported devices, Apple Foundation Models can identify the merchant and total in that text.
 The app accepts only text that appears on the receipt.
 If the model is unavailable, Sure uses the recognized text directly.
 
 A suggestion requires the merchant and amount of a posted expense.
-The app shows the amount from the transaction.
+For a single suggestion or an available linked charge, the app shows the amount from that transaction.
 If several charges qualify, the person chooses one.
-If no charge matches, leave the receipt in the inbox.
-Reopen the inbox after Activity refreshes to try again.
+Dismiss suggestion moves the receipt to Unmatched. Sure remembers dismissed charges by their connection and transaction hashes.
+A different charge can still match. You can also choose a transaction yourself.
 
 A link requires confirmation. It stores a hash of the connection and transaction identifiers on the device.
 A new connection cannot reuse the link. Returning a receipt to the inbox removes its link.

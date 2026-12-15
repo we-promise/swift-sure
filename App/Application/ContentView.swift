@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct ContentView: View {
+  @Environment(\.receiptStore) private var receipts
   @Binding var selection: AppSection
   var opensCameraOnLaunch: Bool
   var subscriptionAccess: SubscriptionAccessStore
@@ -271,7 +272,9 @@ struct ContentView: View {
           .id(connection.sessionGeneration)
           .modifier(syncStatus)
       }
+      .badge(receipts?.reviewCount ?? 0)
     }
+    .modifier(ReceiptMatching(recent: financeData.transactions))
     .tabViewStyle(.sidebarAdaptable)
     .modifier(TabBarMinimizeModifier())
     .sheet(isPresented: $showsSyncDetails) {
