@@ -37,7 +37,8 @@ My Sure server:
    server. "Not now" skips. Skipped where the phone has no Wallet accounts.
 7. Alerts: a guided step to allow notifications for urgent insights.
 8. Importing: live progress for accounts, transactions, budgets and Wallet,
-   with real counts.
+   with real counts. Importing and Ready scroll when the rows and buttons
+   need more space than the screen provides.
 9. Ready: what was imported, then "Open Sure".
 
 Just looking: Choose, Importing (sample data), Ready.

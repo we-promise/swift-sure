@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// First step: floating chart artwork behind one headline and one button.
+/// First step: floating chart artwork above one headline and one button.
 struct FirstRunIntroPage: View {
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   var copy: FirstRunCopy
@@ -11,13 +11,18 @@ struct FirstRunIntroPage: View {
   @State private var risen = false
 
   var body: some View {
-    // The artwork floats behind the copy; on short screens the darkened lower
-    // half of the backdrop keeps the copy legible.
-    ZStack(alignment: .bottom) {
-      FirstRunShowcaseStage(showcase: showcase, configuration: configuration)
-        .padding(.top, 48)
-        .frame(maxHeight: .infinity, alignment: .top)
-      text
+    GeometryReader { proxy in
+      ScrollView {
+        VStack(spacing: 12) {
+          FirstRunShowcaseStage(showcase: showcase, configuration: configuration)
+            .frame(minHeight: 180)
+            .padding(.top, 24)
+          text
+            .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(minHeight: proxy.size.height)
+      }
+      .scrollBounceBehavior(.basedOnSize)
     }
     .onAppear { risen = true }
   }

@@ -92,6 +92,12 @@ struct UITestApp: App {
             Text("Chat fixture")
           }
         }
+      } else if scenario == "first-run" {
+        FirstRunView(store: FirstRunStore(
+          configuration: .init(region: .unitedStates, currentMonth: "December", previousMonth: "November"),
+          walletAvailable: true, walletComingSoon: true, serverOffer: { .unknown },
+          connectWallet: { false }, markCompleted: {}
+        ))
       } else if scenario.hasPrefix("setup-step-") {
         FixtureSetup(step: String(scenario.dropFirst("setup-step-".count)),
           subscriptionAccess: subscriptionAccess, connection: sureConnection)

@@ -29,6 +29,28 @@ struct SetupImportView: View {
   @State private var live: [SetupImportItem] = []
 
   var body: some View {
+    GeometryReader { proxy in
+      ScrollView {
+        content
+          .frame(maxWidth: .infinity, minHeight: proxy.size.height)
+      }
+      .scrollBounceBehavior(.basedOnSize)
+    }
+    .background {
+      ZStack {
+        SetupCanvas(sky: sky)
+        if isDone { SetupCanvas(sky: .mint).transition(.opacity) }
+      }
+    }
+    .sensoryFeedback(.impact(weight: .light, intensity: 0.5), trigger: ticks)
+    .sensoryFeedback(.impact(weight: .medium), trigger: landed.count) { _, count in count > 0 }
+    .sensoryFeedback(.success, trigger: celebrates) { _, celebrates in celebrates }
+    .onChange(of: items, initial: true) { _, items in live = items }
+    // A failed run that is tried again plays again from zero.
+    .task(id: problem == nil) { await play() }
+  }
+
+  private var content: some View {
     VStack(spacing: 0) {
       Spacer(minLength: 24)
       ring
@@ -72,19 +94,6 @@ struct SetupImportView: View {
     .frame(maxWidth: 520)
     .padding(.horizontal, 24)
     .padding(.bottom, 20)
-    .frame(maxWidth: .infinity, maxHeight: .infinity)
-    .background {
-      ZStack {
-        SetupCanvas(sky: sky)
-        if isDone { SetupCanvas(sky: .mint).transition(.opacity) }
-      }
-    }
-    .sensoryFeedback(.impact(weight: .light, intensity: 0.5), trigger: ticks)
-    .sensoryFeedback(.impact(weight: .medium), trigger: landed.count) { _, count in count > 0 }
-    .sensoryFeedback(.success, trigger: celebrates) { _, celebrates in celebrates }
-    .onChange(of: items, initial: true) { _, items in live = items }
-    // A failed run that is tried again plays again from zero.
-    .task(id: problem == nil) { await play() }
   }
 
   private var isDone: Bool { celebrates && problem == nil }

@@ -4,6 +4,20 @@ final class SourceBoundaryUITests: XCTestCase {
   override func setUp() { continueAfterFailure = false }
 
   @MainActor
+  func testWelcomeKeepsArtworkAboveHeadline() {
+    let app = launch("first-run")
+    let artwork = app.descendants(matching: .any)
+      .matching(NSPredicate(format: "label BEGINSWITH %@", "Illustration of a month")).firstMatch
+    let headline = app.staticTexts["See where your money went this month."]
+    XCTAssertTrue(artwork.waitForExistence(timeout: 10))
+    XCTAssertTrue(headline.waitForExistence(timeout: 5))
+    XCTAssertGreaterThan(artwork.frame.height, 0)
+    XCTAssertLessThanOrEqual(artwork.frame.maxY, headline.frame.minY)
+    app.buttons["See my spending"].tap()
+    XCTAssertTrue(app.buttons["Back"].waitForExistence(timeout: 5))
+  }
+
+  @MainActor
   func testSwipeDismissesOnlyTheSelectedInsight() throws {
     for scenario in ["insight-dismissal", "insight-dismissal-dark"] {
       let app = launch(scenario)
