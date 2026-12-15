@@ -88,6 +88,9 @@ reporting rules. Overview requests seven days of recent transactions; account
 screens request 31 days. Browsing historical summaries does not expand those
 windows.
 
+Activity sorts transaction positions by date and uses UUID order for ties.
+It copies each transaction into the result once.
+
 `cash_flow` reuses IncomeStatement's user/account scope, exclusions, and
 FX behavior. Amounts remain Decimal, including sub-minor-unit FX precision. The
 server's as-of date determines chart completeness and comparisons. The client

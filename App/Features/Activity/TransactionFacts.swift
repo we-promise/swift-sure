@@ -59,7 +59,7 @@ struct TransactionFacts: Equatable {
     return Array(
       transactions
         .filter { $0.id != transaction.id && $0.merchant.lowercased() == title }
-        .sorted { $0.date == $1.date ? $0.id.uuidString < $1.id.uuidString : $0.date > $1.date }
+        .sortedNewestFirst()
         .prefix(limit)
     )
   }
