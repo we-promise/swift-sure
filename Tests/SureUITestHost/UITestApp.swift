@@ -18,6 +18,9 @@ struct UITestApp: App {
   private let sureConnection: SureConnection
   private let telemetryBuildDetails: TelemetryBuildDetails
   private let bankConnections: BankConnectionsStore?
+  private let receiptStore: ReceiptStore?
+  private let receiptEditing: TransactionEditingStore?
+  @State private var receiptTab = AppSection.more
   @State private var showsSyncDetails = false
 
   init() {
@@ -27,13 +30,17 @@ struct UITestApp: App {
     let scenario = ProcessInfo.processInfo.environment["SURE_SCENARIO"]
       ?? UserDefaults.standard.string(forKey: "SURE_SCENARIO") ?? "onboarding"
     self.scenario = scenario
+    let receipts = scenario.hasPrefix("receipts") ? FixtureReceipts(date: FixtureClient.date) : nil
+    receiptStore = receipts.map { ReceiptStore(storage: $0, reader: $0, now: { FixtureClient.date }) }
+    receiptEditing = scenario == "receipts"
+      ? TransactionEditingStore(client: FixtureReceiptEditing(), accounts: { [] }, didChange: { _ in }) : nil
     let connection = FixtureConnection(preview: scenario == "onboarding" || scenario == "plan-setup")
     let client = FixtureClient(failFirst: scenario == "failure", syncedWallet: scenario == "wallet-synced")
     let wallet = AppleCardConnectionStore(connector: FixtureWallet())
     client.insightDismissalFailure = scenario.contains("failure")
     client.holdsInsightDismissal = scenario.contains("pending")
     client.showInsights = scenario.hasPrefix("insight-dismissal")
-    client.showsActivity = scenario == "activity"
+    client.showsActivity = scenario == "activity" || receiptStore != nil
     client.showsFinances = scenario.hasPrefix("home") || scenario == "plan" || scenario == "more"
     client.downloadedBalance = scenario == "home-downloaded"
     client.unavailableBalance = scenario == "home-unavailable"
@@ -129,11 +136,11 @@ struct UITestApp: App {
           }
           Tab("Chat", systemImage: "bubble.left.and.bubble.right") { Text("Chat fixture") }
         }
-      } else if scenario.hasPrefix("home") || scenario == "plan" || scenario == "more" {
+      } else if scenario.hasPrefix("home") || scenario == "plan" || scenario == "more" || receiptStore != nil {
         let accounts = AccountsView(data: finance,
           hasSyncAccess: connection.isConfigured, appleCardConnection: wallet,
           transactionHistoryStoreFactory: factory, localTransactionHistoryStoreFactory: factory)
-        TabView(selection: .constant(scenario == "plan" ? AppSection.plan : scenario == "more" ? .more : .home)) {
+        TabView(selection: receiptStore != nil ? $receiptTab : .constant(scenario == "plan" ? AppSection.plan : scenario == "more" ? .more : .home)) {
           Tab("Home", systemImage: "house", value: AppSection.home) {
             OverviewView(data: finance, hasSyncAccess: connection.isConfigured, spendingComparison: comparison,
               refreshWalletAccess: {}, notificationManager: FixtureInsightNotifications(),
@@ -141,15 +148,27 @@ struct UITestApp: App {
               .syncStatusAccessory(finance.syncStatus, hiddenKind: .constant(nil),
                 retry: { await finance.refresh() }, showDetails: { showsSyncDetails = true })
           }
+          if receiptStore != nil {
+            Tab("Activity", image: "TabActivity", value: AppSection.activity) {
+              ActivityView(storeFactory: factory, accounts: accounts)
+            }
+          }
           Tab("Plan", systemImage: "calendar", value: AppSection.plan) {
             PlanView(data: finance, hasSyncAccess: connection.isConfigured)
               .syncStatusAccessory(finance.syncStatus, hiddenKind: .constant(nil),
                 retry: { await finance.refresh() }, showDetails: { showsSyncDetails = true })
           }
-          Tab("More", systemImage: "ellipsis", value: AppSection.more) {
+          if receiptStore != nil {
+            Tab("Chat", image: "TabChat", value: AppSection.chat) { Text("Chat fixture") }
+          }
+          Tab("More", image: "TabMore", value: AppSection.more) {
             MoreView(connection: sureConnection, hasSyncAccess: connection.isConfigured, accounts: accounts)
           }
         }
+        .environment(\.hidesAmounts, scenario == "receipts-private")
+        .environment(\.receiptStore, receiptStore)
+        .environment(\.transactionEditing, receiptEditing)
+        .environment(\.receiptActivity, receiptEditing == nil ? nil : ReceiptActivity(connectionID: "fixture") { FixtureActivity.transactions })
         .sheet(isPresented: $showsSyncDetails) {
           SyncStatusSheet(status: finance.syncStatus, retry: { await finance.refresh() }, fix: { _ in })
         }
