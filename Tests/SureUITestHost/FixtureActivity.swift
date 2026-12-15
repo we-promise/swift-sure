@@ -16,6 +16,16 @@ enum FixtureActivity {
     make(9, "Blue Bottle Coffee", "Food & Drink", "cup.and.saucer", day: 8, cents: 925)
   ]
 
+  /// Together with the original coffee purchase, 18 charges match the same receipt.
+  static let repeatedPurchases: [FinanceTransaction] = (1...17).map { index in
+    let credit = index % 2 == 1
+    var charge = make(9 + index, "Blue Bottle Coffee", "Food & Drink", "cup.and.saucer",
+      day: 15 - index / 2, cents: 650,
+      detail: TransactionDetail(source: .sure, accountName: credit ? "Visa Platinum" : "Sure Checking"))
+    if credit { charge.accountID = UUID(uuidString: "00000000-0000-0000-0000-000000000003")! }
+    return charge
+  }
+
   // swiftlint:disable:next function_parameter_count
   private static func make(
     _ number: Int, _ merchant: String, _ category: String, _ symbol: String,

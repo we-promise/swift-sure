@@ -48,8 +48,8 @@ struct TransactionsView: View {
                 .background(SureTheme.raised, in: .circle)
                 .accessibilityHidden(true)
               Text(receipts.reviewCount == 1
-                ? String(localized: "1 receipt ready to match")
-                : String(localized: "\(receipts.reviewCount) receipts ready to match"))
+                ? String(localized: "1 receipt ready to review")
+                : String(localized: "\(receipts.reviewCount) receipts ready to review"))
                 .font(SureTheme.bodyStrong)
                 .foregroundStyle(SureTheme.text)
               Spacer()

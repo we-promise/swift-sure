@@ -121,6 +121,41 @@ struct ReceiptTests {
     #expect(!evidence.suggests(other))
   }
 
+  @Test func suggestionsSortByLocalSavedDayAndKeepTiesAcrossMonths() throws {
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = try #require(TimeZone(identifier: "America/Los_Angeles"))
+    let saved = try #require(ISO8601DateFormatter().date(from: "2024-03-01T06:10:00Z"))
+    var later = try expense()
+    later.date = try LocalDate(year: 2024, month: 3, day: 1)
+    var earlier = try expense()
+    earlier.date = try LocalDate(year: 2024, month: 2, day: 28)
+    var closest = try expense()
+    closest.date = try LocalDate(year: 2024, month: 2, day: 29)
+    let sorted = ReceiptChargeList.nearest([later, earlier, closest], to: saved, calendar: calendar)
+    #expect(sorted == [closest, later, earlier])
+    #expect(ReceiptChargeList.nearest([earlier, later], to: saved, calendar: calendar) == [earlier, later])
+  }
+
+  @Test func chargeSearchCombinesAccountWithMerchantDateAndAmount() async throws {
+    var first = try expense()
+    first.detail.accountName = "Checking"
+    var second = try expense()
+    second.detail.statementDescription = "North Park WEST"
+    let charges = [first, second]
+    let names = [second.accountID: "Travel card"]
+    var list = ReceiptChargeList(scope: .suggested)
+    for term in ["travel", "WEST"] {
+      list.search = term
+      #expect(try await list.results(charges, accountNames: names) == [second])
+    }
+    list.accountID = first.accountID
+    #expect(try await list.results(charges, accountNames: names).isEmpty)
+    for term in ["  ", "checking", "north", "48.26", "2026-12-15", FinanceFormatters.fullDate(first.date)] {
+      list.search = term
+      #expect(try await list.results(charges, accountNames: names) == [first])
+    }
+  }
+
   @Test func respectsCurrencyPrecision() throws {
     let yen = try expense(code: "JPY")
     let dinars = try expense(code: "KWD")
@@ -208,6 +243,11 @@ struct ReceiptTests {
     let receipt = try #require(store.inbox.first)
     #expect(store.reviewCount == 1)
     #expect(ReceiptInbox.Row(receipt, review: store.review).multiple)
+    #expect(store.review.currentLink(for: first, activity: activity) == activity.link(for: first))
+    var changed = first
+    changed.merchant = "Different shop"
+    #expect(store.review.currentLink(for: changed, activity: activity) == nil)
+    #expect(store.review.currentLink(for: first, activity: ReceiptActivity(connectionID: "other") { [first] }) == nil)
     try await store.dismissSuggestions(receipt, activity: activity)
     #expect(store.reviewCount == 0)
     let reopened = ReceiptStore(storage: disk, reader: SampleReader(), now: { date })

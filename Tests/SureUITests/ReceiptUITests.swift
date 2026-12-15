@@ -134,11 +134,13 @@ final class ReceiptUITests: XCTestCase {
     app.tabBars.buttons["Activity"].tap()
     let review = app.buttons["review-receipts"]
     XCTAssertTrue(review.waitForExistence(timeout: 8))
+    XCTAssertEqual(review.label, "1 receipt ready to review")
     review.tap()
     let filter = app.buttons["receipt-filter-review"]
     XCTAssertTrue(filter.waitForExistence(timeout: 5))
     XCTAssertTrue(filter.isSelected)
     app.buttons["receipt-row"].tap()
+    app.buttons["Receipt actions"].tap()
     app.buttons["Dismiss suggestion"].tap()
     XCTAssertTrue(app.staticTexts["No matches to review."].waitForExistence(timeout: 5))
     app.buttons["receipt-filter-unmatched"].tap()
@@ -146,6 +148,91 @@ final class ReceiptUITests: XCTestCase {
     app.navigationBars.buttons.element(boundBy: 0).tap()
     XCTAssertTrue(app.buttons["Add"].waitForExistence(timeout: 5))
     XCTAssertFalse(review.exists)
+  }
+
+  func testRepeatedPurchasesRequireAChoiceAndKeepOneReviewPerReceipt() throws {
+    let app = launch("receipts-library")
+    app.tabBars.buttons["Activity"].tap()
+    let review = app.buttons["review-receipts"]
+    XCTAssertTrue(review.wait(for: \.label, toEqual: "7 receipts ready to review", timeout: 8))
+    review.tap()
+    let coffee = app.buttons.matching(NSPredicate(format: "identifier == %@ AND label CONTAINS %@", "receipt-row", "Multiple matches")).firstMatch
+    XCTAssertTrue(coffee.waitForExistence(timeout: 5))
+    if !coffee.isHittable { app.scrollViews.firstMatch.swipeUp() }
+    coffee.tap()
+    let confirm = app.buttons["Confirm match"]
+    XCTAssertTrue(confirm.waitForExistence(timeout: 5))
+    XCTAssertFalse(confirm.isEnabled)
+    let choices = app.buttons.matching(identifier: "receipt-suggestion")
+    XCTAssertEqual(choices.count, 3)
+    let second = choices.element(boundBy: 1)
+    XCTAssertTrue(second.label.contains("Visa Platinum"))
+    second.tap()
+    XCTAssertTrue(second.isSelected)
+    XCTAssertTrue(confirm.isEnabled)
+    app.buttons["See all 18"].tap()
+    XCTAssertTrue(app.staticTexts["18 transactions"].waitForExistence(timeout: 5))
+    try app.performAccessibilityAudit(for: .sufficientElementDescription)
+    app.buttons["All expenses"].tap()
+    XCTAssertTrue(app.staticTexts["24 transactions"].waitForExistence(timeout: 5))
+    app.buttons["Suggested"].tap()
+    XCTAssertTrue(app.staticTexts["18 transactions"].waitForExistence(timeout: 5))
+    app.descendants(matching: .any)["receipt-account"].firstMatch.tap()
+    app.buttons["Visa Platinum"].tap()
+    XCTAssertTrue(app.staticTexts["9 transactions"].waitForExistence(timeout: 5))
+    app.buttons["Search"].tap()
+    let field = app.textFields["search-field"]
+    XCTAssertTrue(field.waitForExistence(timeout: 5))
+    field.typeText("Feb 10")
+    XCTAssertTrue(app.staticTexts["1 transaction"].waitForExistence(timeout: 5))
+    let choice = app.buttons["receipt-picker-charge"]
+    XCTAssertTrue(choice.label.contains("Visa Platinum"))
+    XCTAssertTrue(choice.label.contains("Feb 10"))
+    choice.tap()
+    XCTAssertTrue(app.staticTexts["Selected transaction"].waitForExistence(timeout: 5))
+    XCTAssertTrue(app.staticTexts["Visa Platinum · Feb 10, 2024"].exists)
+    confirm.tap()
+    XCTAssertTrue(app.staticTexts["6 receipts"].waitForExistence(timeout: 5))
+    app.navigationBars.buttons.element(boundBy: 0).tap()
+    XCTAssertTrue(review.wait(for: \.label, toEqual: "6 receipts ready to review", timeout: 5))
+  }
+
+  func testUnmatchedReceiptCanUseAllExpensesAndResetAChoice() {
+    let app = launch("receipts-library")
+    app.buttons["Receipts, Scans, photos and PDFs"].tap()
+    app.buttons["receipt-filter-unmatched"].tap()
+    app.buttons.matching(identifier: "receipt-row").firstMatch.tap()
+    let choose = app.buttons["Choose a transaction"]
+    XCTAssertTrue(choose.waitForExistence(timeout: 5))
+    choose.tap()
+    XCTAssertTrue(app.staticTexts["24 transactions"].waitForExistence(timeout: 5))
+    XCTAssertFalse(app.buttons["Suggested"].exists)
+    app.buttons.matching(identifier: "receipt-picker-charge").firstMatch.tap()
+    XCTAssertTrue(app.staticTexts["Selected transaction"].waitForExistence(timeout: 5))
+    XCTAssertTrue(app.buttons["Confirm match"].isEnabled)
+    app.buttons["Reset"].tap()
+    XCTAssertTrue(choose.waitForExistence(timeout: 5))
+    XCTAssertFalse(app.buttons["Confirm match"].exists)
+    app.buttons["Receipt actions"].tap()
+    app.buttons["File without linking"].tap()
+    XCTAssertTrue(app.staticTexts["4 receipts"].waitForExistence(timeout: 5))
+  }
+
+  func testBulkDismissalCanBeCancelledBeforeMovingToUnmatched() {
+    let app = launch("receipts-library")
+    app.buttons["Receipts, Scans, photos and PDFs"].tap()
+    app.buttons.matching(identifier: "receipt-row").firstMatch.tap()
+    let actions = app.buttons["Receipt actions"]
+    let dismiss = app.buttons["Dismiss all 18 suggestions"]
+    actions.tap()
+    dismiss.tap()
+    app.buttons["Cancel"].tap()
+    XCTAssertTrue(app.buttons["See all 18"].waitForExistence(timeout: 5))
+    actions.tap()
+    dismiss.tap()
+    app.buttons["Dismiss all"].tap()
+    app.buttons["receipt-filter-unmatched"].tap()
+    XCTAssertTrue(app.staticTexts["6 receipts"].waitForExistence(timeout: 5))
   }
 
   func testActivityAddPreservesEditorAndImportChoices() {
@@ -182,7 +269,7 @@ final class ReceiptUITests: XCTestCase {
     XCTAssertTrue(row.waitForExistence(timeout: 5))
     row.tap()
     XCTAssertTrue(app.staticTexts["Turn off Hide amounts to see the receipt."].waitForExistence(timeout: 5))
-    XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "View original")).firstMatch.exists)
+    XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "View original")).firstMatch.exists)
     app.buttons["File without linking"].tap()
     XCTAssertTrue(app.buttons["receipt-filter-filed"].waitForExistence(timeout: 5))
     app.buttons["receipt-filter-filed"].tap()
@@ -203,13 +290,21 @@ final class ReceiptUITests: XCTestCase {
       .firstMatch.waitForExistence(timeout: 5))
     try app.performAccessibilityAudit(for: .sufficientElementDescription)
     sample.tap()
-    let suggestion = app.buttons["Blue Bottle Coffee, Sure Checking · Feb 15, -$6.50"]
-    XCTAssertTrue(suggestion.waitForExistence(timeout: 5))
-    suggestion.tap()
+    XCTAssertTrue(app.staticTexts["Suggested match"].waitForExistence(timeout: 5))
+    let original = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "View original")).firstMatch
+    XCTAssertTrue(original.exists)
+    original.tap()
+    XCTAssertTrue(app.navigationBars["Original receipt"].waitForExistence(timeout: 5))
+    app.navigationBars.buttons.element(boundBy: 0).tap()
+    let confirm = app.buttons["Confirm match"]
+    XCTAssertTrue(confirm.waitForExistence(timeout: 5))
+    XCTAssertTrue(confirm.isEnabled)
+    app.buttons["Find another transaction"].tap()
+    XCTAssertTrue(app.navigationBars["Choose transaction"].waitForExistence(timeout: 5))
     app.buttons["Cancel"].tap()
-    XCTAssertTrue(suggestion.waitForExistence(timeout: 5))
-    suggestion.tap()
-    app.buttons["Link receipt"].tap()
+    XCTAssertTrue(confirm.waitForExistence(timeout: 5))
+    try app.performAccessibilityAudit(for: .sufficientElementDescription)
+    confirm.tap()
     XCTAssertTrue(app.buttons["receipt-filter-all"].waitForExistence(timeout: 5))
     XCTAssertTrue(sample.waitForExistence(timeout: 5))
     XCTAssertTrue(sample.label.contains("Filed"))
@@ -222,9 +317,11 @@ final class ReceiptUITests: XCTestCase {
     app.tabBars.buttons["More"].tap()
     XCTAssertTrue(sample.waitForExistence(timeout: 5))
     sample.tap()
+    app.buttons["Receipt actions"].tap()
     app.buttons["Delete receipt"].tap()
     app.buttons["Cancel"].tap()
-    XCTAssertTrue(app.buttons["Delete receipt"].waitForExistence(timeout: 5))
+    XCTAssertTrue(app.buttons["Receipt actions"].waitForExistence(timeout: 5))
+    app.buttons["Receipt actions"].tap()
     app.buttons["Delete receipt"].tap()
     app.buttons["Delete"].tap()
     XCTAssertTrue(app.staticTexts["Scan a receipt or import a photo or PDF."].waitForExistence(timeout: 5))

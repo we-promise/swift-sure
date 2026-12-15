@@ -15,6 +15,13 @@ final class ReceiptReview {
   private var identity: String?
   private var generation = 0
 
+  /// A refresh can replace a charge or switch connections while the picker is open.
+  func currentLink(for charge: FinanceTransaction, activity: ReceiptActivity) -> Receipt.Filing? {
+    guard identity == activity.connectionID, let key = activity.reference(for: charge),
+          linked[key] == charge else { return nil }
+    return .linked(key)
+  }
+
   func forget(_ id: Receipt.ID, keepReading: Bool = false) {
     generation += 1
     matches[id] = nil

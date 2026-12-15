@@ -207,7 +207,7 @@ struct UITestApp: App {
             copy.detail.source = .sure
             copy.detail.accountName = "Sure Checking"
             return copy
-          }
+          } + FixtureActivity.repeatedPurchases
         })
         .sheet(isPresented: $showsSyncDetails) {
           SyncStatusSheet(status: finance.syncStatus, retry: { await finance.refresh() }, fix: { _ in })

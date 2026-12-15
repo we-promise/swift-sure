@@ -67,12 +67,22 @@ The app accepts only text that appears on the receipt.
 If the model is unavailable, Sure uses the recognized text directly.
 
 A suggestion requires the merchant and amount of a posted expense.
-For a single suggestion or an available linked charge, the app shows the amount from that transaction.
-If several charges qualify, the person chooses one.
-Dismiss suggestion moves the receipt to Unmatched. Sure remembers dismissed charges by their connection and transaction hashes.
-A different charge can still match. You can also choose a transaction yourself.
+Review receipt shows the printed merchant and total when available.
+Each transaction shows the amount from the account.
+For one suggestion, tap Confirm match to link the receipt.
+For several suggestions, select a transaction first.
+Sure shows up to three charges closest to the date you saved the receipt.
+That date controls the order only. Sure never selects one of several suggestions for you.
 
-A link requires confirmation. It stores a hash of the connection and transaction identifiers on the device.
+Use See all to compare every suggestion. Use Find another transaction to browse all downloaded expenses.
+Filter by account or search by merchant, account, date or amount.
+The receipt stays visible above the list. Choose a transaction to return to the receipt before you confirm the match.
+
+The receipt menu offers dismissal, filing without a link, and deletion.
+Dismiss suggestion moves the receipt to Unmatched. Sure asks before you dismiss several suggestions at once.
+Sure remembers dismissed charges by their connection and transaction hashes. A different charge can still match.
+
+Each link stores a hash of the connection and transaction identifiers on the device.
 A new connection cannot reuse the link. Returning a receipt to the inbox removes its link.
 Sure never uploads a receipt or changes a transaction through this feature. Wallet transactions remain read-only.
 

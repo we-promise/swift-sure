@@ -3,57 +3,37 @@ import SwiftUI
 struct ReceiptDetailView: View {
   let store: ReceiptStore
   let id: Receipt.ID
+  let review: ReceiptReview
   @Environment(\.receiptActivity) private var activity
   @Environment(\.dismiss) private var dismiss
   @Environment(\.hidesAmounts) private var hidden
-  let review: ReceiptReview
+  @Environment(\.calendar) private var calendar
   private var suggestions: [FinanceTransaction] { review.matches[id] ?? [] }
-  private var expenses: [FinanceTransaction] { review.expenses }
-  private var readFailed: Bool { review.failures.contains(id) }
   @State private var removing = false
+  @State private var dismissingMatches = false
   @State private var busy = false
   @State private var error: String?
-  @State private var height: CGFloat = 360
-  @State private var choosing = false
-  @State private var selected: FinanceTransaction?
 
   var body: some View {
     if let receipt = store.receipts.first(where: { $0.id == id }) {
+      let printed = review.printed[id] ?? receipt.printed
       ScrollView {
         VStack(alignment: .leading, spacing: SureTheme.gap) {
           if let error { Notice(error) }
-          original(receipt)
+          original(receipt, printed: printed)
           if receipt.filing == .inbox {
-            if activity != nil {
-              matches
-              if !suggestions.isEmpty, !choosing, let activity {
-                Button(suggestions.count == 1 ? "Dismiss suggestion" : "Dismiss suggestions") {
-                  change { try await store.dismissSuggestions(receipt, activity: activity) }
+            if let activity {
+              ReceiptMatches(receipt: receipt, printed: printed, activity: activity, review: review,
+                suggestions: ReceiptChargeList.nearest(suggestions, to: receipt.savedAt, calendar: calendar)) {
+                  file(receipt, as: $0)
                 }
-                .font(SureTheme.smallStrong)
-                .foregroundStyle(SureTheme.muted)
-                .frame(maxWidth: .infinity, minHeight: 44)
-              }
+                .id(activity.connectionID)
+            } else {
+              Button("File without linking") { file(receipt, as: .filed) }
+                .buttonStyle(SheetButtonStyle(fill: SureTheme.primary, ink: SureTheme.onPrimary))
             }
-            Button("File without linking") { file(receipt, as: .filed) }
-              .buttonStyle(SheetButtonStyle(fill: SureTheme.raised, ink: SureTheme.text))
           } else {
-            if case .linked(let key) = receipt.filing {
-              if let charge = review.linked[key] {
-                SectionHeading("Linked transaction")
-                ReceiptChargeRow(charge: charge).rowGroup()
-              } else {
-                Text("Linked on this device. The charge is outside the available transactions.")
-                  .font(SureTheme.small)
-                  .foregroundStyle(SureTheme.muted)
-              }
-            }
-            Button("Return to inbox") { file(receipt, as: .inbox) }
-              .buttonStyle(SheetButtonStyle(fill: SureTheme.raised, ink: SureTheme.text))
-            if case .linked = receipt.filing {
-              Text("Returning this receipt to the inbox removes its link.")
-                .font(SureTheme.small).foregroundStyle(SureTheme.muted)
-            }
+            filed(receipt)
           }
         }
         .frame(maxWidth: 640, alignment: .leading)
@@ -64,12 +44,27 @@ struct ReceiptDetailView: View {
       }
       .screenBackground()
       .onAppear { store.prioritize(id) }
-      .navigationTitle(suggestions.isEmpty ? "Receipt" : "Review match")
+      .navigationTitle(receipt.filing == .inbox && activity != nil ? "Review receipt" : "Receipt")
       .navigationBarTitleDisplayMode(.inline)
       .toolbar {
         ToolbarItem(placement: .primaryAction) {
-          Button("Delete receipt", systemImage: "trash") { removing = true }
-            .disabled(busy)
+          Menu("Receipt actions", systemImage: "ellipsis") {
+            if receipt.filing == .inbox, let activity {
+              if suggestions.count == 1 {
+                Button("Dismiss suggestion", systemImage: "xmark") {
+                  change { try await store.dismissSuggestions(receipt, activity: activity) }
+                }
+              } else if suggestions.count > 1 {
+                Button("Dismiss all \(suggestions.count) suggestions", systemImage: "xmark") {
+                  dismissingMatches = true
+                }
+              }
+              Button("File without linking", systemImage: "archivebox") { file(receipt, as: .filed) }
+              Divider()
+            }
+            Button("Delete receipt", systemImage: "trash", role: .destructive) { removing = true }
+          }
+          .disabled(busy)
         }
       }
       .sheet(isPresented: $removing) {
@@ -77,33 +72,45 @@ struct ReceiptDetailView: View {
           file(receipt, as: nil)
         }
       }
-      .sheet(item: $selected) { charge in
-        if let key = activity?.link(for: charge) {
-          VStack(spacing: 16) {
-            Text("Link this receipt?").font(SureTheme.section)
-            ReceiptChargeRow(charge: charge).rowGroup()
-            Text("Only this device keeps the link.")
-              .font(SureTheme.small).foregroundStyle(SureTheme.muted)
-            Button("Link receipt") {
-              selected = nil
-              file(receipt, as: key)
-            }
-            .buttonStyle(SheetButtonStyle(fill: SureTheme.primary, ink: SureTheme.onPrimary))
-            Button("Cancel") { selected = nil }
-              .buttonStyle(SheetButtonStyle(fill: SureTheme.raised, ink: SureTheme.text))
-          }
-          .padding(24)
-          .sheetHeight($height)
+      .sheet(isPresented: $dismissingMatches) {
+        ConfirmSheet(title: "Dismiss all \(suggestions.count) suggestions?",
+                     message: "This moves the receipt to Unmatched. New charges can still match.",
+                     action: "Dismiss all", isDestructive: false) {
+          if let activity { change { try await store.dismissSuggestions(receipt, activity: activity) } }
         }
       }
     }
   }
 
   @ViewBuilder
-  private func original(_ receipt: Receipt) -> some View {
+  private func filed(_ receipt: Receipt) -> some View {
+    if case .linked(let key) = receipt.filing {
+      if let charge = review.linked[key] {
+        SectionHeading("Linked transaction")
+        ReceiptChargeRow(charge: charge).rowGroup()
+      } else {
+        Text("Linked on this device. The charge is outside the available transactions.")
+          .font(SureTheme.small)
+          .foregroundStyle(SureTheme.muted)
+      }
+    }
+    Button("Return to inbox") { file(receipt, as: .inbox) }
+      .buttonStyle(SheetButtonStyle(fill: SureTheme.raised, ink: SureTheme.text))
+    if case .linked = receipt.filing {
+      Text("Returning this receipt to the inbox removes its link.")
+        .font(SureTheme.small).foregroundStyle(SureTheme.muted)
+    }
+  }
+
+  @ViewBuilder
+  private func original(_ receipt: Receipt, printed: ReceiptPrint?) -> some View {
     if hidden {
-      Label("Turn off Hide amounts to see the receipt.", systemImage: "eye.slash")
-        .foregroundStyle(SureTheme.muted).font(SureTheme.small).cardSurface()
+      VStack(alignment: .leading, spacing: 12) {
+        ReceiptSummary(receipt: receipt, printed: printed)
+        Label("Turn off Hide amounts to see the receipt.", systemImage: "eye.slash")
+          .foregroundStyle(SureTheme.muted).font(SureTheme.small)
+      }
+      .cardSurface()
     } else {
       NavigationLink {
         ScrollView {
@@ -118,53 +125,25 @@ struct ReceiptDetailView: View {
         .navigationTitle("Original receipt")
         .navigationBarTitleDisplayMode(.inline)
       } label: {
-        HStack(spacing: 16) {
+        HStack(spacing: 14) {
           ReceiptImage(store: store, receipt: receipt, pixels: 400)
-            .frame(width: 82, height: 108)
-          VStack(alignment: .leading, spacing: 4) {
-            Text("View original").font(SureTheme.bodyStrong).foregroundStyle(SureTheme.text)
-            Text(receipt.savedAt, format: .dateTime.month().day().year().hour().minute())
-              .font(SureTheme.small).foregroundStyle(SureTheme.muted)
+            .frame(width: 62, height: 82)
+            .clipShape(.rect(cornerRadius: 5))
+            .overlay(RoundedRectangle(cornerRadius: 5).stroke(SureTheme.rule))
+            .accessibilityHidden(true)
+          VStack(alignment: .leading, spacing: 10) {
+            ReceiptSummary(receipt: receipt, printed: printed)
+            HStack(spacing: 5) {
+              Text("View original").font(SureTheme.smallStrong).foregroundStyle(SureTheme.text)
+              DisclosureChevron()
+            }
           }
-          Spacer()
-          DisclosureChevron()
         }
-        .cardSurface()
+        .padding(16)
+        .rowGroup()
+        .accessibilityElement(children: .combine)
       }
       .buttonStyle(.plain)
-    }
-  }
-
-  @ViewBuilder
-  private var matches: some View {
-    if review.matches[id] == nil && !readFailed {
-      LoadingLines(count: 2, label: "Looking for matches", style: .rows).cardSurface()
-    } else {
-      if choosing || !suggestions.isEmpty {
-        SectionHeading(choosing ? "Recent expenses" : "Suggested matches")
-        if !choosing {
-          Text("The merchant and amount appear on the receipt. Tap a charge to review it.")
-            .font(SureTheme.small).foregroundStyle(SureTheme.muted)
-        }
-        let charges = choosing ? expenses : suggestions
-        LazyVStack(spacing: 0) {
-          ForEach(charges) { charge in
-            if charge.id != charges.first?.id { RowRule(inset: .text) }
-            Button { selected = charge } label: { ReceiptChargeRow(charge: charge) }
-              .buttonStyle(RowButtonStyle())
-          }
-        }
-        .rowGroup()
-      } else {
-        Text(readFailed
-          ? "Sure could not read the receipt. Choose a transaction yourself."
-          : "No match in recent expenses. Leave it here until the charge appears.")
-          .font(SureTheme.small).foregroundStyle(SureTheme.muted)
-      }
-      if !expenses.isEmpty && !choosing {
-        Button("Choose a transaction") { choosing = true }
-          .buttonStyle(SheetButtonStyle(fill: SureTheme.primary, ink: SureTheme.onPrimary))
-      }
     }
   }
 
@@ -190,23 +169,24 @@ struct ReceiptDetailView: View {
   }
 }
 
-private struct ReceiptChargeRow: View {
-  let charge: FinanceTransaction
-  @Environment(\.accountNames) private var accountNames
+struct ReceiptSummary: View {
+  let receipt: Receipt
+  let printed: ReceiptPrint?
 
   var body: some View {
-    NameAmount {
-      VStack(alignment: .leading, spacing: 2) {
-        Text(charge.merchant).font(SureTheme.body).foregroundStyle(SureTheme.text)
-        Text([charge.detail.accountName ?? accountNames[charge.accountID], FinanceFormatters.monthAndDay(charge.date)]
-          .compactMap { $0 }.joined(separator: " · "))
+    NameAmount(alignment: .firstTextBaseline) {
+      VStack(alignment: .leading, spacing: 4) {
+        Text(printed?.merchant ?? (receipt.isPDF ? String(localized: "PDF receipt") : String(localized: "Photo receipt")))
+          .font(SureTheme.bodyStrong).foregroundStyle(SureTheme.text)
+        Text("Saved \(receipt.savedAt.formatted(date: .abbreviated, time: .omitted))")
           .font(SureTheme.small).foregroundStyle(SureTheme.muted)
       }
     } amount: {
-      Text(charge.displayAmount).font(SureTheme.bodyStrong).foregroundStyle(SureTheme.text)
+      if let total = printed?.total {
+        Text(total).font(SureTheme.bodyStrong).foregroundStyle(SureTheme.text)
+          .accessibilityLabel("Receipt total \(total)")
+      }
     }
-    .padding(16)
-    .contentShape(.rect)
     .accessibilityElement(children: .combine)
   }
 }
