@@ -46,7 +46,7 @@ final class ReceiptUITests: XCTestCase {
     XCTAssertTrue(home.waitForExistence(timeout: 5))
     XCTAssertTrue(home.isSelected)
     app.tabBars.buttons["More"].tap()
-    app.buttons["Receipts, Scans, photos and PDFs on this device"].tap()
+    app.buttons["Receipts, Scans, photos and PDFs"].tap()
     let rows = app.buttons.matching(identifier: "receipt-row")
     XCTAssertTrue(rows.element(boundBy: 2).waitForExistence(timeout: 5))
     XCTAssertEqual(rows.count, 3)
@@ -69,7 +69,7 @@ final class ReceiptUITests: XCTestCase {
 
   func testUnavailableCameraOffersImportsAndReturnsToInbox() {
     let app = launch("receipts-unavailable")
-    app.buttons["Receipts, Scans, photos and PDFs on this device"].tap()
+    app.buttons["Receipts, Scans, photos and PDFs"].tap()
     app.buttons["Scan receipt"].tap()
     XCTAssertTrue(app.staticTexts["Camera unavailable"].waitForExistence(timeout: 5))
     XCTAssertTrue(app.buttons["Choose from Photos"].exists)
@@ -107,7 +107,7 @@ final class ReceiptUITests: XCTestCase {
 
   func testPrivateReceiptCanBeFiledWithoutRevealingTheOriginal() {
     let app = launch("receipts-private")
-    app.buttons["Receipts, Scans, photos and PDFs on this device"].tap()
+    app.buttons["Receipts, Scans, photos and PDFs"].tap()
     let row = app.buttons["receipt-row"]
     XCTAssertTrue(row.waitForExistence(timeout: 5))
     row.tap()
@@ -121,7 +121,7 @@ final class ReceiptUITests: XCTestCase {
 
   func testReviewRequiresConfirmationAndLinksFromTransaction() throws {
     let app = launch()
-    let receipts = app.buttons["Receipts, Scans, photos and PDFs on this device"]
+    let receipts = app.buttons["Receipts, Scans, photos and PDFs"]
     XCTAssertTrue(receipts.waitForExistence(timeout: 8))
     receipts.tap()
     XCTAssertTrue(app.staticTexts["Inbox"].waitForExistence(timeout: 5))
