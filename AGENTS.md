@@ -496,6 +496,9 @@ protocols are for meaningful seams and alternate implementations.
   Keep the five tabs and the transaction list unchanged. Receipt originals
   belong to the device. Only a person can confirm a local link to a Sure
   expense. This version keeps receipts local and leaves Wallet records alone.
+  The camera opens on launch only by opt-in or the Scan Receipt shortcut.
+  Keep first run, setup, and sign-in ahead of the scanner. See the
+  [receipt inbox](Docs/Architecture.md#receipt-inbox).
 - Accounts lists Sure's bank connections with when each last synced
   (`BankConnectionsSection`), and an account row shows its connection's sync
   time when Sure lists the account under that connection

@@ -304,6 +304,7 @@
           "path": "App",
           "excludes": [
             "Application/AppDefinition.swift",
+            "Application/ScanReceiptIntent.swift",
             "Info.plist"
           ]
         },

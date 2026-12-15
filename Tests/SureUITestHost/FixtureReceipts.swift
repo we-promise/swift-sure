@@ -6,6 +6,10 @@ actor FixtureReceipts: ReceiptStorage, ReceiptReading {
   private var originals: [String: Data]
   private var items: [Receipt]
   private let reader = ReceiptReader()
+  private var scanned: Set<Data> = []
+  var nextNumber: Int { scanned.count + 1 }
+
+  func recordScan(_ data: Data) { scanned.insert(data) }
 
   init(date: Date) {
     let sample = UIGraphicsImageRenderer(size: CGSize(width: 270, height: 350)).pngData { context in
@@ -51,7 +55,7 @@ actor FixtureReceipts: ReceiptStorage, ReceiptReading {
   }
 
   func evidence(_ data: Data) -> ReceiptEvidence {
-    ReceiptEvidence(text: originals["coffee"] == data ? "Blue Bottle Coffee\nTOTAL $6.50" : "")
+    ReceiptEvidence(text: originals["coffee"] == data || scanned.contains(data) ? "Blue Bottle Coffee\nTOTAL $6.50" : "")
   }
 }
 

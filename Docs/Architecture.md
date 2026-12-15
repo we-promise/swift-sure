@@ -17,6 +17,17 @@ Open More → Money → Receipts. Use the camera to scan paper receipts.
 Use Import receipt to choose an image or PDF from Photos or Files.
 Activity offers both actions under Add. New transaction still requires a writable Sure account.
 
+To start in the scanner, turn on Open camera on launch in More → Settings → App.
+The switch starts off. Sure reads it on the first activation after launch.
+When you return to an open app, Sure keeps your place.
+You can also run Scan Receipt from Shortcuts or assign it to the Action Button.
+First run, setup, and sign-in take priority over both ways to start the scanner.
+
+Each scan goes to the inbox. Tap Scan another for a separate receipt.
+Done and Cancel return to Home after launch or a shortcut.
+If you start a scan from Activity or Receipts, Sure returns to that screen.
+If the camera is unavailable, choose a photo or a file.
+
 The scanner groups the pages of one scan into a single PDF.
 Each receipt can contain up to ten pages and 10 MiB.
 Sure rejects unreadable documents, locked PDFs, and exact duplicates.

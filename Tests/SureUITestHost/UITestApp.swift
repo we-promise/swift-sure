@@ -20,6 +20,9 @@ struct UITestApp: App {
   private let bankConnections: BankConnectionsStore?
   private let receiptStore: ReceiptStore?
   private let receiptEditing: TransactionEditingStore?
+  private let receiptLaunch = ReceiptScanLaunch()
+  private let receiptCamera: ReceiptCamera
+  private let receiptPreferences: UserDefaults
   @State private var receiptTab = AppSection.more
   @State private var showsSyncDetails = false
 
@@ -32,7 +35,21 @@ struct UITestApp: App {
     self.scenario = scenario
     let receipts = scenario.hasPrefix("receipts") ? FixtureReceipts(date: FixtureClient.date) : nil
     receiptStore = receipts.map { ReceiptStore(storage: $0, reader: $0, now: { FixtureClient.date }) }
-    receiptEditing = scenario == "receipts"
+    let preferences = UserDefaults(suiteName: "am.sure.uitest-host.\(scenario)") ?? .standard
+    receiptPreferences = preferences
+    if ProcessInfo.processInfo.environment["RESET_RECEIPT_LAUNCH"] == "1" {
+      preferences.removeObject(forKey: ReceiptScanLaunch.storageKey)
+    }
+    if scenario == "receipts-launch" { _receiptTab = State(initialValue: .home) }
+    if scenario == "receipts-shortcut" { receiptLaunch.requestScan() }
+    if let receipts {
+      receiptCamera = ReceiptCamera(authorize: { scenario != "receipts-unavailable" }) { finish in
+        AnyView(FixtureReceiptCamera(library: receipts, finish: finish))
+      }
+    } else {
+      receiptCamera = .live
+    }
+    receiptEditing = scenario == "receipts" || scenario == "receipts-launch"
       ? TransactionEditingStore(client: FixtureReceiptEditing(), accounts: { [] }, didChange: { _ in }) : nil
     let connection = FixtureConnection(preview: scenario == "onboarding" || scenario == "plan-setup")
     let client = FixtureClient(failFirst: scenario == "failure", syncedWallet: scenario == "wallet-synced")
@@ -41,7 +58,7 @@ struct UITestApp: App {
     client.holdsInsightDismissal = scenario.contains("pending")
     client.showInsights = scenario.hasPrefix("insight-dismissal")
     client.showsActivity = scenario == "activity" || receiptStore != nil
-    client.showsFinances = scenario.hasPrefix("home") || scenario == "plan" || scenario == "more"
+    client.showsFinances = scenario.hasPrefix("home") || scenario == "plan" || scenario == "more" || scenario == "receipts-launch"
     client.downloadedBalance = scenario == "home-downloaded"
     client.unavailableBalance = scenario == "home-unavailable"
     client.showInsights = client.showInsights || client.showsFinances
@@ -165,6 +182,14 @@ struct UITestApp: App {
             MoreView(connection: sureConnection, hasSyncAccess: connection.isConfigured, accounts: accounts)
           }
         }
+        .modifier(ReceiptScanPresentation(selection: $receiptTab, blocked: { false }))
+        .environment(\.settingsServices, receiptStore == nil ? nil : SettingsServices(
+          subscriptionAccess: subscriptionAccess, connection: sureConnection,
+          analytics: analytics, telemetryBuildDetails: telemetryBuildDetails, diagnostics: FixtureDiagnostics()
+        ))
+        .environment(\.receiptScanLaunch, receiptStore == nil ? nil : receiptLaunch)
+        .environment(\.receiptCamera, receiptCamera)
+        .defaultAppStorage(receiptStore == nil ? .standard : receiptPreferences)
         .environment(\.hidesAmounts, scenario == "receipts-private")
         .environment(\.receiptStore, receiptStore)
         .environment(\.transactionEditing, receiptEditing)

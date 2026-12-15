@@ -79,6 +79,12 @@ struct ContentView: View {
     .onChange(of: firstRun?.outcome) { _, outcome in beginSetup(after: outcome) }
     .onChange(of: setup?.path) { _, path in SetupResume.remember(path) }
     .onAppear(perform: resumeSetup)
+    .modifier(ReceiptScanPresentation(selection: $selection) {
+      // A restored setup can precede the first render of its cover.
+      coverIsUp || SetupResume.path() != nil || connectionPresentation != nil || afterSetup != nil
+        || showsSyncDetails || connection.pendingSSOOnboarding != nil
+        || connection.status == .connecting || connection.status == .requiresSecondFactor
+    })
     .environment(\.hidesAmounts, hidesAmounts)
   }
 

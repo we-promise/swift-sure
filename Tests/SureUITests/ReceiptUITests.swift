@@ -10,6 +10,74 @@ final class ReceiptUITests: XCTestCase {
     return app
   }
 
+  func testLaunchSettingSurvivesRelaunchAndDoesNotInterruptActivity() throws {
+    continueAfterFailure = false
+    let app = XCUIApplication()
+    app.launchEnvironment = ["SURE_SCENARIO": "receipts-launch", "RESET_RECEIPT_LAUNCH": "1"]
+    app.launch()
+    let home = app.tabBars.buttons["Home"]
+    XCTAssertTrue(home.waitForExistence(timeout: 8))
+    XCTAssertTrue(home.isSelected)
+    app.tabBars.buttons["More"].tap()
+    let settings = app.buttons["Settings"]
+    if !settings.isHittable { app.scrollViews.firstMatch.swipeUp() }
+    settings.tap()
+    let setting = app.switches["Open camera on launch"].firstMatch
+    XCTAssertTrue(setting.waitForExistence(timeout: 5))
+    XCTAssertEqual(setting.value as? String, "0")
+    setting.tap()
+    XCTAssertEqual(setting.value as? String, "1")
+    app.terminate()
+
+    app.launchEnvironment["RESET_RECEIPT_LAUNCH"] = nil
+    app.launch()
+    let shutter = app.buttons["Capture sample receipt"]
+    XCTAssertTrue(shutter.waitForExistence(timeout: 8))
+    try app.performAccessibilityAudit(for: .sufficientElementDescription)
+    shutter.tap()
+    let another = app.buttons["Scan another"]
+    XCTAssertTrue(another.waitForExistence(timeout: 5))
+    try app.performAccessibilityAudit(for: .sufficientElementDescription)
+    another.tap()
+    XCTAssertTrue(shutter.waitForExistence(timeout: 5))
+    shutter.tap()
+    XCTAssertTrue(another.waitForExistence(timeout: 5))
+    app.buttons["Done"].tap()
+    XCTAssertTrue(home.waitForExistence(timeout: 5))
+    XCTAssertTrue(home.isSelected)
+    app.tabBars.buttons["More"].tap()
+    app.buttons["Receipts, Scans, photos and PDFs on this device"].tap()
+    let rows = app.buttons.matching(identifier: "receipt-row")
+    XCTAssertTrue(rows.element(boundBy: 2).waitForExistence(timeout: 5))
+    XCTAssertEqual(rows.count, 3)
+    app.tabBars.buttons["Activity"].tap()
+    XCUIDevice.shared.press(.home)
+    app.activate()
+    XCTAssertTrue(app.tabBars.buttons["Activity"].waitForExistence(timeout: 5))
+    XCTAssertTrue(app.tabBars.buttons["Activity"].isSelected)
+    XCTAssertFalse(shutter.exists)
+  }
+
+  func testShortcutOpensScannerAndCancelReturnsHome() {
+    let app = launch("receipts-shortcut")
+    XCTAssertTrue(app.buttons["Capture sample receipt"].waitForExistence(timeout: 8))
+    app.buttons["Cancel"].tap()
+    let home = app.tabBars.buttons["Home"]
+    XCTAssertTrue(home.waitForExistence(timeout: 5))
+    XCTAssertTrue(home.isSelected)
+  }
+
+  func testUnavailableCameraOffersImportsAndReturnsToInbox() {
+    let app = launch("receipts-unavailable")
+    app.buttons["Receipts, Scans, photos and PDFs on this device"].tap()
+    app.buttons["Scan receipt"].tap()
+    XCTAssertTrue(app.staticTexts["Camera unavailable"].waitForExistence(timeout: 5))
+    XCTAssertTrue(app.buttons["Choose from Photos"].exists)
+    XCTAssertTrue(app.buttons["Choose from Files"].exists)
+    app.buttons["Cancel"].tap()
+    XCTAssertTrue(app.staticTexts["Inbox"].waitForExistence(timeout: 5))
+  }
+
   func testActivityAddPreservesEditorAndImportChoices() {
     let app = launch()
     app.tabBars.buttons["Activity"].tap()

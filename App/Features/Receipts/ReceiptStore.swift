@@ -55,7 +55,8 @@ final class ReceiptStore {
     }
   }
 
-  func save(_ data: Data) async throws {
+  @discardableResult
+  func save(_ data: Data) async throws -> Receipt {
     guard !isSaving else { throw ReceiptFailure.readFailed }
     isSaving = true
     defer { isSaving = false }
@@ -67,6 +68,7 @@ final class ReceiptStore {
     } else {
       await load()
     }
+    return saved
   }
 
   func file(_ receipt: Receipt, as filing: Receipt.Filing) async throws {

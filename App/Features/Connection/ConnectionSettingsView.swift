@@ -8,6 +8,8 @@ import SwiftUI
 /// in Accounts.
 struct ConnectionSettingsView: View {
   var services: SettingsServices
+  @AppStorage(ReceiptScanLaunch.storageKey) private var openCamera = false
+  @Environment(\.receiptStore) private var receipts
   @Environment(\.accountManagement) private var accountManagement
   @Environment(\.showsDeveloperSettings) private var showsDeveloperSettings
 
@@ -90,6 +92,15 @@ struct ConnectionSettingsView: View {
         DestinationRow(title: "Appearance", detail: "Hide amounts and the app icon", systemImage: "eye")
       }
       .accessibilityLabel("Appearance")
+      if receipts != nil {
+        SettingsToggleRow(
+          title: "Open camera on launch",
+          detail: "Start Sure in receipt scanning mode.",
+          systemImage: "camera",
+          isOn: $openCamera
+        )
+        .accessibilityHint("Opens the receipt scanner when Sure starts.")
+      }
       if services.analytics != nil || services.diagnostics != nil {
         NavigationLink {
           PrivacySettingsView(analytics: services.analytics, diagnostics: services.diagnostics)
