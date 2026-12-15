@@ -45,7 +45,13 @@ struct ReceiptDocument {
       let bounds = CGRect(x: 0, y: 0, width: w, height: h)
       context.setFillColor(gray: 1, alpha: 1)
       context.fill(bounds)
-      context.concatenate(page.getDrawingTransform(.cropBox, rect: bounds, rotate: 0, preserveAspectRatio: true))
+      // Core Graphics centers small pages without enlarging them. Scale the
+      // context first so a preview fills its bounds at every pixel density.
+      let scale = min(bounds.width / width, bounds.height / height)
+      guard scale.isFinite, scale > 0 else { throw ReceiptFailure.invalidDocument }
+      context.scaleBy(x: scale, y: scale)
+      let pageBounds = CGRect(x: 0, y: 0, width: width, height: height)
+      context.concatenate(page.getDrawingTransform(.cropBox, rect: pageBounds, rotate: 0, preserveAspectRatio: true))
       context.drawPDFPage(page)
       guard let result = context.makeImage() else { throw ReceiptFailure.invalidDocument }
       return result

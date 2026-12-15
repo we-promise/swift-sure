@@ -67,6 +67,26 @@ struct ReceiptTests {
     #expect(throws: ReceiptFailure.tooManyPages) { try ReceiptDocument(pdf(11)) }
   }
 
+  @Test func smallPDFsFillThePreviewInsteadOfShrinkingInsideWhiteMargins() throws {
+    let page = CGRect(x: 0, y: 0, width: 90, height: 120)
+    let data = UIGraphicsPDFRenderer(bounds: page).pdfData { renderer in
+      renderer.beginPage()
+      renderer.cgContext.setFillColor(gray: 0, alpha: 1)
+      renderer.cgContext.fill(page)
+    }
+    let document = try ReceiptDocument(data)
+    for pixels in [60, 720] {
+      let image = try document.render(page: 0, pixels: pixels)
+      #expect(image.width == pixels * 3 / 4)
+      #expect(image.height == pixels)
+      let bytes = try #require(image.dataProvider?.data)
+      let buffer = try #require(CFDataGetBytePtr(bytes))
+      // Sample inside the top left corner, away from antialiased edges.
+      let offset = 4 * image.bytesPerRow + 4 * image.bitsPerPixel / 8
+      #expect(buffer[offset] == 0)
+    }
+  }
+
   @Test func linksAreScopedAndNeverTargetWallet() throws {
     let first = ReceiptActivity(connectionID: "first") { [] }
     let second = ReceiptActivity(connectionID: "second") { [] }
