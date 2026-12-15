@@ -11,17 +11,26 @@ The app reads server data, imports Wallet records, and stores local receipts.
 | Wallet to Sure | The device publisher that uploads Wallet records to a connected Sure server, with separate consent. | [FinanceKitSyncArchitecture.md](FinanceKitSyncArchitecture.md) |
 | Receipts | The device keeps the original files and any local links. | [Receipt inbox](#receipt-inbox) |
 
+## Launch screen
+
+In More → Settings → App, select Open on launch.
+Choose Home, Camera, Activity, Plan, Chat, or More.
+Sure starts on Home by default. Camera opens the receipt scanner over Home.
+Sure keeps the Camera choice for people who turned on Open camera on launch.
+
+The choice takes effect on the next fresh launch.
+When you return to an open app, Sure keeps your place.
+First run, setup, and sign-in take priority.
+
 ## Receipt inbox
 
 Open More → Money → Receipts. Use the camera to scan paper receipts.
 Use Import receipt to choose an image or PDF from Photos or Files.
 Activity offers both actions under Add. New transaction still requires a writable Sure account.
 
-To start in the scanner, turn on Open camera on launch in More → Settings → App.
-The switch starts off. Sure reads it on the first activation after launch.
-When you return to an open app, Sure keeps your place.
+To start in the scanner, choose Camera as the [launch screen](#launch-screen).
 You can also run Scan Receipt from Shortcuts or assign it to the Action Button.
-First run, setup, and sign-in take priority over both ways to start the scanner.
+The shortcut opens the scanner without changing the launch screen.
 
 Each scan goes to the inbox. Tap Scan another for a separate receipt.
 Done and Cancel return to Home after launch or a shortcut.

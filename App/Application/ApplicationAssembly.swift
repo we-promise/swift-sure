@@ -3,6 +3,7 @@ import SureKit
 
 @MainActor
 final class ApplicationAssembly {
+  let launchDestination = LaunchDestination.load(from: .standard)
   let receipts = ReceiptStore(
     storage: ReceiptFiles(directory: URL.applicationSupportDirectory.appending(path: "am.sure.receipts")),
     reader: ReceiptReader(), now: { .now }

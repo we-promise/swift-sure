@@ -21,6 +21,7 @@ struct UITestApp: App {
   private let receiptStore: ReceiptStore?
   private let receiptEditing: TransactionEditingStore?
   private let receiptLaunch = ReceiptScanLaunch()
+  private let launchDestination: LaunchDestination
   private let receiptCamera: ReceiptCamera
   private let receiptPreferences: UserDefaults
   @State private var receiptTab = AppSection.more
@@ -37,10 +38,12 @@ struct UITestApp: App {
     receiptStore = receipts.map { ReceiptStore(storage: $0, reader: $0, now: { FixtureClient.date }) }
     let preferences = UserDefaults(suiteName: "am.sure.uitest-host.\(scenario)") ?? .standard
     receiptPreferences = preferences
-    if ProcessInfo.processInfo.environment["RESET_RECEIPT_LAUNCH"] == "1" {
-      preferences.removeObject(forKey: ReceiptScanLaunch.storageKey)
+    if ProcessInfo.processInfo.environment["RESET_LAUNCH_DESTINATION"] == "1" {
+      preferences.removeObject(forKey: LaunchDestination.storageKey)
+      preferences.removeObject(forKey: LaunchDestination.legacyCameraKey)
     }
-    if scenario == "receipts-launch" { _receiptTab = State(initialValue: .home) }
+    launchDestination = LaunchDestination.load(from: preferences)
+    if scenario == "receipts-launch" { _receiptTab = State(initialValue: launchDestination.tab) }
     if scenario == "receipts-shortcut" { receiptLaunch.requestScan() }
     if let receipts {
       receiptCamera = ReceiptCamera(authorize: { scenario != "receipts-unavailable" }) { finish in
@@ -182,7 +185,9 @@ struct UITestApp: App {
             MoreView(connection: sureConnection, hasSyncAccess: connection.isConfigured, accounts: accounts)
           }
         }
-        .modifier(ReceiptScanPresentation(selection: $receiptTab, blocked: { false }))
+        .modifier(ReceiptScanPresentation(
+          selection: $receiptTab, automatic: launchDestination == .camera, blocked: { false }
+        ))
         .environment(\.settingsServices, receiptStore == nil ? nil : SettingsServices(
           subscriptionAccess: subscriptionAccess, connection: sureConnection,
           analytics: analytics, telemetryBuildDetails: telemetryBuildDetails, diagnostics: FixtureDiagnostics()

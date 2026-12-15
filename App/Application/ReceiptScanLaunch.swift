@@ -4,7 +4,6 @@ import SwiftUI
 @MainActor
 @Observable
 final class ReceiptScanLaunch {
-  static let storageKey = "openReceiptCameraOnLaunch"
   private var firstActivation = true
   private(set) var shortcutPending = false
 
@@ -28,11 +27,11 @@ extension EnvironmentValues {
 
 struct ReceiptScanPresentation: ViewModifier {
   @Binding var selection: AppSection
+  let automatic: Bool
   var blocked: () -> Bool
   @Environment(\.receiptScanLaunch) private var launch
   @Environment(\.receiptStore) private var store
   @Environment(\.scenePhase) private var phase
-  @AppStorage(ReceiptScanLaunch.storageKey) private var automatic = false
   @State private var scanning = false
 
   func body(content: Content) -> some View {

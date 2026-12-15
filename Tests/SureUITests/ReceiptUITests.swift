@@ -10,10 +10,10 @@ final class ReceiptUITests: XCTestCase {
     return app
   }
 
-  func testLaunchSettingSurvivesRelaunchAndDoesNotInterruptActivity() throws {
+  private func chooseLaunchDestination(_ destination: String) -> XCUIApplication {
     continueAfterFailure = false
     let app = XCUIApplication()
-    app.launchEnvironment = ["SURE_SCENARIO": "receipts-launch", "RESET_RECEIPT_LAUNCH": "1"]
+    app.launchEnvironment = ["SURE_SCENARIO": "receipts-launch", "RESET_LAUNCH_DESTINATION": "1"]
     app.launch()
     let home = app.tabBars.buttons["Home"]
     XCTAssertTrue(home.waitForExistence(timeout: 8))
@@ -22,15 +22,36 @@ final class ReceiptUITests: XCTestCase {
     let settings = app.buttons["Settings"]
     if !settings.isHittable { app.scrollViews.firstMatch.swipeUp() }
     settings.tap()
-    let setting = app.switches["Open camera on launch"].firstMatch
+    let setting = app.buttons["Open on launch"].firstMatch
     XCTAssertTrue(setting.waitForExistence(timeout: 5))
-    XCTAssertEqual(setting.value as? String, "0")
+    XCTAssertEqual(setting.value as? String, "Home")
     setting.tap()
-    XCTAssertEqual(setting.value as? String, "1")
+    let option = app.buttons[destination].firstMatch
+    XCTAssertTrue(option.waitForExistence(timeout: 5))
+    option.tap()
+    XCTAssertEqual(setting.value as? String, destination)
+    XCTAssertTrue(app.navigationBars["Settings"].exists)
     app.terminate()
-
-    app.launchEnvironment["RESET_RECEIPT_LAUNCH"] = nil
+    app.launchEnvironment["RESET_LAUNCH_DESTINATION"] = nil
     app.launch()
+    return app
+  }
+
+  func testLaunchTabIsSelectedOnlyOnFreshLaunch() {
+    let app = chooseLaunchDestination("Plan")
+    let plan = app.tabBars.buttons["Plan"]
+    XCTAssertTrue(plan.wait(for: \.isSelected, toEqual: true, timeout: 8))
+    let activity = app.tabBars.buttons["Activity"]
+    activity.tap()
+    XCUIDevice.shared.press(.home)
+    app.activate()
+    XCTAssertTrue(activity.wait(for: \.isSelected, toEqual: true, timeout: 5))
+    XCTAssertFalse(app.buttons["Capture sample receipt"].exists)
+  }
+
+  func testLaunchSettingSurvivesRelaunchAndDoesNotInterruptActivity() throws {
+    let app = chooseLaunchDestination("Camera")
+    let home = app.tabBars.buttons["Home"]
     let shutter = app.buttons["Capture sample receipt"]
     XCTAssertTrue(shutter.waitForExistence(timeout: 8))
     try app.performAccessibilityAudit(for: .sufficientElementDescription)

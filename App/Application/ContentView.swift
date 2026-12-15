@@ -1,6 +1,8 @@
 import SwiftUI
 
 struct ContentView: View {
+  @Binding var selection: AppSection
+  var opensCameraOnLaunch: Bool
   var subscriptionAccess: SubscriptionAccessStore
   var connection: SureConnection
   var analytics: AnalyticsStore
@@ -38,7 +40,6 @@ struct ContentView: View {
   /// Every transaction on the server, not only the recent ones the app loads.
   var transactionTotal: () async -> Int? = { nil }
 
-  @State private var selection: AppSection = .home
   @State private var connectionPresentation: ConnectionPresentation?
   @State private var setup: SetupStore?
   @AppStorage(WalletAccessCheck.storageKey) private var walletWasWorking = false
@@ -79,7 +80,7 @@ struct ContentView: View {
     .onChange(of: firstRun?.outcome) { _, outcome in beginSetup(after: outcome) }
     .onChange(of: setup?.path) { _, path in SetupResume.remember(path) }
     .onAppear(perform: resumeSetup)
-    .modifier(ReceiptScanPresentation(selection: $selection) {
+    .modifier(ReceiptScanPresentation(selection: $selection, automatic: opensCameraOnLaunch) {
       // A restored setup can precede the first render of its cover.
       coverIsUp || SetupResume.path() != nil || connectionPresentation != nil || afterSetup != nil
         || showsSyncDetails || connection.pendingSSOOnboarding != nil
