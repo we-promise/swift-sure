@@ -17,6 +17,7 @@ final class ApplicationConnectionLifecycle: SureConnectionLifecycleHandling {
   var financeKitPublisher: (any FinanceKitPublisherLifecycleHandling)?
 
   weak var appleCardConnection: AppleCardConnectionStore?
+  weak var transactionEditing: TransactionEditingStore?
   var transactionHistoryFactories: [TransactionHistoryStoreFactory] = []
 
   func restoreInitialState(isExplicitlySignedOut: Bool) {
@@ -92,6 +93,7 @@ final class ApplicationConnectionLifecycle: SureConnectionLifecycleHandling {
   }
 
   private func clearLocalData() {
+    transactionEditing?.reset()
     spendingComparison?.invalidate()
     transactionHistoryFactories.forEach { $0.invalidateStores() }
   }

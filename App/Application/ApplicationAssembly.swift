@@ -40,6 +40,7 @@ final class ApplicationAssembly {
     lifecycle.financeKitSync = finance.financeKitSync
     lifecycle.spendingComparison = finance.spendingComparison
     lifecycle.appleCardConnection = finance.appleCardConnection
+    lifecycle.transactionEditing = finance.transactionEditing
     lifecycle.financeKitPublisher = finance.financeKitPublisher
     lifecycle.transactionHistoryFactories = [finance.transactionHistoryStoreFactory, finance.localTransactionHistoryStoreFactory]
     lifecycle.restoreInitialState(isExplicitlySignedOut: connection.initialState.isExplicitlySignedOut)

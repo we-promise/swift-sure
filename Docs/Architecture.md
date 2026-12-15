@@ -109,6 +109,10 @@ only formats and folds chart points for presentation.
 
 ## Other session boundaries
 
+`TransactionEditingStore` shares one category request across visible
+transaction groups. A failed request allows a retry. Logout and committed
+connection changes cancel the request and clear the categories and merchants.
+
 Push cleanup includes connection identity, not just host. A Keychain installation
 secret is unique per server and survives logout. Its backend digest proves device
 continuity when registration changes users. Transfers create a new row ID, so
