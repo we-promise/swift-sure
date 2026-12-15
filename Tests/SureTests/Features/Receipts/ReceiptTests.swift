@@ -1,0 +1,155 @@
+import Foundation
+import Testing
+import UIKit
+@testable import Sure
+
+@MainActor
+@Suite
+struct ReceiptTests {
+  let date = Date(timeIntervalSince1970: 1_700_000_000)
+  private var photo: Data {
+    UIGraphicsImageRenderer(size: CGSize(width: 64, height: 80)).pngData { context in
+      UIColor.white.setFill()
+      context.fill(CGRect(x: 0, y: 0, width: 64, height: 80))
+    }
+  }
+
+  @Test func savesOriginalAndFilingAcrossLaunches() async throws {
+    let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let disk = ReceiptFiles(directory: directory)
+    let store = ReceiptStore(storage: disk, reader: ReceiptReader(), now: { date })
+    let bytes = photo
+    try await store.save(bytes)
+    let receipt = try #require(store.inbox.first)
+    #expect(receipt.savedAt == date)
+    #expect(!receipt.isPDF)
+    #expect(try await disk.original(for: receipt) == bytes)
+    await #expect(throws: ReceiptFailure.duplicate) { try await store.save(bytes) }
+    #expect(store.inbox.count == 1)
+    let link = try #require(ReceiptActivity(connectionID: "first") { [] }.link(for: expense()))
+    try await store.file(receipt, as: link)
+    #expect(store.inbox.isEmpty)
+    let reopened = ReceiptStore(storage: ReceiptFiles(directory: directory), reader: ReceiptReader(), now: { date })
+    await reopened.load()
+    let saved = try #require(reopened.filed.first)
+    #expect(saved.filing == link)
+    try await reopened.file(saved, as: .inbox)
+    #expect(reopened.inbox == [receipt])
+    try await reopened.delete(receipt)
+    #expect(try await disk.list().isEmpty)
+    await #expect(throws: (any Error).self) { try await disk.original(for: receipt) }
+  }
+
+  @Test func invalidFilesDoNotReachTheInbox() async throws {
+    let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let disk = ReceiptFiles(directory: directory)
+    for data in [Data(), Data("%PDF-fake".utf8), Data("bad".utf8)] {
+      await #expect(throws: ReceiptFailure.invalidDocument) { try await disk.save(data, at: date) }
+    }
+    await #expect(throws: ReceiptFailure.tooLarge) {
+      try await disk.save(Data(count: Receipt.byteLimit + 1), at: date)
+    }
+    #expect(try await disk.list().isEmpty)
+  }
+
+  @Test func pdfPagesAreBoundedAndReadable() throws {
+    func pdf(_ pages: Int) -> Data {
+      UIGraphicsPDFRenderer(bounds: CGRect(x: 0, y: 0, width: 240, height: 320)).pdfData { context in
+        for _ in 0..<pages { context.beginPage() }
+      }
+    }
+    let document = try ReceiptDocument(pdf(2))
+    #expect(document.pages == 2)
+    #expect(document.isPDF)
+    #expect(try document.render(page: 1, pixels: 160).height > 0)
+    #expect(throws: ReceiptFailure.tooManyPages) { try ReceiptDocument(pdf(11)) }
+  }
+
+  @Test func linksAreScopedAndNeverTargetWallet() throws {
+    let first = ReceiptActivity(connectionID: "first") { [] }
+    let second = ReceiptActivity(connectionID: "second") { [] }
+    var transaction = try expense()
+    let key = try #require(first.link(for: transaction))
+    #expect(key != second.link(for: transaction))
+    transaction.detail.source = .wallet
+    #expect(first.link(for: transaction) == nil)
+    transaction.detail.source = nil
+    #expect(first.link(for: transaction) == nil)
+  }
+
+  @Test func suggestionsRequireBothCluesAndPreserveTies() throws {
+    let first = try expense()
+    var other = first
+    other.id = UUID()
+    let evidence = ReceiptEvidence(text: "NORTH PARK\nTOTAL $48.26")
+    #expect([first, other].filter(evidence.suggests).count == 2)
+    #expect(!ReceiptEvidence(text: "North Park EUR 48.26").suggests(first))
+    #expect(!ReceiptEvidence(text: "North Park 48.26", total: "8.26").suggests(first))
+    #expect(!ReceiptEvidence(text: "North Park $148.26").suggests(first))
+    #expect(!ReceiptEvidence(text: "Other Store $48.26").suggests(first))
+    #expect(!ReceiptEvidence(text: "North Park 48.26 52.00", total: "52.00").suggests(first))
+    #expect(!ReceiptEvidence(text: "North Park", total: "48.26").suggests(first))
+    other.detail.isPending = true
+    #expect(!evidence.suggests(other))
+    other.detail.isPending = false
+    other.detail.source = .wallet
+    #expect(!evidence.suggests(other))
+    other.detail.source = .sure
+    other.kind = .income
+    #expect(!evidence.suggests(other))
+  }
+
+  @Test func respectsCurrencyPrecision() throws {
+    let yen = try expense(code: "JPY")
+    let dinars = try expense(code: "KWD")
+    #expect(ReceiptEvidence(text: "North Park 4826").suggests(yen))
+    #expect(ReceiptEvidence(text: "North Park 4,826").suggests(dinars))
+    #expect(!ReceiptEvidence(text: "North Park 48.26").suggests(yen))
+  }
+
+  @Test func waitingReceiptCanMatchAfterNewExpensesArrive() async throws {
+    let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let store = ReceiptStore(storage: ReceiptFiles(directory: directory), reader: SampleReader(), now: { date })
+    try await store.save(photo)
+    let receipt = try #require(store.inbox.first)
+    let review = ReceiptReview()
+    let expense = try expense()
+    await review.load(store.inbox, store: store, activity: ReceiptActivity(connectionID: "first") { [] })
+    #expect(review.matches[receipt.id]?.isEmpty == true)
+    await review.load(store.inbox, store: store, activity: ReceiptActivity(connectionID: "first") { [expense] })
+    #expect(review.matches[receipt.id] == [expense])
+    #expect(store.inbox == [receipt])
+    await review.load(store.inbox, store: store, activity: ReceiptActivity(connectionID: "other") { [] })
+    #expect(review.matches[receipt.id]?.isEmpty == true)
+  }
+
+  @Test func failedWriteDoesNotFileTheReceipt() async throws {
+    let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let storage = ReceiptFiles(directory: directory)
+    let store = ReceiptStore(storage: storage, reader: SampleReader(), now: { date })
+    try await store.save(photo)
+    let receipt = try #require(store.inbox.first)
+    try await storage.delete(receipt)
+    await #expect(throws: (any Error).self) { try await store.file(receipt, as: .filed) }
+    #expect(store.inbox == [receipt])
+  }
+
+  private func expense(code: String = "USD") throws -> FinanceTransaction {
+    FinanceTransaction(
+      id: UUID(), merchant: "North Park", category: "Groceries", symbol: "cart",
+      date: try LocalDate(year: 2026, month: 12, day: 15),
+      amount: Money(minorUnits: 4826, currency: try #require(CurrencyCode(code))),
+      kind: .expense, accountID: UUID(), detail: TransactionDetail(source: .sure)
+    )
+  }
+}
+
+private struct SampleReader: ReceiptReading {
+  func read(_ url: URL) async throws -> Data { throw ReceiptFailure.readFailed }
+  func preview(_ data: Data, page: Int, pixels: Int) async throws -> CGImage { throw ReceiptFailure.readFailed }
+  func evidence(_ data: Data) async throws -> ReceiptEvidence { ReceiptEvidence(text: "North Park USD 48.26") }
+}
