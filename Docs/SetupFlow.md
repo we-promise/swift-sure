@@ -136,6 +136,10 @@ is charged. That line is waiting on Jason.
 `setup-step-subscribe`, `-server`, `-sign-in`, `-code`, `-wallet`, `-alerts`,
 `setup-import`, `setup-import-done` and `setup-sky-*`.
 
+The UI tests use a 360-point viewport for `setup-import-short` and
+`setup-import-done-wallet-failed-short`. They scroll to the action during
+import and after a Wallet failure.
+
 ## Left
 
 - Quitting after signing in but before the end does not come back to the
@@ -145,7 +149,7 @@ is charged. That line is waiting on Jason.
   step, then remove the sheet.
 - An account that must finish SSO onboarding still sees the old
   `SSOOnboardingHandoffView` inside setup.
-- No UI tests drive the new screens yet. Setup's text is English only.
+- Setup uses English text only.
 - Not tried with a real purchase, a real server sign-in, a two-factor code or
   real Wallet data: the simulator cannot buy, so setup past the paywall was
   checked with fixed data only.

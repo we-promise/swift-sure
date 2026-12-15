@@ -110,7 +110,7 @@ struct UITestApp: App {
             ? [SetupImportItem(kind: .accounts, state: .done(count: 4)),
                SetupImportItem(kind: .transactions, state: .done(count: 1_280)),
                SetupImportItem(kind: .budgets, state: .done(count: 9)),
-               scenario == "setup-import-done-wallet-failed"
+               scenario.hasPrefix("setup-import-done-wallet-failed")
                  ? SetupImportItem(kind: .wallet, state: .failed,
                      note: "Your accounts were read, but this test build can’t send Wallet to a server.")
                  : SetupImportItem(kind: .wallet, state: .done(count: 212))]
@@ -120,6 +120,7 @@ struct UITestApp: App {
                SetupImportItem(kind: .wallet, state: .waiting)],
           proceed: {}
         )
+        .frame(height: scenario.hasSuffix("-short") ? 360 : nil)
       } else if scenario == "plan-setup" {
         TabView {
           Tab("Plan", systemImage: "calendar") {
