@@ -55,6 +55,11 @@ Bank connection sync times are read live and never cached (see
 [SureContractBaseline.md](SureContractBaseline.md)). Successful empty reads replace deleted
 server records. Disk-write failure does not discard a successful live response.
 
+The cache keeps file names, sizes and write order in memory for eviction.
+It reads the directory again after a restart, an external directory change
+or a failed write. Replacing a file moves it to the newest position.
+Logout clears this list along with the files.
+
 Cache namespaces bind normalized server URL and committed connection ID. Logout
 increments an invalidation generation before erasure, preventing late writes from
 recreating old data. Cleanup failures remain actionable while the session stays
