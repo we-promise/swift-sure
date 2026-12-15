@@ -5,14 +5,7 @@ import Foundation
 public struct FinanceKitRejectedBatchInspector {
   public func inspect(_ body: Data) -> FinanceKitEventValidationIssue? {
     let decoder = JSONDecoder()
-    decoder.dateDecodingStrategy = .custom { decoder in
-      let container = try decoder.singleValueContainer()
-      let value = try container.decode(String.self)
-      let formatter = ISO8601DateFormatter()
-      formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-      if let date = formatter.date(from: value) ?? ISO8601DateFormatter().date(from: value) { return date }
-      throw DecodingError.dataCorruptedError(in: container, debugDescription: "Invalid date")
-    }
+    decoder.dateDecodingStrategy = .sureTimestamp
     guard let payload = try? decoder.decode(FinanceKitBatchPayload.self, from: body) else {
       return .init(eventIndex: nil, field: .batch, rule: .readablePayload)
     }

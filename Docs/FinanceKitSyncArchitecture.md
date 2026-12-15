@@ -98,6 +98,10 @@ Each immutable batch binds:
 - typed account, balance, transaction, unavailable-account, and transaction
   tombstone events.
 
+The planner uses one JSON encoder and one UTC formatter per capture.
+It writes three fractional digits when it measures events and when it
+encodes each batch. The digest covers the exact bytes that the planner saves.
+
 The extension posts the exact persisted bytes with a batch idempotency key and
 SHA-256 digest. A receipt is valid only when it binds the same connection,
 publisher, generation, stream, batch, sequence, and digest. `accepted` means the

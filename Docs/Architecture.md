@@ -25,6 +25,12 @@ Authorized local accounts remain visible alongside Sure accounts regardless of
 connection state. Wallet records reach Sure as source transactions;
 aggregation stays on the server.
 
+SureKit gives the app and the Wallet publisher one timestamp decoder.
+It uses `Date.ISO8601FormatStyle` for UTC timestamps with whole seconds or
+three fractional digits. It keeps the original millisecond precision.
+Other forms, such as time zone offsets, use `ISO8601DateFormatter`.
+Calendar dates still use `LocalDate`.
+
 ## Sessions and access
 
 `SureConnection` owns connection-screen drafts and user intents. It uses the

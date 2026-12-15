@@ -18,9 +18,10 @@ public struct FinanceKitBatchPlanner: Sendable {
       throw FinanceKitSyncError.invalidState
     }
 
+    let encoder = Self.encoder()
     let chunks = changes.events.isEmpty
       ? [[]]
-      : try chunks(for: changes, configuration: configuration)
+      : try chunks(for: changes, configuration: configuration, encoder: encoder)
     let finalSequence = state.nextSequence.addingReportingOverflow(UInt64(chunks.count - 1))
     guard !finalSequence.overflow else {
       throw FinanceKitSyncError.sequenceExhausted
@@ -52,7 +53,7 @@ public struct FinanceKitBatchPlanner: Sendable {
         selectedSourceAccountIDs: configuration.consent.selectedSourceAccountIDs,
         events: events
       )
-      let body = try Self.encoder().encode(payload)
+      let body = try encoder.encode(payload)
       guard body.count <= configuration.maxBytesPerBatch else {
         throw FinanceKitSyncError.eventTooLarge
       }
@@ -80,19 +81,16 @@ public struct FinanceKitBatchPlanner: Sendable {
 
   private func chunks(
     for changes: FinanceKitCollectedChanges,
-    configuration: FinanceKitPublisherConfiguration
+    configuration: FinanceKitPublisherConfiguration,
+    encoder: JSONEncoder
   ) throws -> [[FinanceKitSourceEvent]] {
     var chunks: [[FinanceKitSourceEvent]] = []
     var current: [FinanceKitSourceEvent] = []
-    let baseSize = try sizingPayload(
-      events: [],
-      changes: changes,
-      configuration: configuration
-    ).count
+    let baseSize = try encoder.encode(sizingPayload(for: changes, configuration: configuration)).count
     var currentSize = baseSize
 
     for event in changes.events {
-      let eventSize = try Self.encoder().encode(event).count
+      let eventSize = try encoder.encode(event).count
       let separatorSize = current.isEmpty ? 0 : 1
       if current.count == configuration.maxRecordsPerBatch
         || currentSize + separatorSize + eventSize > configuration.maxBytesPerBatch {
@@ -113,12 +111,11 @@ public struct FinanceKitBatchPlanner: Sendable {
   }
 
   private func sizingPayload(
-    events: [FinanceKitSourceEvent],
-    changes: FinanceKitCollectedChanges,
+    for changes: FinanceKitCollectedChanges,
     configuration: FinanceKitPublisherConfiguration
-  ) throws -> Data {
+  ) -> FinanceKitBatchPayload {
     let placeholder = UUID(uuidString: "ffffffff-ffff-4fff-bfff-ffffffffffff")!
-    let payload = FinanceKitBatchPayload(
+    return FinanceKitBatchPayload(
       protocolVersion: configuration.protocolVersion,
       connectionID: configuration.connectionID,
       publisherID: configuration.publisherID,
@@ -134,17 +131,17 @@ public struct FinanceKitBatchPlanner: Sendable {
       snapshotComplete: false,
       capturedAt: changes.capturedAt,
       selectedSourceAccountIDs: configuration.consent.selectedSourceAccountIDs,
-      events: events
+      events: []
     )
-    return try Self.encoder().encode(payload)
   }
 
   private static func encoder() -> JSONEncoder {
     let encoder = JSONEncoder()
     encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
+    // Keep the same millisecond rounding for sizing, upload bytes and digests.
+    let formatter = ISO8601DateFormatter()
+    formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
     encoder.dateEncodingStrategy = .custom { date, encoder in
-      let formatter = ISO8601DateFormatter()
-      formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
       var container = encoder.singleValueContainer()
       try container.encode(formatter.string(from: date))
     }

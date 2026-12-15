@@ -343,22 +343,7 @@ struct SureAPITransport {
 
   private static func defaultDecoder() -> JSONDecoder {
     let decoder = JSONDecoder()
-    decoder.dateDecodingStrategy = .custom { decoder in
-      let container = try decoder.singleValueContainer()
-      let value = try container.decode(String.self)
-      let fractionalFormatter = ISO8601DateFormatter()
-      fractionalFormatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-      if let date = fractionalFormatter.date(from: value) {
-        return date
-      }
-      if let date = ISO8601DateFormatter().date(from: value) {
-        return date
-      }
-      throw DecodingError.dataCorruptedError(
-        in: container,
-        debugDescription: "Expected an ISO 8601 date-time."
-      )
-    }
+    decoder.dateDecodingStrategy = .sureTimestamp
     return decoder
   }
 
