@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Floating, tilted stack of glossy chart cards behind the intro. Laid out on
-/// the design's 402 × 400 pt canvas and scaled to the available width.
+/// the design's 402 × 400 pt canvas and scaled to fit above the copy.
 struct FirstRunShowcaseStage: View {
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   var showcase: FirstRunShowcase
@@ -12,10 +12,13 @@ struct FirstRunShowcaseStage: View {
   @State private var drawn = false
 
   static let canvas = CGSize(width: 402, height: 400)
+  // The tilt leaves space above and below the cards on the design canvas.
+  // Fit the visible stack, including its drift, without changing the rotation anchors.
+  private static let visibleHeight: CGFloat = 312
 
   var body: some View {
     GeometryReader { proxy in
-      let scale = min(proxy.size.width / Self.canvas.width, 1.4)
+      let scale = min(proxy.size.width / Self.canvas.width, proxy.size.height / Self.visibleHeight, 1.4)
       ZStack {
         RadialGradient(
           colors: [Color(red: 0.65, green: 0.96, blue: 0.77).opacity(0.9), .clear],
@@ -41,13 +44,20 @@ struct FirstRunShowcaseStage: View {
           .offset(y: floating ? -6 : 0)
       }
       .frame(width: Self.canvas.width, height: Self.canvas.height)
-      .scaleEffect(scale, anchor: .top)
-      .frame(width: proxy.size.width, height: Self.canvas.height * scale, alignment: .top)
+      .scaleEffect(scale)
+      .frame(height: Self.visibleHeight * scale)
+      .accessibilityHidden(true)
+      // Keep VoiceOver focus on the cards, excluding the oversized glow.
+      .overlay {
+        Color.clear
+          .frame(width: Self.canvas.width * scale)
+          .accessibilityElement()
+          .accessibilityLabel(Text(String(localized: "first_run.accessibility.artwork", table: "FirstRun")))
+      }
+      .frame(width: proxy.size.width, height: proxy.size.height, alignment: .top)
     }
-    .frame(height: Self.canvas.height)
+    .dynamicTypeSize(.large)
     .allowsHitTesting(false)
-    .accessibilityElement(children: .ignore)
-    .accessibilityLabel(Text(String(localized: "first_run.accessibility.artwork", table: "FirstRun")))
     .onAppear(perform: animateIn)
   }
 

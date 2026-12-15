@@ -79,6 +79,11 @@ three largest categories) are drawn natively from `FirstRunShowcase` sample
 figures, the equivalent of marketing screenshots. They are labeled as an
 illustration for VoiceOver and never shown as account data.
 
+The intro reserves space for the logo, text and button. As the iPhone Duo
+folds or unfolds, the visible cards scale to fit the remaining space.
+The calculation excludes the empty margins around the tilted cards.
+The illustration uses a fixed text size. If larger text needs more room, the page scrolls.
+
 The bundled `FirstRunBackdrop` is [Moraine Lake, photographed by Gorgo](https://commons.wikimedia.org/wiki/File:Moraine_Lake_17092005.jpg)
 and released into the public domain by its author. The original 2048 × 1536
 photo is cropped to fill the screen, with a gradient behind the copy and a

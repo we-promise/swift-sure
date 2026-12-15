@@ -4,6 +4,47 @@ final class SourceBoundaryUITests: XCTestCase {
   override func setUp() { continueAfterFailure = false }
 
   @MainActor
+  func testWelcomeKeepsArtworkAboveHeadline() {
+    let app = launch("first-run")
+    let artwork = app.descendants(matching: .any)
+      .matching(NSPredicate(format: "label BEGINSWITH %@", "Illustration of a month")).firstMatch
+    let headline = app.staticTexts["See where your money went this month."]
+    XCTAssertTrue(artwork.waitForExistence(timeout: 10))
+    XCTAssertTrue(headline.waitForExistence(timeout: 5))
+    XCTAssertGreaterThan(artwork.frame.height, 0)
+    XCTAssertLessThanOrEqual(artwork.frame.maxY, headline.frame.minY)
+    app.buttons["See my spending"].tap()
+    XCTAssertTrue(app.buttons["Back"].waitForExistence(timeout: 5))
+  }
+
+  @MainActor
+  func testActiveImportScrollsToContinue() {
+    let app = launch("setup-import-short")
+    XCTAssertTrue(app.staticTexts["Bringing in your money."].waitForExistence(timeout: 10))
+    assertImportActionRequiresScrolling("Continue in the background", in: app)
+  }
+
+  @MainActor
+  func testReadyScrollsToWalletFailureAndOpenSure() {
+    let app = launch("setup-import-done-wallet-failed-short")
+    XCTAssertTrue(app.staticTexts["You’re all set."].waitForExistence(timeout: 15))
+    assertImportActionRequiresScrolling("Open Sure", in: app)
+    let note = app.descendants(matching: .any)
+      .matching(NSPredicate(format: "label CONTAINS %@", "can’t send Wallet to a server")).firstMatch
+    XCTAssertTrue(note.isHittable)
+  }
+
+  @MainActor
+  private func assertImportActionRequiresScrolling(_ title: String, in app: XCUIApplication) {
+    let scroll = app.scrollViews.firstMatch
+    XCTAssertTrue(scroll.waitForExistence(timeout: 5))
+    let button = app.buttons[title]
+    XCTAssertFalse(button.isHittable)
+    for _ in 0..<3 where !button.isHittable { scroll.swipeUp() }
+    XCTAssertTrue(button.wait(for: \.isHittable, toEqual: true, timeout: 5))
+  }
+
+  @MainActor
   func testSwipeDismissesOnlyTheSelectedInsight() throws {
     for scenario in ["insight-dismissal", "insight-dismissal-dark"] {
       let app = launch(scenario)

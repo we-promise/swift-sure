@@ -37,7 +37,8 @@ My Sure server:
    server. "Not now" skips. Skipped where the phone has no Wallet accounts.
 7. Alerts: a guided step to allow notifications for urgent insights.
 8. Importing: live progress for accounts, transactions, budgets and Wallet,
-   with real counts.
+   with real counts. Importing and Ready scroll when the rows and buttons
+   need more space than the screen provides.
 9. Ready: what was imported, then "Open Sure".
 
 Just looking: Choose, Importing (sample data), Ready.
@@ -135,6 +136,10 @@ is charged. That line is waiting on Jason.
 `setup-step-subscribe`, `-server`, `-sign-in`, `-code`, `-wallet`, `-alerts`,
 `setup-import`, `setup-import-done` and `setup-sky-*`.
 
+The UI tests use a 360-point viewport for `setup-import-short` and
+`setup-import-done-wallet-failed-short`. They scroll to the action during
+import and after a Wallet failure.
+
 ## Left
 
 - Quitting after signing in but before the end does not come back to the
@@ -144,7 +149,7 @@ is charged. That line is waiting on Jason.
   step, then remove the sheet.
 - An account that must finish SSO onboarding still sees the old
   `SSOOnboardingHandoffView` inside setup.
-- No UI tests drive the new screens yet. Setup's text is English only.
+- Setup uses English text only.
 - Not tried with a real purchase, a real server sign-in, a two-factor code or
   real Wallet data: the simulator cannot buy, so setup past the paywall was
   checked with fixed data only.

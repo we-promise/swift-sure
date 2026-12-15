@@ -92,6 +92,12 @@ struct UITestApp: App {
             Text("Chat fixture")
           }
         }
+      } else if scenario == "first-run" {
+        FirstRunView(store: FirstRunStore(
+          configuration: .init(region: .unitedStates, currentMonth: "December", previousMonth: "November"),
+          walletAvailable: true, walletComingSoon: true, serverOffer: { .unknown },
+          connectWallet: { false }, markCompleted: {}
+        ))
       } else if scenario.hasPrefix("setup-step-") {
         FixtureSetup(step: String(scenario.dropFirst("setup-step-".count)),
           subscriptionAccess: subscriptionAccess, connection: sureConnection)
@@ -104,7 +110,7 @@ struct UITestApp: App {
             ? [SetupImportItem(kind: .accounts, state: .done(count: 4)),
                SetupImportItem(kind: .transactions, state: .done(count: 1_280)),
                SetupImportItem(kind: .budgets, state: .done(count: 9)),
-               scenario == "setup-import-done-wallet-failed"
+               scenario.hasPrefix("setup-import-done-wallet-failed")
                  ? SetupImportItem(kind: .wallet, state: .failed,
                      note: "Your accounts were read, but this test build can’t send Wallet to a server.")
                  : SetupImportItem(kind: .wallet, state: .done(count: 212))]
@@ -114,6 +120,7 @@ struct UITestApp: App {
                SetupImportItem(kind: .wallet, state: .waiting)],
           proceed: {}
         )
+        .frame(height: scenario.hasSuffix("-short") ? 360 : nil)
       } else if scenario == "plan-setup" {
         TabView {
           Tab("Plan", systemImage: "calendar") {
