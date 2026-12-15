@@ -82,6 +82,7 @@ changing it, and update it in the same change:
 | --- | --- |
 | Server data, caching, sessions | `Docs/Architecture.md` |
 | An endpoint or a fixture | `Docs/SureContractBaseline.md` |
+| Receipt capture and matching | `Docs/Architecture.md` |
 | The on-device store | `Docs/LocalLedger.md` |
 | Wallet upload to Sure | `Docs/FinanceKitSyncArchitecture.md`, `Docs/FinanceKitDeviceTesting.md` |
 | First run and setup | `Docs/FirstRun.md`, `Docs/SetupFlow.md` |
@@ -490,6 +491,11 @@ protocols are for meaningful seams and alternate implementations.
   store hands a `TransactionChange` to every open list
   (`TransactionHistoryStoreFactory.apply`), which follows in place instead of
   loading again, so a pushed screen stays up.
+- The Receipts screen lives in More under Money. Activity offers Scan receipt and
+  Import receipt under Add alongside New transaction when available.
+  Keep the five tabs and the transaction list unchanged. Receipt originals
+  belong to the device. Only a person can confirm a local link to a Sure
+  expense. This version keeps receipts local and leaves Wallet records alone.
 - Accounts lists Sure's bank connections with when each last synced
   (`BankConnectionsSection`), and an account row shows its connection's sync
   time when Sure lists the account under that connection

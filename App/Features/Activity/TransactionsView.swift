@@ -4,6 +4,7 @@ struct TransactionsView: View {
   @State private var store: TransactionHistoryStore
   @State private var searchText = ""
   @State private var filter: TransactionFilter = .all
+  @Environment(\.receiptStore) private var receipts
   @State private var isAdding = false
   @Environment(\.transactionEditing) private var editing
   /// The account this history belongs to, shown above the list with its balance.
@@ -46,8 +47,12 @@ struct TransactionsView: View {
     }
     .screenBackground()
     .modifier(TransactionsTitle(title: store.scope.navigationTitle, isRoot: isRoot))
+    .activityAddMenu(
+      store: isRoot ? receipts : nil,
+      newTransaction: editing != nil && store.isSureBacked ? { isAdding = true } : nil
+    )
     .toolbar {
-      if editing != nil, store.isSureBacked {
+      if editing != nil, store.isSureBacked, !isRoot || receipts == nil {
         ToolbarItem(placement: .primaryAction) {
           Button("New transaction", systemImage: "plus") { isAdding = true }
         }

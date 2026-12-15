@@ -9,6 +9,8 @@ on:
       - "Shared/**"
       - "Config/**"
       - "Tests/**"
+      - "Docs/Architecture.md"
+      - "Docs/LocalLedger.md"
       - "Docs/SpendingComparison.md"
       - "Docs/PurchaseAccessPlan.md"
       - "Docs/FinanceKitSyncArchitecture.md"

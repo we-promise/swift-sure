@@ -2,13 +2,46 @@
 
 ## Where the data comes from
 
-The app has three data paths. This document covers the first.
+The app reads server data, imports Wallet records, and stores local receipts.
 
 | Path | What it is | Document |
 | --- | --- | --- |
 | Sure server | Accounts, transactions, budgets, insights and chat read from a connected Sure server and cached on the device. | This one |
 | Wallet on the device | Wallet accounts and transactions read through FinanceKit and kept in the local ledger. Free, and independent of any Sure session. | [LocalLedger.md](LocalLedger.md) |
 | Wallet to Sure | The device publisher that uploads Wallet records to a connected Sure server, with separate consent. | [FinanceKitSyncArchitecture.md](FinanceKitSyncArchitecture.md) |
+| Receipts | The device keeps the original files and any local links. | [Receipt inbox](#receipt-inbox) |
+
+## Receipt inbox
+
+Open More → Money → Receipts. Use the camera to scan paper receipts.
+Use Import receipt to choose an image or PDF from Photos or Files.
+Activity offers both actions under Add. New transaction still requires a writable Sure account.
+
+The scanner groups the pages of one scan into a single PDF.
+Each receipt can contain up to ten pages and 10 MiB.
+Sure rejects unreadable documents, locked PDFs, and exact duplicates.
+
+The app keeps documents in Application Support under `am.sure.receipts/v1`.
+Each folder contains an original and a small record of its capture time, format, and filing status.
+The app protects both files with complete file protection.
+The app keeps these documents across logout and server changes. Device backups can include them.
+Hide amounts covers each receipt image and any suggested amounts.
+
+When the inbox opens, Sure compares receipts with downloaded expenses from the current Sure connection.
+Vision reads the first and last pages on the device.
+On supported devices, Apple Foundation Models can identify the merchant and total in that text.
+The app accepts only text that appears on the receipt.
+If the model is unavailable, Sure uses the recognized text directly.
+
+A suggestion requires the merchant and amount of a posted expense.
+The app shows the amount from the transaction.
+If several charges qualify, the person chooses one.
+If no charge matches, leave the receipt in the inbox.
+Reopen the inbox after Activity refreshes to try again.
+
+A link requires confirmation. It stores a hash of the connection and transaction identifiers on the device.
+A new connection cannot reuse the link. Returning a receipt to the inbox removes its link.
+Sure never uploads a receipt or changes a transaction through this feature. Wallet transactions remain read-only.
 
 ## Sure server data
 

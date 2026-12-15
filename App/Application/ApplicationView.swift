@@ -54,6 +54,14 @@ struct ApplicationView: View {
       connectionTroubleshooting: assembly.connectionTroubleshooting,
       transactionTotal: { try? await TransactionsAPIClient(transport: services.transport).totalCount() }
     )
+    .environment(\.receiptStore, assembly.receipts)
+    .environment(\.receiptActivity, connection.connectedSnapshotIdentity.map { identity in
+      ReceiptActivity(connectionID: identity) {
+        let history = await finance.transactionHistoryStoreFactory.client.latestDownloadedTransactions(accountID: nil)
+        guard connection.connectedSnapshotIdentity == identity else { return [] }
+        return history?.transactions ?? finance.financeData.transactions
+      }
+    })
     .environment(\.showsDeveloperSettings, isPrerelease)
     .environment(\.connectionTroubleshooting, assembly.connectionTroubleshooting)
     .task { isPrerelease = await PrereleaseBuild.detect() }
