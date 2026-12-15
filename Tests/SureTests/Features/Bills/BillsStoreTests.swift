@@ -20,6 +20,21 @@ struct BillsStoreTests {
     #expect(snapshot?.suggestions.map(\.id) == [BillFixture.id(3)])
   }
 
+  @Test("Only an active monthly bill needs a transaction history request")
+  func historyDemand() async {
+    let client = BillsClientFake(bills: [
+      BillFixture.bill(1, isMonthly: false), BillFixture.bill(2, status: .suggested)
+    ])
+    let history = PaymentsFake(payments: [])
+    let store = BillsStore(client: client, history: history, calendar: BillFixture.calendar, now: { BillFixture.now })
+    await store.load()
+    #expect(history.reads == 0)
+    #expect(store.snapshot?.others.count == 1)
+    client.bills.append(BillFixture.bill(3))
+    await store.load()
+    #expect(history.reads == 1)
+  }
+
   @Test("Tracking a suggestion tells the server and loads the new picture")
   func track() async {
     let suggestion = BillFixture.bill(3, "Streamly", cents: 1_599, status: .suggested)
@@ -266,7 +281,14 @@ private final class BillsClientFake: BillsClient {
   }
 }
 
-private struct PaymentsFake: TransactionHistoryClient {
-  var payments: [FinanceTransaction]
-  func fetchTransactions(_ request: TransactionHistoryRequest) async throws -> [FinanceTransaction] { payments }
+@MainActor
+private final class PaymentsFake: TransactionHistoryClient {
+  let payments: [FinanceTransaction]
+  var reads = 0
+  init(payments: [FinanceTransaction]) { self.payments = payments }
+
+  func fetchTransactions(_ request: TransactionHistoryRequest) async throws -> [FinanceTransaction] {
+    reads += 1
+    return payments
+  }
 }

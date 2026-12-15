@@ -103,7 +103,7 @@ final class BillsStore {
       let date = now()
       let bills = try await client.fetchBills()
       var transactions: [FinanceTransaction] = []
-      if bills.contains(where: { $0.status == .active }),
+      if bills.contains(where: { $0.status == .active && $0.isMonthly }),
          let window = BillSchedule.window(now: date, calendar: calendar) {
         transactions = try await history.fetchTransactions(TransactionHistoryRequest(dateWindow: window))
       }

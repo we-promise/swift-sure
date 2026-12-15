@@ -34,18 +34,32 @@ enum BillSchedule {
     return try? LocalDate(year: year, month: month, day: min(max(day, 1), length))
   }
 
-  /// True when `transaction` could be a payment of `bill`, leaving the date aside.
-  static func fits(_ transaction: FinanceTransaction, _ bill: Bill) -> Bool {
-    if let account = bill.accountID, transaction.accountID != account { return false }
-    guard (transaction.kind == .income) == bill.isIncome,
-          transaction.amount.currency == bill.amount.currency else { return false }
-    let cents = abs(transaction.amount.minorUnits)
-    // Whole-number percent keeps money out of floating point.
-    let (low, lowOverflow) = bill.amountRange.lowerBound.multipliedReportingOverflow(by: 100 - slackPercent)
-    let (high, highOverflow) = bill.amountRange.upperBound.multipliedReportingOverflow(by: 100 + slackPercent)
-    let (scaled, overflow) = cents.multipliedReportingOverflow(by: 100)
-    guard !lowOverflow, !highOverflow, !overflow else { return false }
-    return (low...high).contains(scaled)
+  /// Index positions by amount once for all bills. Compare in hundredths of
+  /// a minor unit so the percentage stays exact.
+  private struct Payments {
+    typealias Candidate = (index: Int, amount: Int64)
+    private let sorted: [Candidate]
+
+    init(_ transactions: [FinanceTransaction]) {
+      sorted = transactions.indices.compactMap { index -> Candidate? in
+        let (amount, overflow) = transactions[index].amount.minorUnits.multipliedReportingOverflow(by: 100)
+        return overflow ? nil : (index, abs(amount))
+      }.sorted { $0.amount < $1.amount }
+    }
+
+    func candidates(for bill: Bill) -> ArraySlice<Candidate> {
+      let (low, lowOverflow) = bill.amountRange.lowerBound.multipliedReportingOverflow(by: 100 - slackPercent)
+      let (high, highOverflow) = bill.amountRange.upperBound.multipliedReportingOverflow(by: 100 + slackPercent)
+      guard !lowOverflow, !highOverflow else { return [] }
+      // Find the first amount at or above the inclusive lower limit.
+      var start = 0
+      var end = sorted.count
+      while start < end {
+        let middle = start + (end - start) / 2
+        if sorted[middle].amount < low { start = middle + 1 } else { end = middle }
+      }
+      return sorted[start...].prefix { $0.amount <= high }
+    }
   }
 
   /// This month's standing for every confirmed monthly bill, soonest first.
@@ -59,26 +73,49 @@ enum BillSchedule {
     var result: [BillStatus] = []
     let monthly = bills
       .filter { $0.status == .active && $0.isMonthly }
-      .sorted { ($0.expectedDayOfMonth, $0.id.uuidString) < ($1.expectedDayOfMonth, $1.id.uuidString) }
+      .sorted { ($0.expectedDayOfMonth, $0.id) < ($1.expectedDayOfMonth, $1.id) }
 
+    guard !monthly.isEmpty else { return [] }
+    let payments = Payments(transactions)
+
+    // Each date occurs on many payments. Count calendar days once per date,
+    // including across month boundaries and daylight saving changes.
+    var offsets: [LocalDate: Int] = [today: 0]
+    func offset(_ date: LocalDate) -> Int? {
+      if let value = offsets[date] { return value }
+      let value = days(from: today, to: date, calendar: calendar)
+      offsets[date] = value
+      return value
+    }
+
+    var dueDates: [Int: LocalDate] = [:]
     for bill in monthly {
-      guard let due = dueDate(day: bill.expectedDayOfMonth, inMonthOf: now, calendar: calendar) else { continue }
-      let payment = transactions
-        .filter { !used.contains($0.id) && fits($0, bill) }
-        .compactMap { transaction -> (FinanceTransaction, Int)? in
-          guard let days = days(from: due, to: transaction.date, calendar: calendar),
-                (-daysEarly...daysLate).contains(days) else { return nil }
-          return (transaction, abs(days))
+      let day = bill.expectedDayOfMonth
+      guard let due = dueDates[day] ?? dueDate(day: day, inMonthOf: now, calendar: calendar) else { continue }
+      dueDates[day] = due
+      let dueOffset = offset(due)
+      var best: (distance: Int, id: UUID, index: Int)?
+      if let dueOffset {
+        for candidate in payments.candidates(for: bill) {
+          let transaction = transactions[candidate.index]
+          guard bill.accountID == nil || bill.accountID == transaction.accountID,
+                (transaction.kind == .income) == bill.isIncome,
+                transaction.amount.currency == bill.amount.currency,
+                !used.contains(transaction.id), let day = offset(transaction.date) else { continue }
+          let distance = day - dueOffset
+          guard (-daysEarly...daysLate).contains(distance) else { continue }
+          let rank = (abs(distance), transaction.id, candidate.index)
+          if let best, best <= rank { continue }
+          best = rank
         }
-        .min { ($0.1, $0.0.id.uuidString) < ($1.1, $1.0.id.uuidString) }?
-        .0
+      }
 
       let state: BillStatus.State
-      if let payment {
-        used.insert(payment.id)
-        state = .paid(payment)
+      if let best {
+        used.insert(best.id)
+        state = .paid(transactions[best.index])
       } else {
-        let days = days(from: today, to: due, calendar: calendar) ?? 0
+        let days = dueOffset ?? 0
         state = days >= 0 ? .due(daysAway: days) : .late(daysAgo: -days)
       }
       result.append(BillStatus(bill: bill, dueDate: due, state: state))

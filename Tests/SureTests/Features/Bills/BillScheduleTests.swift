@@ -36,6 +36,52 @@ struct BillScheduleTests {
     #expect(result[2].state == .due(daysAway: 5))
   }
 
+  @Test("Matching uses the nearest day, then UUID, regardless of amount order")
+  func ties() {
+    let first = BillFixture.bill(1, day: 10)
+    let second = BillFixture.bill(2, day: 10)
+    let early = BillFixture.payment(2, cents: 9_500, day: 9)
+    let late = BillFixture.payment(1, cents: 10_500, day: 11)
+    let farther = BillFixture.payment(0, cents: 10_000, day: 12)
+    let result = statuses([second, first], [early, farther, late])
+    #expect(result.map(\.id) == [first.id, second.id])
+    #expect(result.map(\.state) == [.paid(late), .paid(early)])
+  }
+
+  @Test("Only eligible payments inside the exact amount and day limits count")
+  func paymentLimits() {
+    let bill = BillFixture.bill(1, day: 1)
+    let early = BillFixture.payment(1, cents: 9_500, day: 25, month: 7)
+    let late = BillFixture.payment(2, cents: 10_500, day: 11)
+    var other = BillFixture.payment(3, day: 1)
+    other.accountID = BillFixture.id(77)
+    var euro = BillFixture.payment(4, day: 1)
+    euro.amount.currency = CurrencyCode("EUR")!
+    let excluded = [
+      other, euro, BillFixture.payment(5, cents: 9_499, day: 1),
+      BillFixture.payment(6, cents: 10_501, day: 1),
+      BillFixture.payment(7, day: 24, month: 7), BillFixture.payment(8, day: 12),
+      BillFixture.payment(9, cents: .max, day: 1)
+    ]
+    #expect(statuses([bill], excluded).first?.isPaid == false)
+    #expect(statuses([bill], excluded + [early]).first?.state == .paid(early))
+    #expect(statuses([bill], excluded + [late]).first?.state == .paid(late))
+    var anyAccount = bill
+    anyAccount.accountID = nil
+    #expect(statuses([anyAccount], excluded).first?.state == .paid(other))
+  }
+
+  @Test("The spring clock change counts as one calendar day")
+  func daylightSaving() throws {
+    var local = calendar
+    local.timeZone = try #require(TimeZone(identifier: "America/Los_Angeles"))
+    let march = try #require(local.date(from: DateComponents(year: 2026, month: 3, day: 20)))
+    let payment = BillFixture.payment(1, day: 3, month: 3)
+    let bills = [BillFixture.bill(1, day: 10), BillFixture.bill(2, day: 10)]
+    let result = BillSchedule.statuses(bills: bills, transactions: [payment], now: march, calendar: local)
+    #expect(result.map(\.state) == [.paid(payment), .late(daysAgo: 10)])
+  }
+
   @Test("Only confirmed monthly bills get a standing")
   func onlyActiveMonthly() {
     let bills = [
