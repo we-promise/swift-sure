@@ -112,6 +112,7 @@ struct SureAPITransport {
     request.httpMethod = apiRequest.method.rawValue
     request.timeoutInterval = timeoutInterval
     request.setValue("application/json", forHTTPHeaderField: "Accept")
+    request.setValue("swift_mobile", forHTTPHeaderField: "X-Sure-Client")
 
     do {
       if let body = try apiRequest.encodeBody(using: makeEncoder()) {
