@@ -30,6 +30,7 @@ struct SureAPITransportTests {
     #expect(components.percentEncodedPath == "/self-hosted/api/v1/items/space%20%2F%20percent%25")
     #expect(components.queryItems == [URLQueryItem(name: "search", value: "food & drink")])
     #expect(request.value(forHTTPHeaderField: "X-Api-Key") == "test-key")
+    #expect(request.value(forHTTPHeaderField: "X-Sure-Client") == "swift_mobile")
     #expect(request.value(forHTTPHeaderField: "Accept") == "application/json")
     #expect(request.value(forHTTPHeaderField: "Content-Type") == nil)
   }
@@ -246,6 +247,7 @@ struct SureAPITransportTests {
         == "Bearer rotated-access"
     )
     #expect(requests.allSatisfy { $0.value(forHTTPHeaderField: "X-Api-Key") == nil })
+    #expect(requests.allSatisfy { $0.value(forHTTPHeaderField: "X-Sure-Client") == "swift_mobile" })
     #expect(repository.credentials?.accessToken == "rotated-access")
     #expect(repository.credentials?.refreshToken == "rotated-refresh")
     #expect(try await session.requestContext().authorization == .bearer("rotated-access"))

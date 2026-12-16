@@ -42,6 +42,16 @@ does not call `identify`; identity resets after logout and after a committed
 connection change. Automatic lifecycle, screen and interaction capture,
 swizzling, session replay, surveys and feature-flag preloading are disabled.
 
+## Sure server API usage
+
+The shared Swift API transport sends `X-Sure-Client: swift_mobile` with OAuth
+and API-key requests. When server feedback is enabled, Sure can record a
+successful authenticated API v1 response as `api_served_daily` with
+`client = swift_mobile`, once per server installation, client category, and
+UTC day. Each server controls this reporting through its own feedback settings.
+The in-app Usage analytics switch controls the iOS PostHog SDK.
+[Sure server feedback documentation](https://github.com/we-promise/sure/blob/93e898af4389209e43e1292575c51345b957d740/docs/hosting/preview-feedback.md#L243-L263)
+
 ## Where the token comes from
 
 The project token is never committed.
