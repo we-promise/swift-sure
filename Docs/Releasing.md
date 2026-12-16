@@ -46,11 +46,12 @@ probe runs before the TestFlight upload. Pull-request jobs use GitHub-hosted
 runners.
 
 Give the Apple Silicon runner the custom label `poppi`, alongside its
-default `self-hosted`, `macOS`, and `ARM64` labels. It uses Xcode 27.2 at
-`/Applications/Xcode.app` with the iOS and watchOS 27.2 simulators. The
-probe uses the workflow's built-in GitHub token. Runner choice is made
-before a job is queued, so a laptop that goes offline afterward can leave
-jobs waiting until it comes back online.
+default `self-hosted`, `macOS`, and `ARM64` labels. Install Xcode 27.2 or a
+later Xcode 27 release at `/Applications/Xcode.app` with compatible iPhone
+and Watch simulators. Watch tests reuse an available pair when one exists.
+The probe logs the SDK versions and uses the workflow's built-in GitHub
+token. Runner choice is made before a job is queued, so a laptop that goes
+offline afterward can leave jobs waiting until it comes back online.
 
 ## TestFlight
 
@@ -60,8 +61,9 @@ picks a build number above the latest uploaded build for the current
 marketing version, so manual uploads and workflow reruns cannot reuse a
 number. Pushes to `main` never deploy.
 
-The TestFlight job uses Xcode 27.2 on `poppi` or GitHub's `xcode-27` runner.
-Both use the iOS and watchOS 27.2 SDKs. [GitHub runner software inventory][runner]
+The TestFlight job uses the installed Xcode 27.2 or later 27.x release on
+`poppi`. The hosted job pins Xcode 27.2 on GitHub's `xcode-27` runner.
+[GitHub runner software inventory][runner]
 
 [runner]: https://github.com/actions/runner-images/blob/main/images/macos/xcode-27-arm64-Readme.md#xcode
 
