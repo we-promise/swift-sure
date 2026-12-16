@@ -371,12 +371,12 @@ final class SourceBoundaryUITests: XCTestCase {
 
   @MainActor
   func testSignInLightAppearance() throws {
-    try checkSignInAppearance("sign-in-light")
+    try checkSignInAppearance("setup-sign-in-light")
   }
 
   @MainActor
   func testSignInDarkAppearance() throws {
-    try checkSignInAppearance("sign-in-dark")
+    try checkSignInAppearance("setup-sign-in-dark")
   }
 
   @MainActor
@@ -408,7 +408,6 @@ final class SourceBoundaryUITests: XCTestCase {
     XCTAssertFalse(app.buttons["Continue"].isEnabled)
     XCTAssertTrue(app.buttons["Continue with Google"].isEnabled)
     XCTAssertTrue(app.buttons["Continue with Apple"].isEnabled)
-    // Inspect gradient contrast in the attached screenshots; audit labels and sizing here.
     try app.performAccessibilityAudit(for: [.sufficientElementDescription, .textClipped])
     let emptyFields = XCTAttachment(screenshot: app.screenshot())
     emptyFields.name = "\(scenario)-empty-fields"
@@ -418,11 +417,13 @@ final class SourceBoundaryUITests: XCTestCase {
     email.typeText("user@example.com")
     XCTAssertEqual(email.value as? String, "user@example.com")
     email.typeText("\n")
-    XCTAssertTrue(password.isHittable)
-    password.typeText("Password1!")
-    XCTAssertTrue(app.buttons["Continue"].isEnabled)
-    if !app.buttons["Continue"].isHittable { app.scrollViews.firstMatch.swipeUp() }
-    XCTAssertTrue(app.buttons["Continue"].isHittable)
+    XCTAssertTrue(password.wait(for: \.isHittable, toEqual: true, timeout: 5))
+    // Type into the current focus to verify that Next moved it to Password.
+    app.typeText("Password1!")
+    XCTAssertEqual(email.value as? String, "user@example.com")
+    let continueButton = app.buttons["Continue"]
+    XCTAssertTrue(continueButton.isEnabled)
+    if !continueButton.isHittable { revealSignInAction(continueButton, in: app) }
     // Entered single-line fields may scroll their text; audit sizing before editing.
     try app.performAccessibilityAudit(for: .sufficientElementDescription)
     let screenshot = XCTAttachment(screenshot: app.screenshot())

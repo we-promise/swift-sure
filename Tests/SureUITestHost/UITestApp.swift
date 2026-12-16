@@ -54,7 +54,9 @@ struct UITestApp: App {
     )
     sureConnection = SureConnection(
       initialState: SureConnectionInitialState(
-        serverURL: ((scenario.hasPrefix("sign-in-") && scenario != "sign-in-no-server") || scenario == "connection-routing") ? SureDemoServer.baseURL.absoluteString : "",
+        serverURL: ((scenario.hasPrefix("sign-in-") && scenario != "sign-in-no-server")
+          || scenario.hasPrefix("setup-sign-in-") || scenario == "connection-routing")
+          ? SureDemoServer.baseURL.absoluteString : "",
         credentials: StoredCredentialSnapshot(session: nil),
         isExplicitlySignedOut: true, requestContext: nil, initializationError: nil
       ),
@@ -98,6 +100,10 @@ struct UITestApp: App {
           walletAvailable: true, walletComingSoon: true, serverOffer: { .unknown },
           connectWallet: { false }, markCompleted: {}
         ))
+      } else if scenario.hasPrefix("setup-sign-in-") {
+        SetupSignInStep(connection: sureConnection, providers: [.apple, .google],
+          leading: .back({}), showOtherWays: {}, showSignUp: {})
+          .preferredColorScheme(scenario.hasSuffix("dark") ? .dark : .light)
       } else if scenario.hasPrefix("setup-step-") {
         FixtureSetup(step: String(scenario.dropFirst("setup-step-".count)),
           subscriptionAccess: subscriptionAccess, connection: sureConnection)
