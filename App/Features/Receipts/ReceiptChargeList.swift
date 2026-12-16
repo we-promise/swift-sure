@@ -26,6 +26,26 @@ struct ReceiptChargeList: Hashable {
     return charges.map { ($0, distance($0.date)) }.sorted { $0.1 < $1.1 }.map(\.0)
   }
 
+  struct Day: Identifiable {
+    let id: LocalDate
+    var charges: [FinanceTransaction]
+  }
+
+  /// Keep the order of the first charge on each day, including proximity order.
+  static func days(_ charges: [FinanceTransaction]) -> [Day] {
+    var index: [LocalDate: Int] = [:]
+    var groups: [Day] = []
+    for charge in charges {
+      if let position = index[charge.date] {
+        groups[position].charges.append(charge)
+      } else {
+        index[charge.date] = groups.count
+        groups.append(Day(id: charge.date, charges: [charge]))
+      }
+    }
+    return groups
+  }
+
   var isFiltered: Bool { accountID != nil || !search.isEmpty }
 
   /// Formatting dates and amounts for a long history should not block typing.

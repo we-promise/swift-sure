@@ -136,6 +136,30 @@ struct ReceiptTests {
     #expect(ReceiptChargeList.nearest([earlier, later], to: saved, calendar: calendar) == [earlier, later])
   }
 
+  @Test func transactionGroupsPreserveProximityAndAccountOrder() throws {
+    let closest = try expense()
+    var otherDay = try expense()
+    otherDay.date = try LocalDate(year: 2026, month: 12, day: 14)
+    let sameDay = try expense()
+    let groups = ReceiptChargeList.days([closest, otherDay, sameDay])
+    #expect(groups.map(\.id) == [closest.date, otherDay.date])
+    #expect(groups.first?.charges == [closest, sameDay])
+    #expect(groups.last?.charges == [otherDay])
+    #expect(ReceiptChargeList.days([]).isEmpty)
+  }
+
+  @Test func unmatchedAgeCountsLocalDaysAcrossDaylightSavingTime() throws {
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = try #require(TimeZone(identifier: "America/Los_Angeles"))
+    let saved = try #require(ISO8601DateFormatter().date(from: "2024-03-10T08:30:00Z"))
+    let nextDay = try #require(ISO8601DateFormatter().date(from: "2024-03-11T07:01:00Z"))
+    let receipt = Receipt(id: "ticket", savedAt: saved, pages: 1, isPDF: false)
+    let row = ReceiptInbox.Row(receipt, review: ReceiptReview())
+    #expect(row.daysSinceCapture(on: saved, calendar: calendar) == 0)
+    #expect(row.daysSinceCapture(on: nextDay, calendar: calendar) == 1)
+    #expect(row.daysSinceCapture(on: date, calendar: calendar) == 0)
+  }
+
   @Test func chargeSearchCombinesAccountWithMerchantDateAndAmount() async throws {
     var first = try expense()
     first.detail.accountName = "Checking"
@@ -242,7 +266,7 @@ struct ReceiptTests {
     await store.review.load(store.receipts, store: store, activity: activity)
     let receipt = try #require(store.inbox.first)
     #expect(store.reviewCount == 1)
-    #expect(ReceiptInbox.Row(receipt, review: store.review).multiple)
+    #expect(ReceiptInbox.Row(receipt, review: store.review).matchCount == 2)
     #expect(store.review.currentLink(for: first, activity: activity) == activity.link(for: first))
     var changed = first
     changed.merchant = "Different shop"

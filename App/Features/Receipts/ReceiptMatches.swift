@@ -29,7 +29,7 @@ struct ReceiptMatches: View {
         } else if suggestions.count > 1 {
           alternatives
         } else if let charge = suggestions.first {
-          SectionHeading("Suggested match")
+          heading("Suggested match", explanation: "The merchant and amount appear on the receipt.")
           ReceiptChargeRow(charge: charge).rowGroup()
         } else {
           Text(failed
@@ -43,7 +43,8 @@ struct ReceiptMatches: View {
             Button("Confirm match") {
               if let choice, let link = review.currentLink(for: choice, activity: activity) { confirm(link) }
             }
-            .buttonStyle(SheetButtonStyle(fill: SureTheme.primary, ink: SureTheme.onPrimary))
+            .buttonStyle(SheetButtonStyle(fill: SureTheme.primary, ink: SureTheme.onPrimary,
+                                          disabledColors: (SureTheme.track, SureTheme.muted)))
             .disabled(choice.flatMap { review.currentLink(for: $0, activity: activity) } == nil)
             Button("Find another transaction") { picker = .all }
               .font(SureTheme.smallStrong)
@@ -69,35 +70,45 @@ struct ReceiptMatches: View {
     }
   }
 
+  private func heading(_ title: LocalizedStringKey, explanation: LocalizedStringKey) -> some View {
+    VStack(alignment: .leading, spacing: 4) {
+      SectionHeading(title)
+      Text(explanation).font(SureTheme.small).foregroundStyle(SureTheme.muted)
+        .padding(.horizontal, 4)
+    }
+  }
+
   private var alternatives: some View {
-    VStack(alignment: .leading, spacing: 10) {
-      SectionHeading(title: "Possible matches") {
-        if suggestions.count > previewLimit {
-          Button { picker = .suggested } label: {
-            HStack(spacing: 4) {
-              Text("See all \(suggestions.count)").font(SureTheme.smallStrong)
-              DisclosureChevron()
-            }
-            .foregroundStyle(SureTheme.text)
-            .frame(minHeight: 44)
-          }
-        }
-      }
+    VStack(alignment: .leading, spacing: 12) {
+      heading("\(suggestions.count) possible matches", explanation: "Choose the charge. Closest dates appear first.")
       VStack(spacing: 0) {
         ForEach(suggestions.prefix(previewLimit)) { charge in
-          if charge.id != suggestions.first?.id { RowRule(inset: .text) }
+          if charge.id != suggestions.first?.id { RowRule(inset: .tile) }
           Button { selected = charge } label: {
-            ReceiptChargeRow(charge: charge, comparing: printed?.merchant, selected: selected == charge)
+            ReceiptChargeRow(charge: charge, layout: .comparison(printed?.merchant, receipt.savedAt),
+                             selected: selected == charge)
           }
           .buttonStyle(RowButtonStyle())
           .accessibilityAddTraits(selected == charge ? .isSelected : [])
           .accessibilityIdentifier("receipt-suggestion")
         }
+        if suggestions.count > previewLimit {
+          RowRule(inset: .text)
+          Button { picker = .suggested } label: {
+            HStack {
+              Text("See all \(suggestions.count) matches").font(SureTheme.smallStrong)
+              Spacer()
+              DisclosureChevron()
+            }
+            .padding(.horizontal, 16)
+            .frame(minHeight: 48)
+            .foregroundStyle(SureTheme.text)
+            .contentShape(.rect)
+          }
+          .buttonStyle(RowButtonStyle())
+        }
       }
       .rowGroup()
-      Text("Closest to the date you saved the receipt.")
-        .font(SureTheme.small).foregroundStyle(SureTheme.muted)
-        .padding(.horizontal, 4)
     }
   }
 }

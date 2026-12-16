@@ -200,14 +200,9 @@ struct UITestApp: App {
         .environment(\.hidesAmounts, scenario == "receipts-private")
         .environment(\.receiptStore, receiptStore)
         .environment(\.transactionEditing, receiptEditing)
+        .environment(\.receiptAccountKinds, FixtureActivity.accountKinds)
         .environment(\.receiptActivity, receiptEditing == nil ? nil : ReceiptActivity(connectionID: "fixture") {
-          guard scenario == "receipts-library" else { return FixtureActivity.transactions }
-          return FixtureActivity.transactions.map { transaction in
-            var copy = transaction
-            copy.detail.source = .sure
-            copy.detail.accountName = "Sure Checking"
-            return copy
-          } + FixtureActivity.repeatedPurchases
+          scenario == "receipts-library" ? FixtureActivity.receiptExpenses : FixtureActivity.transactions
         })
         .sheet(isPresented: $showsSyncDetails) {
           SyncStatusSheet(status: finance.syncStatus, retry: { await finance.refresh() }, fix: { _ in })

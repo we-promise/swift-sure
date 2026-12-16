@@ -4,6 +4,7 @@ import SwiftUI
 extension EnvironmentValues {
   @Entry var receiptStore: ReceiptStore?
   @Entry var receiptActivity: ReceiptActivity?
+  @Entry var receiptAccountKinds: [UUID: AccountKind] = [:]
 }
 
 /// Only a one-way reference survives in the local document. A new connection
@@ -28,6 +29,7 @@ struct ReceiptActivity {
 final class ReceiptStore {
   private let storage: any ReceiptStorage
   private let now: () -> Date
+  var currentDate: Date { now() }
   let reader: any ReceiptReading
 
   private(set) var receipts: [Receipt] = []

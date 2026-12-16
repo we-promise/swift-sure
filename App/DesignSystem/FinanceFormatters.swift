@@ -79,6 +79,11 @@ enum FinanceFormatters {
       .formatted(.dateTime.weekday(.wide).month(.abbreviated).day())
   }
 
+  static func shortDayHeading(_ localDate: LocalDate) -> String {
+    displayDate(localDate, calendar: .autoupdatingCurrent)
+      .formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day())
+  }
+
   /// A date written out, e.g. "Thursday, December 4, 2026".
   static func longDate(_ localDate: LocalDate) -> String {
     displayDate(localDate, calendar: .autoupdatingCurrent)

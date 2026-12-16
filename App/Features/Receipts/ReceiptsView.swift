@@ -81,9 +81,9 @@ struct ReceiptRows: View {
   let store: ReceiptStore
   let rows: [ReceiptInbox.Row]
   var filter: ReceiptInbox.Filter = .all
-  @Environment(\.accountNames) private var accountNames
 
   var body: some View {
+    let today = store.currentDate
     LazyVStack(spacing: 0) {
       ForEach(rows) { row in
         VStack(spacing: 0) {
@@ -99,8 +99,8 @@ struct ReceiptRows: View {
                 .accessibilityHidden(true)
               NameAmount {
                 VStack(alignment: .leading, spacing: 3) {
-                  Text(row.title).font(SureTheme.body).foregroundStyle(SureTheme.text)
-                  subtitle(row)
+                  Text(row.title).font(SureTheme.bodyStrong).foregroundStyle(SureTheme.text)
+                  ReceiptRowSubtitle(row: row, filter: filter, today: today)
                 }
               } amount: {
                 if let total = row.total {
@@ -120,27 +120,5 @@ struct ReceiptRows: View {
       }
     }
     .rowGroup()
-  }
-
-  private func subtitle(_ row: ReceiptInbox.Row) -> some View {
-    let date = row.receipt.savedAt.formatted(.dateTime.month().day().year())
-    let description: Text
-    if row.failed {
-      description = Text("Could not read")
-    } else if row.checking {
-      description = Text("Checking")
-    } else if filter != .all, let charge = row.transaction,
-              let account = charge.detail.accountName ?? accountNames[charge.accountID] {
-      description = Text(account)
-    } else if row.multiple {
-      description = Text("Multiple matches")
-    } else {
-      description = Text(row.status.title)
-    }
-    return (Text(date + " · ") + description
-      .font(row.status == .review ? SureTheme.smallStrong : SureTheme.small)
-      .foregroundColor(row.status == .review ? SureTheme.positive : SureTheme.muted))
-      .font(SureTheme.small)
-      .foregroundStyle(SureTheme.muted)
   }
 }

@@ -10,15 +10,25 @@ struct ReceiptChargePicker: View {
   @State var list: ReceiptChargeList
   @State private var filtered: (query: ReceiptChargeList, rows: [FinanceTransaction])?
   @State private var names: [UUID: String] = [:]
+  @Environment(\.receiptStore) private var store
+  @Environment(\.calendar) private var calendar
   @Environment(\.dismiss) private var dismiss
   @Environment(\.accountNames) private var accountNames
 
   var body: some View {
     NavigationStack {
       VStack(spacing: 0) {
-        ReceiptSummary(receipt: receipt, printed: printed)
-          .padding(.horizontal, 4)
-          .padding(.vertical, 12)
+        HStack(spacing: 12) {
+          if let store {
+            ReceiptImage(store: store, receipt: receipt, pixels: 150)
+              .frame(width: 36, height: 46)
+              .clipShape(.rect(cornerRadius: 4))
+              .accessibilityHidden(true)
+          }
+          ReceiptSummary(receipt: receipt, printed: printed, compact: true)
+        }
+        .padding(.horizontal, 4)
+        .padding(.vertical, 12)
         if !suggestions.isEmpty {
           Picker("Transactions", selection: $list.scope) {
             Text("Suggested").tag(ReceiptChargeList.Scope.suggested)
@@ -90,25 +100,41 @@ struct ReceiptChargePicker: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.top, 16)
     } else {
-      LazyVStack(spacing: 0) {
-        ForEach(results) { charge in
-          VStack(spacing: 0) {
-            if charge.id != results.first?.id { RowRule(inset: .text) }
-            Button {
-              choose(charge)
-              dismiss()
-            } label: {
-              ReceiptChargeRow(charge: charge, comparing: list.scope == .suggested ? printed?.merchant : nil,
-                               selected: selected == charge)
+      LazyVStack(alignment: .leading, spacing: SureTheme.gap) {
+        ForEach(ReceiptChargeList.days(results)) { day in
+          let sameYear = day.id.year == calendar.component(.year, from: receipt.savedAt)
+          VStack(alignment: .leading, spacing: 8) {
+            Text(sameYear ? FinanceFormatters.dayHeading(day.id) : FinanceFormatters.longDate(day.id))
+              .font(SureTheme.smallStrong).foregroundStyle(SureTheme.muted)
+              .padding(.horizontal, 4)
+              .accessibilityAddTraits(.isHeader)
+            LazyVStack(spacing: 0) {
+              ForEach(day.charges) { charge in
+                VStack(spacing: 0) {
+                  if charge.id != day.charges.first?.id { RowRule(inset: .tile) }
+                  choice(charge)
+                }
+              }
             }
-            .buttonStyle(RowButtonStyle())
-            .accessibilityAddTraits(selected == charge ? .isSelected : [])
-            .accessibilityIdentifier("receipt-picker-charge")
+            .rowGroup()
           }
         }
       }
-      .rowGroup()
+      .padding(.bottom, SureTheme.gap)
     }
+  }
+
+  private func choice(_ charge: FinanceTransaction) -> some View {
+    Button {
+      choose(charge)
+      dismiss()
+    } label: {
+      ReceiptChargeRow(charge: charge, layout: .day(list.scope == .suggested ? printed?.merchant : nil),
+                       selected: selected == charge)
+    }
+    .buttonStyle(RowButtonStyle())
+    .accessibilityAddTraits(selected == charge ? .isSelected : [])
+    .accessibilityIdentifier("receipt-picker-charge")
   }
 
   private var accountMenu: some View {
@@ -129,47 +155,5 @@ struct ReceiptChargePicker: View {
       .foregroundStyle(SureTheme.text)
     }
     .accessibilityIdentifier("receipt-account")
-  }
-}
-
-struct ReceiptChargeRow: View {
-  let charge: FinanceTransaction
-  var comparing: String?
-  var selected: Bool?
-  @Environment(\.accountNames) private var accountNames
-
-  var body: some View {
-    let date = FinanceFormatters.fullDate(charge.date)
-    let sameMerchant = comparing?.localizedCaseInsensitiveCompare(charge.merchant) == .orderedSame
-    let account = charge.detail.accountName ?? accountNames[charge.accountID]
-    HStack(spacing: 12) {
-      if let selected {
-        Image(systemName: selected ? "checkmark.circle.fill" : "circle")
-          .font(.system(size: 22))
-          .foregroundStyle(selected ? SureTheme.primary : SureTheme.muted)
-          .accessibilityHidden(true)
-      }
-      NameAmount {
-        VStack(alignment: .leading, spacing: 3) {
-          Text(sameMerchant ? date : charge.merchant)
-            .font(SureTheme.bodyStrong)
-            .foregroundStyle(SureTheme.text)
-          let details = [account, sameMerchant ? nil : date, charge.detail.isPending ? String(localized: "Pending") : nil]
-            .compactMap { $0 }.joined(separator: " · ")
-          if !details.isEmpty {
-            Text(details).font(SureTheme.small).foregroundStyle(SureTheme.muted)
-          }
-          if let statement = charge.detail.statementDescription, !statement.isEmpty, statement != charge.merchant {
-            PrivateProse(statement, font: SureTheme.small, color: SureTheme.muted)
-          }
-        }
-      } amount: {
-        Text(charge.displayAmount).font(SureTheme.bodyStrong).foregroundStyle(SureTheme.text)
-      }
-    }
-    .padding(.horizontal, 16)
-    .padding(.vertical, 13)
-    .contentShape(.rect)
-    .accessibilityElement(children: .combine)
   }
 }

@@ -50,13 +50,18 @@ Hide amounts covers each receipt image and any suggested amounts.
 More opens All. All and Filed show the most recently saved receipt first.
 Review and Unmatched show the oldest first. Each filter keeps its own sort order while the screen stays open.
 Use Search for the merchant, amount or date. Use the calendar for a year or month.
-Dates refer to when you saved the receipt. Amounts sort by their printed value without currency conversion.
+Search, date filters and sorting use the date you saved the receipt.
+Amounts sort by their printed value without currency conversion.
 Receipts with missing fields come last when you sort by those fields.
 
 Sure compares open receipts with downloaded expenses when the app starts, after a capture and when downloaded transactions change.
 Only receipts with suggestions count toward the badge on More.
 The Activity row opens Review. Each receipt counts once, even if several charges match.
-Unmatched holds receipts without a suggestion. Filed holds linked receipts and those you filed without a link.
+All shows Review for one suggestion and the match count for several.
+Review shows the suggested account or the match count.
+Unmatched shows how many days passed since you saved each receipt.
+Filed shows the transaction date and account for a linked receipt.
+If the transaction is unavailable, Filed shows Linked. If you filed the receipt without a transaction, Filed shows No link.
 
 Sure keeps recognized text in memory while it compares expenses.
 When you file a receipt or dismiss suggestions, the protected record can also keep the printed merchant and total.
@@ -75,6 +80,7 @@ Sure shows up to three charges closest to the date you saved the receipt.
 That date controls the order only. Sure never selects one of several suggestions for you.
 
 Use See all to compare every suggestion. Use Find another transaction to browse all downloaded expenses.
+The list groups charges by transaction date. The account icon shows the account type when Sure knows it.
 Filter by account or search by merchant, account, date or amount.
 The receipt stays visible above the list. Choose a transaction to return to the receipt before you confirm the match.
 

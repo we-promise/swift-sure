@@ -36,7 +36,11 @@ actor FixtureReceipts: ReceiptStorage, ReceiptReading {
       let saved = date.addingTimeInterval(-Double(index) * 43_200)
       var receipt = Receipt(id: id, savedAt: saved, pages: 1, isPDF: false)
       if index >= 15 || [3, 6, 8].contains(index) {
-        receipt.filing = .filed
+        if index == 3, let link = ReceiptActivity(connectionID: "fixture", downloaded: { [] }).link(for: FixtureActivity.filedPurchase) {
+          receipt.filing = link
+        } else {
+          receipt.filing = .filed
+        }
         receipt.printed = evidence[image].map(ReceiptPrint.init)
       }
       records.append(receipt)
@@ -51,10 +55,19 @@ actor FixtureReceipts: ReceiptStorage, ReceiptReading {
     UIGraphicsImageRenderer(size: CGSize(width: 270, height: 350)).pngData { context in
       UIColor.white.setFill()
       context.fill(CGRect(x: 0, y: 0, width: 270, height: 350))
-      let body = "\(merchant)\n\n--------------------\n\nPurchase    \(price)\n\n--------------------\nTOTAL       \(price)\n\nThank you!"
-      (body as NSString).draw(at: CGPoint(x: 20, y: 30), withAttributes: [
-        .font: UIFont.monospacedSystemFont(ofSize: 17, weight: .medium), .foregroundColor: UIColor.black
+      let center = NSMutableParagraphStyle()
+      center.alignment = .center
+      (merchant as NSString).draw(in: CGRect(x: 5, y: 25, width: 260, height: 30), withAttributes: [
+        .font: UIFont.systemFont(ofSize: 22, weight: .bold), .foregroundColor: UIColor.darkGray, .paragraphStyle: center
       ])
+      let body = "--------------------\n\nPurchase    \(price)\n\n--------------------\nTOTAL       \(price)\n\n     Thank you!"
+      (body as NSString).draw(at: CGPoint(x: 20, y: 69), withAttributes: [
+        .font: UIFont.monospacedSystemFont(ofSize: 18, weight: .medium), .foregroundColor: UIColor.black
+      ])
+      UIColor.black.setFill()
+      for x in stride(from: 40, to: 230, by: 8) {
+        context.fill(CGRect(x: x, y: 282, width: 2 + x % 5, height: 36))
+      }
     }
   }
 

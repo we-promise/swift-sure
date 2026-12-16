@@ -33,7 +33,7 @@ struct ReceiptInbox: Hashable {
     let status: Filter
     let transaction: FinanceTransaction?
     let printed: ReceiptPrint?
-    let multiple: Bool
+    let matchCount: Int
     let failed: Bool
     let checking: Bool
     var id: Receipt.ID { receipt.id }
@@ -46,13 +46,13 @@ struct ReceiptInbox: Hashable {
       self.receipt = receipt
       printed = review.printed[receipt.id] ?? receipt.printed
       let suggestions = review.matches[receipt.id]
-      multiple = (suggestions?.count ?? 0) > 1
+      matchCount = suggestions?.count ?? 0
       failed = review.failures.contains(receipt.id)
       checking = receipt.filing == .inbox && suggestions == nil && !failed
       switch receipt.filing {
       case .inbox:
         status = suggestions?.isEmpty == false ? .review : .unmatched
-        transaction = multiple ? nil : suggestions?.first
+        transaction = matchCount == 1 ? suggestions?.first : nil
       case .linked(let key):
         status = .filed
         transaction = review.linked[key]
@@ -64,8 +64,14 @@ struct ReceiptInbox: Hashable {
 
     var title: String {
       if let merchant { return merchant }
-      if multiple { return String(localized: "Multiple possible charges") }
+      if matchCount > 1 { return String(localized: "Multiple possible charges") }
       return receipt.isPDF ? String(localized: "PDF receipt") : String(localized: "Photo receipt")
+    }
+
+    func daysSinceCapture(on date: Date, calendar: Calendar) -> Int {
+      let start = calendar.startOfDay(for: receipt.savedAt)
+      let end = calendar.startOfDay(for: date)
+      return max(0, calendar.dateComponents([.day], from: start, to: end).day ?? 0)
     }
 
     func contains(_ term: String) -> Bool {

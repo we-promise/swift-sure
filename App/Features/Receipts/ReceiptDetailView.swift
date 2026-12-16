@@ -125,13 +125,13 @@ struct ReceiptDetailView: View {
         .navigationTitle("Original receipt")
         .navigationBarTitleDisplayMode(.inline)
       } label: {
-        HStack(spacing: 14) {
+        HStack(spacing: 16) {
           ReceiptImage(store: store, receipt: receipt, pixels: 400)
-            .frame(width: 62, height: 82)
+            .frame(width: 72, height: 98)
             .clipShape(.rect(cornerRadius: 5))
             .overlay(RoundedRectangle(cornerRadius: 5).stroke(SureTheme.rule))
             .accessibilityHidden(true)
-          VStack(alignment: .leading, spacing: 10) {
+          VStack(alignment: .leading, spacing: 8) {
             ReceiptSummary(receipt: receipt, printed: printed)
             HStack(spacing: 5) {
               Text("View original").font(SureTheme.smallStrong).foregroundStyle(SureTheme.text)
@@ -173,20 +173,46 @@ struct ReceiptSummary: View {
   let receipt: Receipt
   let printed: ReceiptPrint?
 
+  var compact = false
+
   var body: some View {
-    NameAmount(alignment: .firstTextBaseline) {
-      VStack(alignment: .leading, spacing: 4) {
-        Text(printed?.merchant ?? (receipt.isPDF ? String(localized: "PDF receipt") : String(localized: "Photo receipt")))
-          .font(SureTheme.bodyStrong).foregroundStyle(SureTheme.text)
-        Text("Saved \(receipt.savedAt.formatted(date: .abbreviated, time: .omitted))")
-          .font(SureTheme.small).foregroundStyle(SureTheme.muted)
-      }
-    } amount: {
-      if let total = printed?.total {
-        Text(total).font(SureTheme.bodyStrong).foregroundStyle(SureTheme.text)
-          .accessibilityLabel("Receipt total \(total)")
+    Group {
+      if compact {
+        NameAmount {
+          VStack(alignment: .leading, spacing: 3) {
+            merchant
+            saved
+          }
+        } amount: {
+          total.font(SureTheme.bodyStrong)
+        }
+      } else {
+        VStack(alignment: .leading, spacing: 3) {
+          merchant
+          total.font(SureTheme.figure).lineLimit(1).minimumScaleFactor(0.6).amountPrivacy()
+          saved
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
       }
     }
+    .foregroundStyle(SureTheme.text)
     .accessibilityElement(children: .combine)
+  }
+
+  private var merchant: some View {
+    Text(printed?.merchant ?? (receipt.isPDF ? String(localized: "PDF receipt") : String(localized: "Photo receipt")))
+      .font(SureTheme.bodyStrong)
+  }
+
+  private var saved: some View {
+    Text("Saved \(receipt.savedAt.formatted(date: .abbreviated, time: .omitted))")
+      .font(SureTheme.small).foregroundStyle(SureTheme.muted)
+  }
+
+  @ViewBuilder
+  private var total: some View {
+    if let total = printed?.total {
+      Text(total).accessibilityLabel("Receipt total \(total)")
+    }
   }
 }

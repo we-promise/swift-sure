@@ -42,6 +42,12 @@ enum SureTheme {
   static let negative = Color(light: 0xC41C29, dark: 0xE5566F)
   static let warning = Color(light: 0x92400E, dark: 0xD9A441)
 
+  static let receiptReview = Color(light: 0x155B9B, dark: 0x9DCBFF)
+  static let receiptReviewFill = Color(light: 0xE6F1FF, dark: 0x122E4C)
+  static let receiptChoiceFill = Color(light: 0xFFF0D4, dark: 0x39260C)
+  static let bankTile = Color(light: 0x176658, dark: 0x216F62)
+  static let creditTile = Color(light: 0x324E9B, dark: 0x405FAC)
+
   // MARK: Measurements
 
   static let cardRadius: CGFloat = 20

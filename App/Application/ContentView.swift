@@ -185,6 +185,8 @@ struct ContentView: View {
   // coming. Accounts has no tab; Home and More both lead to it.
   private var appTabs: some View {
     tabs.environment(\.accountNames, accountNames)
+      .environment(\.receiptAccountKinds, Dictionary(financeData.accounts.map { ($0.id, $0.kind) },
+                                                    uniquingKeysWith: { first, _ in first }))
       // Transactions are changed, and bills kept, on a Sure server only.
       .environment(\.transactionEditing, connection.connectedServerURL == nil ? nil : transactionEditing)
       .environment(\.billsStore, connection.connectedServerURL == nil ? nil : bills)
