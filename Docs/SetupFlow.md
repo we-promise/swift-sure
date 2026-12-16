@@ -136,6 +136,10 @@ is charged. That line is waiting on Jason.
 `setup-step-subscribe`, `-server`, `-sign-in`, `-code`, `-wallet`, `-alerts`,
 `setup-import`, `setup-import-done` and `setup-sky-*`.
 
+The `setup-sign-in-light` and `setup-sign-in-dark` scenarios check
+accessibility and verify that Next on the email keyboard moves input to the
+password field in setup.
+
 The UI tests use a 360-point viewport for `setup-import-short` and
 `setup-import-done-wallet-failed-short`. They scroll to the action during
 import and after a Wallet failure.
@@ -144,9 +148,8 @@ import and after a Wallet failure.
 
 - Quitting after signing in but before the end does not come back to the
   Wallet and Alerts steps: a signed-in launch goes straight to the app.
-- The old `SignInView` sheet is no longer reached by the app, but the UI
-  host's sign-in tests still cover it. Move those tests to setup's sign-in
-  step, then remove the sheet.
+- The old `SignInView` sheet is no longer reached by the app. Move the
+  remaining UI tests for the sheet to setup, then remove the sheet.
 - An account that must finish SSO onboarding still sees the old
   `SSOOnboardingHandoffView` inside setup.
 - Setup uses English text only.
