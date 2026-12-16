@@ -3,9 +3,12 @@ import Foundation
 /// Text can suggest an expense, never set an amount or choose a link.
 /// Keep ties for review. A numeric substring alone is not a match.
 struct ReceiptEvidence: Sendable {
+  enum Source: Sendable { case vision, visionAndModel }
+
   let text: String
   var merchant: String?
   var total: String?
+  var source: Source?
 
   func suggestions(in expenses: [FinanceTransaction]) async -> [FinanceTransaction] {
     expenses.filter(suggests)

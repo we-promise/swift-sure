@@ -21,6 +21,9 @@ struct ReceiptDetailView: View {
         VStack(alignment: .leading, spacing: SureTheme.gap) {
           if let error { Notice(error) }
           original(receipt, printed: printed)
+          if let source = review.source(for: id) {
+            ReceiptReadingLabel(source: source).padding(.horizontal, 4)
+          }
           if receipt.filing == .inbox {
             if let activity {
               ReceiptMatches(receipt: receipt, printed: printed, activity: activity, review: review,

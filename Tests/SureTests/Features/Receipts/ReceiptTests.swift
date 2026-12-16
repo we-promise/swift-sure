@@ -99,6 +99,47 @@ struct ReceiptTests {
     #expect(first.link(for: transaction) == nil)
   }
 
+  @Test func modelGetsBothEndsOfLongReceiptsAndCanPickTheMerchant() async throws {
+    let text = "Welcome\nNorth Park\n" + String(repeating: "Item $1.00\n", count: 500) + "GRAND TOTAL: $48.26"
+    let result = try await ReceiptReader.recognized(text) { input in
+      #expect(input.count <= 3_000)
+      #expect(input.hasPrefix("Welcome\nNorth Park"))
+      #expect(input.hasSuffix("GRAND TOTAL: $48.26"))
+      return ("North Park", "$48.26")
+    }
+    #expect(result.source == .visionAndModel)
+    #expect(ReceiptPrint(evidence: result).merchant == "North Park")
+    #expect(ReceiptPrint(evidence: result).total == "$48.26")
+    let charge = try expense()
+    #expect(result.suggests(charge))
+  }
+
+  @Test func visionKeepsTheFinalTotalWhenTheModelFailsOrReturnsUnsupportedFields() async throws {
+    let text = "North Park\nSubtotal $48.26\nTax $3.74\nAmount Paid:\n$52.00"
+    let unavailable = try await ReceiptReader.recognized(text) { _ in nil }
+    let failed = try await ReceiptReader.recognized(text) { _ in throw ReceiptFailure.readFailed }
+    let invented = try await ReceiptReader.recognized(text) { _ in ("Other Store", "$48.26") }
+    let charge = try expense()
+    for result in [unavailable, failed, invented] {
+      #expect(result.source == .vision)
+      #expect(ReceiptPrint(evidence: result).merchant == "North Park")
+      #expect(result.total == "$52.00")
+      #expect(result.suggests(charge) == false)
+    }
+  }
+
+  @Test func readingRejectsEmptyTextAndPropagatesCancellation() async {
+    await #expect(throws: ReceiptFailure.readFailed) {
+      try await ReceiptReader.recognized(" \n ") { _ in
+        Issue.record("An empty receipt reached the model.")
+        return nil
+      }
+    }
+    await #expect(throws: CancellationError.self) {
+      try await ReceiptReader.recognized("North Park") { _ in throw CancellationError() }
+    }
+  }
+
   @Test func suggestionsRequireBothCluesAndPreserveTies() throws {
     let first = try expense()
     var other = first

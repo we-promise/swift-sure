@@ -11,9 +11,11 @@ final class ReceiptReview {
   private(set) var failures: Set<Receipt.ID> = []
   private(set) var printed: [Receipt.ID: ReceiptPrint] = [:]
   private(set) var linked: [String: FinanceTransaction] = [:]
-  @ObservationIgnored private var evidence: [Receipt.ID: ReceiptEvidence] = [:]
+  private var evidence: [Receipt.ID: ReceiptEvidence] = [:]
   private var identity: String?
   private var generation = 0
+
+  func source(for id: Receipt.ID) -> ReceiptEvidence.Source? { evidence[id]?.source }
 
   /// A refresh can replace a charge or switch connections while the picker is open.
   func currentLink(for charge: FinanceTransaction, activity: ReceiptActivity) -> Receipt.Filing? {

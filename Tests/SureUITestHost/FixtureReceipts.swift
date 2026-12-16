@@ -1,11 +1,12 @@
 import SwiftUI
 
-/// A receipt and its text live in memory. No camera, real model or disk
-/// library is needed to exercise review and filing.
+/// Samples live in memory. Only the live preview supplies storage for real
+/// scans and imports. Never send generated samples through the device model.
 actor FixtureReceipts: ReceiptStorage, ReceiptReading {
   private var originals: [String: Data]
   private var items: [Receipt]
   private let reader = ReceiptReader()
+  private let captures: ReceiptFiles?
   private var scanned: Set<Data> = []
   var nextNumber: Int { scanned.count + 1 }
 
@@ -13,7 +14,8 @@ actor FixtureReceipts: ReceiptStorage, ReceiptReading {
 
   private let samples: [Data: ReceiptEvidence]
 
-  init(date: Date, large: Bool = false) {
+  init(date: Date, large: Bool = false, captures: ReceiptFiles? = nil) {
+    self.captures = captures
     let catalog = [
       ("Blue Bottle Coffee", "$6.50"), ("North Park Deli", "$18.40"), ("Whole Foods", "$84.12"),
       ("Target", "$32.67"), ("Trader Joe’s", "$56.43"), ("Shell", "$47.80"),
@@ -71,14 +73,19 @@ actor FixtureReceipts: ReceiptStorage, ReceiptReading {
     }
   }
 
-  func list() -> [Receipt] { items }
-
-  func original(for receipt: Receipt) throws -> Data {
-    guard let bytes = originals[receipt.id] else { throw ReceiptFailure.readFailed }
-    return bytes
+  func list() async throws -> [Receipt] {
+    guard let captures else { return items }
+    return try await captures.list() + items
   }
 
-  func save(_ data: Data, at date: Date) throws -> Receipt {
+  func original(for receipt: Receipt) async throws -> Data {
+    if let bytes = originals[receipt.id] { return bytes }
+    guard let captures else { throw ReceiptFailure.readFailed }
+    return try await captures.original(for: receipt)
+  }
+
+  func save(_ data: Data, at date: Date) async throws -> Receipt {
+    if let captures { return try await captures.save(data, at: date) }
     guard !originals.values.contains(data) else { throw ReceiptFailure.duplicate }
     let document = try ReceiptDocument(data)
     let item = Receipt(id: UUID().uuidString, savedAt: date, pages: document.pages, isPDF: document.isPDF)
@@ -87,11 +94,13 @@ actor FixtureReceipts: ReceiptStorage, ReceiptReading {
     return item
   }
 
-  func update(_ receipt: Receipt) {
+  func update(_ receipt: Receipt) async throws {
+    if let captures, originals[receipt.id] == nil { return try await captures.update(receipt) }
     items = items.map { $0.id == receipt.id ? receipt : $0 }
   }
 
-  func delete(_ receipt: Receipt) {
+  func delete(_ receipt: Receipt) async throws {
+    if let captures, originals[receipt.id] == nil { return try await captures.delete(receipt) }
     originals[receipt.id] = nil
     items.removeAll { $0.id == receipt.id }
   }
@@ -101,8 +110,10 @@ actor FixtureReceipts: ReceiptStorage, ReceiptReading {
     try await reader.preview(data, page: page, pixels: pixels)
   }
 
-  func evidence(_ data: Data) -> ReceiptEvidence {
-    samples[data] ?? ReceiptEvidence(text: scanned.contains(data) ? "Blue Bottle Coffee\nTOTAL $6.50" : "")
+  func evidence(_ data: Data) async throws -> ReceiptEvidence {
+    if let sample = samples[data] { return sample }
+    if captures != nil { return try await reader.evidence(data) }
+    return ReceiptEvidence(text: scanned.contains(data) ? "Blue Bottle Coffee\nTOTAL $6.50" : "")
   }
 }
 

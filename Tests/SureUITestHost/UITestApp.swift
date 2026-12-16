@@ -2,8 +2,8 @@ import SwiftUI
 import Observation
 import SureKit
 
-/// This separate executable uses production views with memory-only fixtures.
-/// It has no production composition root, entitlements, SDK startup, or services.
+/// UI tests use in-memory fixtures. The receipts-live preview opts into the
+/// device scanner and a protected local library, with no real server or SDKs.
 @main
 struct UITestApp: App {
   private let scenario: String
@@ -34,8 +34,14 @@ struct UITestApp: App {
     let scenario = ProcessInfo.processInfo.environment["SURE_SCENARIO"]
       ?? UserDefaults.standard.string(forKey: "SURE_SCENARIO") ?? "onboarding"
     self.scenario = scenario
-    let receipts = scenario.hasPrefix("receipts") ? FixtureReceipts(date: FixtureClient.date, large: scenario == "receipts-library") : nil
-    receiptStore = receipts.map { ReceiptStore(storage: $0, reader: $0, now: { FixtureClient.date }) }
+    let live = scenario == "receipts-live"
+    let captures = live ? ReceiptFiles(directory: URL.applicationSupportDirectory.appending(path: "preview.receipts")) : nil
+    let receipts = scenario.hasPrefix("receipts") ? FixtureReceipts(
+      date: FixtureClient.date, large: live || scenario == "receipts-library", captures: captures
+    ) : nil
+    receiptStore = receipts.map {
+      ReceiptStore(storage: $0, reader: $0, now: { live ? .now : FixtureClient.date })
+    }
     let preferences = UserDefaults(suiteName: "am.sure.uitest-host.\(scenario)") ?? .standard
     receiptPreferences = preferences
     if ProcessInfo.processInfo.environment["RESET_LAUNCH_DESTINATION"] == "1" {
@@ -45,14 +51,14 @@ struct UITestApp: App {
     launchDestination = LaunchDestination.load(from: preferences)
     if scenario == "receipts-launch" { _receiptTab = State(initialValue: launchDestination.tab) }
     if scenario == "receipts-shortcut" { receiptLaunch.requestScan() }
-    if let receipts {
+    if let receipts, !live {
       receiptCamera = ReceiptCamera(authorize: { scenario != "receipts-unavailable" }) { finish in
         AnyView(FixtureReceiptCamera(library: receipts, finish: finish))
       }
     } else {
       receiptCamera = .live
     }
-    receiptEditing = ["receipts", "receipts-launch", "receipts-library"].contains(scenario)
+    receiptEditing = ["receipts", "receipts-launch", "receipts-library", "receipts-live"].contains(scenario)
       ? TransactionEditingStore(client: FixtureReceiptEditing(), accounts: { [] }, didChange: { _ in }) : nil
     let connection = FixtureConnection(preview: scenario == "onboarding" || scenario == "plan-setup")
     let client = FixtureClient(failFirst: scenario == "failure", syncedWallet: scenario == "wallet-synced")
@@ -202,7 +208,7 @@ struct UITestApp: App {
         .environment(\.transactionEditing, receiptEditing)
         .environment(\.receiptAccountKinds, FixtureActivity.accountKinds)
         .environment(\.receiptActivity, receiptEditing == nil ? nil : ReceiptActivity(connectionID: "fixture") {
-          scenario == "receipts-library" ? FixtureActivity.receiptExpenses : FixtureActivity.transactions
+          ["receipts-library", "receipts-live"].contains(scenario) ? FixtureActivity.receiptExpenses : FixtureActivity.transactions
         })
         .sheet(isPresented: $showsSyncDetails) {
           SyncStatusSheet(status: finance.syncStatus, retry: { await finance.refresh() }, fix: { _ in })

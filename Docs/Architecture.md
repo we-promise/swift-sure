@@ -68,8 +68,12 @@ When you file a receipt or dismiss suggestions, the protected record can also ke
 Each field comes from the document itself. The record contains no copy of the bank transaction.
 Vision reads the first and last pages on the device.
 On supported devices, Apple Foundation Models can identify the merchant and total in that text.
-The app accepts only text that appears on the receipt.
-If the model is unavailable, Sure uses the recognized text directly.
+For a long receipt, the model reads the start and end of the text.
+Sure uses only fields that also appear in the text from Vision.
+If the model cannot supply those fields, Sure uses the text from Vision alone.
+A clear printed total takes priority over subtotals and individual prices.
+The scan result and inbox detail show which tools read the receipt.
+If Vision finds no text, the original stays available for manual matching.
 
 A suggestion requires the merchant and amount of a posted expense.
 Review receipt shows the printed merchant and total when available.
@@ -91,6 +95,22 @@ Sure remembers dismissed charges by their connection and transaction hashes. A d
 Each link stores a hash of the connection and transaction identifiers on the device.
 A new connection cannot reuse the link. Returning a receipt to the inbox removes its link.
 Sure never uploads a receipt or changes a transaction through this feature. Wallet transactions remain read-only.
+
+### Test a real receipt in Sure Preview
+
+Run the Sure UI Host scheme with the launch arguments `-SURE_SCENARIO receipts-live`.
+The preview uses the device camera and the same reader as Sure.
+It saves new scans and imports under `preview.receipts/v1` in its own Application Support folder.
+The preview keeps those files across launches. Device backups can include them.
+The sample receipts reset on each launch. Only sample transactions can match.
+
+To try a single match, scan a test receipt with Whole Foods and a total of $84.12.
+To compare several charges, use Blue Bottle Coffee and $6.50.
+Open More → Receipts and select the new receipt.
+A receipt without a matching sample expense stays in Unmatched.
+
+For automated UI tests, use the original `receipts-library` scenario.
+It uses a simulated camera and keeps all receipts in memory.
 
 ## Sure server data
 

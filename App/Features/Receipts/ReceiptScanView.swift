@@ -1,7 +1,7 @@
 import AVFoundation
 import SwiftUI
 
-/// Only the camera surface changes in the UI host. It still saves through the inbox.
+/// The real scanner and the sample camera share the same capture flow.
 struct ReceiptCamera {
   typealias Finish = (Result<Data, Error>?) -> Void
   var authorize: @MainActor () async -> Bool
@@ -57,6 +57,17 @@ struct ReceiptScanView: View {
           Label("Receipt saved", systemImage: "checkmark.circle.fill")
             .font(SureTheme.title)
             .accessibilityAddTraits(.isHeader)
+          if let printed = store.review.printed[receipt.id], let source = store.review.source(for: receipt.id) {
+            ReceiptSummary(receipt: receipt, printed: printed, compact: true)
+              .multilineTextAlignment(.leading)
+              .cardSurface()
+            ReceiptReadingLabel(source: source)
+          } else if store.review.failures.contains(receipt.id) {
+            Text("Sure could not read the receipt. You can still link it manually.")
+              .font(SureTheme.small).foregroundStyle(SureTheme.muted)
+          } else if store.review.matches[receipt.id] == nil {
+            Text("Reading on this device…").font(SureTheme.small).foregroundStyle(SureTheme.muted)
+          }
           Text("Find it in More → Receipts.")
             .font(SureTheme.body)
             .foregroundStyle(SureTheme.muted)
@@ -132,5 +143,15 @@ struct ReceiptScanView: View {
         stage = .failed(ReceiptCapture.failureMessage(error))
       }
     }
+  }
+}
+
+struct ReceiptReadingLabel: View {
+  let source: ReceiptEvidence.Source
+
+  var body: some View {
+    Text(source == .visionAndModel ? "Read with Vision and Apple Intelligence" : "Read with Apple Vision")
+      .font(SureTheme.small)
+      .foregroundStyle(SureTheme.muted)
   }
 }

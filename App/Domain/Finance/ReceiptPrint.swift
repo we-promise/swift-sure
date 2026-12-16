@@ -20,11 +20,13 @@ struct ReceiptPrint: Codable, Equatable, Sendable {
     }
     // Require a printed total line even when a model picked a number.
     let totals = lines.enumerated().compactMap { index, line -> String? in
-      let pieces = line.split(maxSplits: 1) { $0.isWhitespace || $0 == ":" }
-      guard pieces.first?.lowercased() == "total" else { return nil }
-      let value = pieces.count == 2 ? String(pieces[1]) : lines.dropFirst(index + 1).first
-      guard let value = value?.trimmingCharacters(in: .whitespaces),
-            Self.amount(value) != nil else { return nil }
+      let lower = line.lowercased()
+      guard let label = ["total", "grand total", "amount paid"].first(where: { lower.hasPrefix($0) }) else { return nil }
+      let rest = line.dropFirst(label.count)
+      guard rest.first.map({ $0.isWhitespace || $0 == ":" }) ?? true else { return nil }
+      let inline = rest.drop(while: { $0.isWhitespace || $0 == ":" })
+      let value = inline.isEmpty ? lines.dropFirst(index + 1).first : String(inline)
+      guard let value, Self.amount(value) != nil else { return nil }
       return value
     }
     total = Set(totals).count == 1 ? totals.first : nil
