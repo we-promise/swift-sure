@@ -13,6 +13,12 @@ actor ServerReadCache {
   private let maximumBytes: Int
   private var epoch = 0
 
+  // Only file metadata lives in memory. Atomic replacements change the
+  // directory timestamp, so a different writer invalidates this order.
+  private typealias FileSize = (name: String, bytes: Int)
+  private var oldestFirst: [FileSize] = []
+  private var indexedAt: Date?
+
   init(directory: URL, maximumEntries: Int = 256, maximumBytes: Int = 64 * 1_024 * 1_024) {
     self.directory = directory
     self.maximumEntries = maximumEntries
@@ -27,6 +33,7 @@ actor ServerReadCache {
     let data = try Data(contentsOf: url)
     guard data.count <= maximumBytes,
           let entry = try? JSONDecoder().decode(Entry.self, from: data), entry.version == 1 else {
+      indexedAt = nil
       try? FileManager.default.removeItem(at: url)
       return nil
     }
@@ -37,8 +44,17 @@ actor ServerReadCache {
     guard lease == epoch else { throw CancellationError() }
     let data = try JSONEncoder().encode(entry)
     guard data.count <= maximumBytes else { throw DataFailure.persistence }
-    try ProtectedLocalFileWriter().write(data, to: fileURL(scope: scope, key: key))
+    let url = fileURL(scope: scope, key: key)
+    let reuseOrder = indexedAt != nil && indexedAt == directoryModificationDate()
+    // Any failure after this point forces a fresh inventory on the next write.
+    indexedAt = nil
+    try ProtectedLocalFileWriter().write(data, to: url)
+    if !reuseOrder { oldestFirst = try filesByAge() }
+    let name = url.lastPathComponent
+    oldestFirst.removeAll { $0.name == name }
+    oldestFirst.append((name, data.count))
     try prune()
+    indexedAt = directoryModificationDate()
   }
 
   /// Read-modify-write stays on this actor so simultaneous acknowledgments cannot
@@ -54,6 +70,8 @@ actor ServerReadCache {
   func removeAll() throws {
     // In-flight reads hold the previous lease and cannot recreate erased data.
     epoch &+= 1
+    oldestFirst = []
+    indexedAt = nil
     if FileManager.default.fileExists(atPath: directory.path) {
       try FileManager.default.removeItem(at: directory)
     }
@@ -89,17 +107,31 @@ actor ServerReadCache {
     return directory.appendingPathComponent(digest)
   }
 
+  private func directoryModificationDate() -> Date? {
+    let attributes = try? FileManager.default.attributesOfItem(atPath: directory.path)
+    return attributes?[.modificationDate] as? Date
+  }
+
+  private func filesByAge() throws -> [FileSize] {
+    let keys: Set<URLResourceKey> = [.fileSizeKey, .contentModificationDateKey]
+    let files = try FileManager.default.contentsOfDirectory(
+      at: directory, includingPropertiesForKeys: Array(keys)
+    )
+    return try files.map { url in
+      let values = try url.resourceValues(forKeys: keys)
+      return (file: (url.lastPathComponent, values.fileSize ?? 0), date: values.contentModificationDate ?? .distantPast)
+    }.sorted { $0.date < $1.date }.map(\.file)
+  }
+
   private func prune() throws {
-    let files = try FileManager.default.contentsOfDirectory(at: directory,
-      includingPropertiesForKeys: [.fileSizeKey, .contentModificationDateKey])
-    let entries = try files.map { url in
-      (url, try url.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey]))
-    }.sorted { ($0.1.contentModificationDate ?? .distantPast) < ($1.1.contentModificationDate ?? .distantPast) }
-    var count = entries.count
-    var bytes = entries.reduce(0) { $0 + ($1.1.fileSize ?? 0) }
-    for (url, values) in entries where count > maximumEntries || bytes > maximumBytes {
-      try FileManager.default.removeItem(at: url)
-      count -= 1; bytes -= values.fileSize ?? 0
+    var bytes = oldestFirst.reduce(0) { $0 + $1.bytes }
+    var removed = 0
+    for file in oldestFirst {
+      guard oldestFirst.count - removed > maximumEntries || bytes > maximumBytes else { break }
+      try FileManager.default.removeItem(at: directory.appendingPathComponent(file.name))
+      bytes -= file.bytes
+      removed += 1
     }
+    oldestFirst.removeFirst(removed)
   }
 }
