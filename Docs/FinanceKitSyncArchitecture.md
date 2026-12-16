@@ -118,6 +118,10 @@ FinanceKit account history is global; balance and transaction histories have an
 opaque token per selected source account. Tokens remain encoded only in the App
 Group state file and are never uploaded.
 
+The collector keeps the last update for each source ID. It sorts the
+positions of those records by UUID before it builds the events.
+This preserves the order of the UUID strings without formatting them.
+
 Collection writes all chunks and the candidate next checkpoint to the protected
 outbox before network access. More than the server record limit is split into
 ordered batches. The checkpoint advances only after every chunk receives a valid

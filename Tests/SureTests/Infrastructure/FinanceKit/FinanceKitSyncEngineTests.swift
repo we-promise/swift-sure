@@ -5,6 +5,18 @@ import SureKit
 
 @Suite("FinanceKit background publisher")
 struct FinanceKitSyncEngineTests {
+  @Test("Wallet changes keep the canonical UUID string order")
+  func walletRecordOrder() throws {
+    let ids = try [
+      "FF000000-0000-4000-8000-000000000000",
+      "00000000-0000-4000-8000-0000000000FF",
+      "00000000-0000-4000-8000-000000000010",
+      "10000000-0000-4000-8000-000000000000"
+    ].map { try #require(UUID(uuidString: $0)) }
+    let records = Dictionary(uniqueKeysWithValues: ids.enumerated().map { ($0.element, $0.offset) })
+    #expect(records.valuesSortedByUUID() == [2, 1, 3, 0])
+  }
+
   @Test("An empty initial snapshot uploads its completion marker")
   func emptySnapshot() async throws {
     let checkpoint = Data("empty-snapshot-checkpoint".utf8)
