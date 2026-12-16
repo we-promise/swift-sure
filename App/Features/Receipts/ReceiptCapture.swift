@@ -88,7 +88,7 @@ struct ReceiptCapture: ViewModifier {
       do {
         try await store.save(read())
         saved = true
-        message = String(localized: "Saved to More → Receipts")
+        message = String(localized: "Receipt saved")
       } catch is CancellationError {
         return
       } catch {

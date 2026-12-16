@@ -58,6 +58,15 @@ final class ReceiptUITests: XCTestCase {
     shutter.tap()
     let another = app.buttons["Scan another"]
     XCTAssertTrue(another.waitForExistence(timeout: 5))
+    XCTAssertTrue(app.staticTexts["Receipt saved"].exists)
+    let details = app.staticTexts["receipt-saved-details"]
+    XCTAssertTrue(details.waitForExistence(timeout: 5))
+    XCTAssertTrue(details.label.contains("Blue Bottle Coffee"))
+    XCTAssertTrue(details.label.contains("$6.50"))
+    XCTAssertFalse(details.label.contains("Saved"))
+    XCTAssertFalse(app.staticTexts["Find it in More → Receipts."].exists)
+    XCTAssertTrue(another.isHittable)
+    XCTAssertTrue(app.buttons["Done"].isHittable)
     try app.performAccessibilityAudit(for: .sufficientElementDescription)
     another.tap()
     XCTAssertTrue(shutter.waitForExistence(timeout: 5))
@@ -77,6 +86,24 @@ final class ReceiptUITests: XCTestCase {
     XCTAssertTrue(app.tabBars.buttons["Activity"].waitForExistence(timeout: 5))
     XCTAssertTrue(app.tabBars.buttons["Activity"].isSelected)
     XCTAssertFalse(shutter.exists)
+  }
+
+  func testSavedReceiptKeepsBothActionsVisibleAtLargeTextSizes() throws {
+    continueAfterFailure = false
+    let app = XCUIApplication()
+    app.launchEnvironment["SURE_SCENARIO"] = "receipts-shortcut"
+    app.launchArguments = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"]
+    app.launch()
+    let shutter = app.buttons["Capture sample receipt"]
+    XCTAssertTrue(shutter.waitForExistence(timeout: 8))
+    shutter.tap()
+    let another = app.buttons["Scan another"]
+    let done = app.buttons["Done"]
+    XCTAssertTrue(another.waitForExistence(timeout: 5))
+    XCTAssertTrue(another.isHittable)
+    XCTAssertTrue(done.isHittable)
+    XCTAssertGreaterThanOrEqual(done.frame.minY, another.frame.maxY)
+    try app.performAccessibilityAudit(for: .sufficientElementDescription)
   }
 
   func testShortcutOpensScannerAndCancelReturnsHome() {

@@ -24,6 +24,7 @@ struct ReceiptScanView: View {
   @Environment(\.receiptCamera) private var camera
   @Environment(\.dismiss) private var dismiss
   @Environment(\.hidesAmounts) private var hidden
+  @Environment(\.dynamicTypeSize) private var typeSize
   @State private var stage = Stage.starting
   @State private var picker = ReceiptImportPicker()
 
@@ -49,31 +50,42 @@ struct ReceiptScanView: View {
       case .saved(let receipt):
         result {
           if !hidden {
-            ReceiptImage(store: store, receipt: receipt, pixels: 700)
-              .frame(maxWidth: 220, maxHeight: 300)
-              .padding(12)
-              .background(SureTheme.surface, in: .rect(cornerRadius: SureTheme.cardRadius))
+            ReceiptImage(store: store, receipt: receipt, pixels: 900)
+              .clipShape(.rect(cornerRadius: 6))
+              .shadow(color: .black.opacity(0.12), radius: 10, y: 4)
+              .frame(maxWidth: 240)
+              .containerRelativeFrame(.vertical) { height, _ in
+                min(300, height * (typeSize.isAccessibilitySize ? 0.35 : 0.5))
+              }
+              .padding(.bottom, 8)
+              .accessibilityHidden(true)
           }
-          Label("Receipt saved", systemImage: "checkmark.circle.fill")
+          VStack(spacing: 8) {
+            Label {
+              Text(typeSize.isAccessibilitySize ? "Saved" : "Receipt saved")
+            } icon: {
+              Image(systemName: "checkmark.circle.fill").foregroundStyle(SureTheme.positive)
+            }
             .font(SureTheme.title)
+            .accessibilityLabel("Receipt saved")
             .accessibilityAddTraits(.isHeader)
-          if let printed = store.review.printed[receipt.id], let source = store.review.source(for: receipt.id) {
-            ReceiptSummary(receipt: receipt, printed: printed, compact: true)
-              .multilineTextAlignment(.leading)
-              .cardSurface()
-            ReceiptReadingLabel(source: source)
-          } else if store.review.failures.contains(receipt.id) {
-            Text("Sure could not read the receipt. You can still link it manually.")
-              .font(SureTheme.small).foregroundStyle(SureTheme.muted)
-          } else if store.review.matches[receipt.id] == nil {
-            Text("Reading on this device…").font(SureTheme.small).foregroundStyle(SureTheme.muted)
+            if let printed = store.review.printed[receipt.id] {
+              SavedReceiptDetails(printed: printed)
+            } else if store.review.failures.contains(receipt.id) {
+              Text("Text unreadable").font(SureTheme.body).foregroundStyle(SureTheme.muted)
+            } else {
+              LoadingLines(count: 1, label: "Reading receipt").frame(width: 140)
+            }
           }
-          Text("Find it in More → Receipts.")
-            .font(SureTheme.body)
-            .foregroundStyle(SureTheme.muted)
         } actions: {
-          Button("Scan another", systemImage: "camera") { stage = .starting }
-          close("Done")
+          if typeSize >= .xxLarge {
+            savedActions
+          } else {
+            ViewThatFits(in: .horizontal) {
+              HStack(spacing: 12) { savedActions }
+              VStack(spacing: 10) { savedActions }
+            }
+          }
         }
       case .unavailable:
         result {
@@ -85,14 +97,14 @@ struct ReceiptScanView: View {
           Button("Choose from Photos", systemImage: "photo") { picker.photos = true }
           Button("Choose from Files", systemImage: "folder") { picker.files = true }
             .buttonStyle(SheetButtonStyle(fill: SureTheme.raised, ink: SureTheme.text))
-          close("Cancel")
+          cancel
         }
       case .failed(let message):
         result {
           Notice(message)
         } actions: {
           Button("Try again") { stage = .starting }
-          close("Cancel")
+          cancel
         }
       }
     }
@@ -121,8 +133,19 @@ struct ReceiptScanView: View {
     }
   }
 
-  private func close(_ title: LocalizedStringKey) -> some View {
-    Button(title) { dismiss() }
+  @ViewBuilder
+  private var savedActions: some View {
+    Button {
+      stage = .starting
+    } label: {
+      Label("Scan another", systemImage: "camera").padding(.horizontal, 12)
+    }
+    .buttonStyle(SheetButtonStyle(fill: SureTheme.raised, ink: SureTheme.text))
+    Button("Done") { dismiss() }
+  }
+
+  private var cancel: some View {
+    Button("Cancel") { dismiss() }
       .buttonStyle(SheetButtonStyle(fill: SureTheme.raised, ink: SureTheme.text))
   }
 
@@ -146,12 +169,41 @@ struct ReceiptScanView: View {
   }
 }
 
-struct ReceiptReadingLabel: View {
-  let source: ReceiptEvidence.Source
+private struct SavedReceiptDetails: View {
+  let printed: ReceiptPrint
 
   var body: some View {
-    Text(source == .visionAndModel ? "Read with Vision and Apple Intelligence" : "Read with Apple Vision")
-      .font(SureTheme.small)
-      .foregroundStyle(SureTheme.muted)
+    ViewThatFits(in: .horizontal) {
+      HStack(spacing: 8) {
+        merchant
+        if printed.merchant != nil, printed.total != nil {
+          Text("·").accessibilityHidden(true)
+        }
+        total
+      }
+      VStack(spacing: 4) {
+        merchant
+        total
+      }
+    }
+    .font(SureTheme.body)
+    .foregroundStyle(SureTheme.muted)
+    .accessibilityElement(children: .combine)
+    .accessibilityIdentifier("receipt-saved-details")
+  }
+
+  @ViewBuilder
+  private var merchant: some View {
+    if let name = printed.merchant { Text(name) }
+  }
+
+  @ViewBuilder
+  private var total: some View {
+    if let amount = printed.total {
+      Text(amount)
+        .font(SureTheme.bodyStrong)
+        .accessibilityLabel("Receipt total \(amount)")
+        .amountPrivacy()
+    }
   }
 }

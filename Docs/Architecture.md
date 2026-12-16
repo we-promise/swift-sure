@@ -32,7 +32,8 @@ To start in the scanner, choose Camera as the [launch screen](#launch-screen).
 You can also run Scan Receipt from Shortcuts or assign it to the Action Button.
 The shortcut opens the scanner without changing the launch screen.
 
-Each scan goes to the inbox. Tap Scan another for a separate receipt.
+Each scan goes to the inbox. The confirmation shows the merchant and total when available.
+Tap Scan another for a separate receipt.
 Done and Cancel return to Home after launch or a shortcut.
 If you start a scan from Activity or Receipts, Sure returns to that screen.
 If the camera is unavailable, choose a photo or a file.
@@ -72,7 +73,7 @@ For a long receipt, the model reads the start and end of the text.
 Sure uses only fields that also appear in the text from Vision.
 If the model cannot supply those fields, Sure uses the text from Vision alone.
 A clear printed total takes priority over subtotals and individual prices.
-The scan result and inbox detail show which tools read the receipt.
+The receipt detail shows which tools read the receipt.
 If Vision finds no text, the original stays available for manual matching.
 
 A suggestion requires the merchant and amount of a posted expense.

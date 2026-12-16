@@ -22,7 +22,10 @@ struct ReceiptDetailView: View {
           if let error { Notice(error) }
           original(receipt, printed: printed)
           if let source = review.source(for: id) {
-            ReceiptReadingLabel(source: source).padding(.horizontal, 4)
+            Text(source == .visionAndModel ? "Read with Vision and Apple Intelligence" : "Read with Apple Vision")
+              .font(SureTheme.small)
+              .foregroundStyle(SureTheme.muted)
+              .padding(.horizontal, 4)
           }
           if receipt.filing == .inbox {
             if let activity {
