@@ -118,6 +118,9 @@ struct UITestApp: App {
       } else if scenario.hasPrefix("setup-sky-") {
         SetupCanvas(sky: ["forest": SureSky.forest, "mint": .mint, "lagoon": .lagoon, "dusk": .dusk][
           String(scenario.dropFirst("setup-sky-".count))] ?? .forest)
+      } else if scenario == "setup-import-failed" {
+        SetupImportView(items: [.init(kind: .accounts, state: .failed)],
+          problem: "The server didn’t respond.", proceed: {})
       } else if scenario == "setup-import-wallet-pending" {
         SetupImportView(items: [
           .init(kind: .accounts, state: .done(count: 1)),

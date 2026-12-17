@@ -54,12 +54,7 @@ struct SetupImportView: View {
   private var content: some View {
     VStack(spacing: 0) {
       Spacer(minLength: 24)
-      if problem != nil || (celebrates && hasFailures) {
-        Image(systemName: "exclamationmark.circle").font(.largeTitle)
-          .foregroundStyle(SetupPalette.problem).frame(height: 148)
-      } else {
-        ring
-      }
+      ring
       Text(headline)
         .font(SureTheme.font(30, .medium, relativeTo: .largeTitle))
         .tracking(-0.6)
@@ -114,6 +109,7 @@ struct SetupImportView: View {
   }
 
   private var hasFailures: Bool { items.contains { $0.state == .failed } }
+  private var showsFailure: Bool { problem != nil || (celebrates && hasFailures) }
   private var hasPending: Bool { items.contains { $0.state == .pending } }
   private var isDone: Bool { celebrates && problem == nil && !hasFailures && !hasPending && !isRetryingWallet }
 
@@ -209,7 +205,6 @@ struct SetupImportView: View {
   }
 
   private var fraction: Double {
-    // Nothing came in: an empty ring, not a full one.
     guard problem == nil else { return 0 }
     guard !items.isEmpty else { return 1 }
     let confirmed = items.count { landed.contains($0.kind) && $0.isSettled }
@@ -222,8 +217,9 @@ struct SetupImportView: View {
     ZStack {
       Circle().stroke(SetupPalette.ink.opacity(0.1), lineWidth: 10)
       Circle()
-        .trim(from: 0, to: fraction)
-        .stroke(FirstRunPalette.bright, style: StrokeStyle(lineWidth: 10, lineCap: .round))
+        .trim(from: 0, to: showsFailure ? 1 : fraction)
+        .stroke(showsFailure ? SetupPalette.problem : FirstRunPalette.bright,
+                style: StrokeStyle(lineWidth: 10, lineCap: .round))
         .rotationEffect(.degrees(-90))
         .animation(reduceMotion ? nil : .easeOut(duration: 0.3), value: fraction)
       Image("SureLogo")
@@ -237,7 +233,7 @@ struct SetupImportView: View {
     .scaleEffect(isDone || reduceMotion ? 1 : 0.94)
     .accessibilityElement(children: .ignore)
     .accessibilityLabel("Import progress")
-    .accessibilityValue(Text(fraction, format: .percent.precision(.fractionLength(0))))
+    .accessibilityValue(showsFailure ? Text("Incomplete") : Text(fraction, format: .percent.precision(.fractionLength(0))))
   }
 
   private var rows: some View {

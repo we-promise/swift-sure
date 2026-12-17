@@ -134,7 +134,8 @@ for Mailussi and reused. The credit is in `SureSkyRenderer` and
   real import: each row waits its turn, spins until its records are in, counts
   up with light taps and lands with a tick. Only a complete import gets a
   success tap. A partial import keeps the successful rows and identifies
-  the failure. Under Reduce Motion numbers appear without counting.
+  the failure. The Sure logo stays in place. If any part fails, the ring turns red
+  and VoiceOver reports “Incomplete.” Under Reduce Motion numbers appear without counting.
 - **A failed demo or Wallet import can go back** to the choice.
 - **Wallet is watched afterwards.** `WalletAccessCheck` remembers that Wallet
   worked. Home shows `WalletAccessNotice` if access is later turned off, every
@@ -195,6 +196,7 @@ password field in setup.
 The UI tests use a 360-point viewport for `setup-import-short` and
 `setup-import-done-wallet-failed-short`. They scroll to the action during
 import and after a Wallet failure.
+The `setup-import-failed` scenario covers the accessible status and retry button when nothing loads.
 The `setup-import-wallet-pending` test covers pending imports and access to Home.
 
 ## Left

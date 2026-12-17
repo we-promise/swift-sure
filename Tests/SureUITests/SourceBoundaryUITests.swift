@@ -27,6 +27,15 @@ final class SourceBoundaryUITests: XCTestCase {
   }
 
   @MainActor
+  func testFailedImportKeepsProgressAndRetry() {
+    let app = launch("setup-import-failed")
+    XCTAssertTrue(app.staticTexts["Couldn’t load your accounts"].waitForExistence(timeout: 10))
+    let progress = app.descendants(matching: .any)["Import progress"].firstMatch
+    XCTAssertEqual(progress.value as? String, "Incomplete")
+    XCTAssertTrue(app.buttons["Try again"].exists)
+  }
+
+  @MainActor
   func testPendingWalletImportKeepsOpenSureAvailable() {
     let app = launch("setup-import-wallet-pending")
     XCTAssertTrue(app.staticTexts["Wallet sync is pending"].waitForExistence(timeout: 10))

@@ -71,8 +71,11 @@ final class OnboardingSmokeTests: XCTestCase {
     tap("Preview options", in: app)
     tap("Preview a Wallet sync failure", in: app)
     XCTAssertTrue(app.staticTexts["Some data couldn’t load"].waitForExistence(timeout: 15))
+    let progress = app.descendants(matching: .any)["Import progress"].firstMatch
+    XCTAssertEqual(progress.value as? String, "Incomplete")
     tap("Retry Wallet sync", in: app)
     XCTAssertTrue(app.staticTexts["You’re all set."].waitForExistence(timeout: 6))
+    XCTAssertEqual(progress.value as? String, 1.0.formatted(.percent.precision(.fractionLength(0))))
     XCTAssertFalse(app.buttons["Retry Wallet sync"].exists)
     tap("Open Sure", in: app)
     XCTAssertTrue(app.staticTexts["Sample data"].waitForExistence(timeout: 6))
