@@ -78,13 +78,21 @@ enum BillSchedule {
     guard !monthly.isEmpty else { return [] }
     let payments = Payments(transactions)
 
-    // Each date occurs on many payments. Count calendar days once per date,
-    // including across month boundaries and daylight saving changes.
-    var offsets: [LocalDate: Int] = [today: 0]
-    func offset(_ date: LocalDate) -> Int? {
-      if let value = offsets[date] { return value }
-      let value = days(from: today, to: date, calendar: calendar)
-      offsets[date] = value
+    // A clock change can move local noon. Whole-day counts through a third
+    // date need not add up to the direct count between two dates.
+    var noons: [LocalDate: Date] = [:]
+    func noon(_ day: LocalDate) -> Date? {
+      if let value = noons[day] { return value }
+      let value = calendar.date(from: DateComponents(year: day.year, month: day.month, day: day.day, hour: 12))
+      noons[day] = value
+      return value
+    }
+    var distances: [LocalDate: [LocalDate: Int]] = [:]
+    func days(from start: LocalDate, to end: LocalDate) -> Int? {
+      if let value = distances[start]?[end] { return value }
+      guard let first = noon(start), let second = noon(end) else { return nil }
+      let value = calendar.dateComponents([.day], from: first, to: second).day
+      distances[start, default: [:]][end] = value
       return value
     }
 
@@ -93,21 +101,18 @@ enum BillSchedule {
       let day = bill.expectedDayOfMonth
       guard let due = dueDates[day] ?? dueDate(day: day, inMonthOf: now, calendar: calendar) else { continue }
       dueDates[day] = due
-      let dueOffset = offset(due)
       var best: (distance: Int, id: UUID, index: Int)?
-      if let dueOffset {
-        for candidate in payments.candidates(for: bill) {
-          let transaction = transactions[candidate.index]
-          guard bill.accountID == nil || bill.accountID == transaction.accountID,
-                (transaction.kind == .income) == bill.isIncome,
-                transaction.amount.currency == bill.amount.currency,
-                !used.contains(transaction.id), let day = offset(transaction.date) else { continue }
-          let distance = day - dueOffset
-          guard (-daysEarly...daysLate).contains(distance) else { continue }
-          let rank = (abs(distance), transaction.id, candidate.index)
-          if let best, best <= rank { continue }
-          best = rank
-        }
+      for candidate in payments.candidates(for: bill) {
+        let transaction = transactions[candidate.index]
+        guard bill.accountID == nil || bill.accountID == transaction.accountID,
+              (transaction.kind == .income) == bill.isIncome,
+              transaction.amount.currency == bill.amount.currency,
+              !used.contains(transaction.id),
+              let distance = days(from: due, to: transaction.date),
+              (-daysEarly...daysLate).contains(distance) else { continue }
+        let rank = (abs(distance), transaction.id, candidate.index)
+        if let best, best <= rank { continue }
+        best = rank
       }
 
       let state: BillStatus.State
@@ -115,7 +120,7 @@ enum BillSchedule {
         used.insert(best.id)
         state = .paid(transactions[best.index])
       } else {
-        let days = dueOffset ?? 0
+        let days = days(from: today, to: due) ?? 0
         state = days >= 0 ? .due(daysAway: days) : .late(daysAgo: -days)
       }
       result.append(BillStatus(bill: bill, dueDate: due, state: state))
@@ -149,15 +154,6 @@ enum BillSchedule {
       .filter { $0.status == .suggested }
       .sorted { ($0.expectedDayOfMonth, $0.name, $0.id.uuidString) < ($1.expectedDayOfMonth, $1.name, $1.id.uuidString) }
       .filter { seen.insert(key($0)).inserted }
-  }
-
-  private static func days(from start: LocalDate, to end: LocalDate, calendar: Calendar) -> Int? {
-    guard let first = date(start, calendar), let second = date(end, calendar) else { return nil }
-    return calendar.dateComponents([.day], from: first, to: second).day
-  }
-
-  private static func date(_ day: LocalDate, _ calendar: Calendar) -> Date? {
-    calendar.date(from: DateComponents(year: day.year, month: day.month, day: day.day, hour: 12))
   }
 
   private static func gregorian(_ calendar: Calendar) -> Calendar {

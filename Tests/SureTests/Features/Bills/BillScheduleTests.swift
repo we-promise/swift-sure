@@ -82,6 +82,19 @@ struct BillScheduleTests {
     #expect(result.map(\.state) == [.paid(payment), .late(daysAgo: 10)])
   }
 
+  @Test("A clock change at noon today does not shorten the gap from payment to due date")
+  func noonTransition() throws {
+    var local = calendar
+    local.timeZone = try #require(TimeZone(identifier: "Africa/Khartoum"))
+    let january = try #require(local.date(from: DateComponents(year: 2000, month: 1, day: 15)))
+    var payment = BillFixture.payment(1, day: 14)
+    payment.date = try LocalDate(year: 2000, month: 1, day: 14)
+    let result = BillSchedule.statuses(
+      bills: [BillFixture.bill(1, day: 22)], transactions: [payment], now: january, calendar: local
+    )
+    #expect(result.first?.isPaid == false)
+  }
+
   @Test("Only confirmed monthly bills get a standing")
   func onlyActiveMonthly() {
     let bills = [
