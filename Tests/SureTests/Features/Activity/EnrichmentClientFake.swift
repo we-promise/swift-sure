@@ -7,6 +7,8 @@ final class EnrichmentClientFake: TransactionEditingClient {
   var tags: [TransactionTag]
   var merchants: [TransactionMerchant] = []
   var categories: [TransactionCategory] = []
+  var categoryReads = 0
+  var beforeCategoryResponse: () async -> Void = {}
   var transfers: [MatchedTransfer] = []
   var rejected: [RejectedTransfer] = []
   var loadFailure: (any Error)?
@@ -45,7 +47,12 @@ final class EnrichmentClientFake: TransactionEditingClient {
   func fetchMerchants() async throws -> [TransactionMerchant] { try read(merchants) }
   func fetchTransfers() async throws -> [MatchedTransfer] { try read(transfers) }
   func fetchRejectedTransfers() async throws -> [RejectedTransfer] { try read(rejected) }
-  func fetchCategories() async throws -> [TransactionCategory] { try read(categories) }
+  func fetchCategories() async throws -> [TransactionCategory] {
+    categoryReads += 1
+    let response = categories
+    await beforeCategoryResponse()
+    return try read(response)
+  }
 
   func createCategory(name: String) async throws -> TransactionCategory {
     try write("create category \(name)")
