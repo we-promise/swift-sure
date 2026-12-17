@@ -102,7 +102,7 @@ struct UITestApp: App {
         ))
       } else if scenario.hasPrefix("setup-sign-in-") {
         SetupSignInStep(connection: sureConnection, providers: [.apple, .google],
-          leading: .back({}), showOtherWays: {}, showSignUp: {})
+          leading: .back({}), showSignUp: {})
           .preferredColorScheme(scenario.hasSuffix("dark") ? .dark : .light)
       } else if scenario.hasPrefix("setup-step-") {
         FixtureSetup(step: String(scenario.dropFirst("setup-step-".count)),
@@ -546,7 +546,7 @@ private struct FixtureSetup: View {
 
   var body: some View {
     SetupView(store: store, subscriptionAccess: subscriptionAccess, connection: connection,
-      close: {}, finish: {}, showOtherWays: {})
+      close: {}, finish: {})
       .task { await subscriptionAccess.refresh() }
   }
 }

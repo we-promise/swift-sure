@@ -2,7 +2,6 @@ import SwiftUI
 
 /// Second step: "Where's your money?" with one row per way to start.
 struct FirstRunChooserPage: View {
-  @Environment(\.accessibilityReduceMotion) private var reduceMotion
   var copy: FirstRunCopy
   var choices: [FirstRunChoice]
   var isBusy: Bool
@@ -11,7 +10,6 @@ struct FirstRunChooserPage: View {
   /// Five taps on the Wallet row while it is tagged "Soon".
   var revealWallet: () -> Void = {}
 
-  @State private var risen = false
 
   var body: some View {
     // Anchored to the bottom like the intro; scrolls only when large text or a
@@ -23,16 +21,9 @@ struct FirstRunChooserPage: View {
           .tracking(-1.1)
           .minimumScaleFactor(0.7)
           .accessibilityAddTraits(.isHeader)
-          .firstRunRise(risen, delay: 0, reduceMotion: reduceMotion)
-
-        Text(copy.chooserBody)
-          .font(.callout)
-          .foregroundStyle(SetupPalette.ink.opacity(0.78))
-          .padding(.bottom, 10)
-          .firstRunRise(risen, delay: 0.06, reduceMotion: reduceMotion)
 
         VStack(spacing: 10) {
-          ForEach(Array(choices.enumerated()), id: \.element.id) { index, choice in
+          ForEach(choices) { choice in
             FirstRunChoiceRow(
               choice: choice,
               isBusy: isBusy && choice.kind == .wallet,
@@ -43,7 +34,6 @@ struct FirstRunChooserPage: View {
             .onTapGesture(count: 5) {
               if choice.kind == .wallet, !choice.isEnabled { revealWallet() }
             }
-            .firstRunRise(risen, delay: 0.12 + Double(index) * 0.06, reduceMotion: reduceMotion)
           }
         }
       }
@@ -51,13 +41,12 @@ struct FirstRunChooserPage: View {
       .frame(maxWidth: 520, alignment: .leading)
       .padding(.horizontal, 24)
       .padding(.top, 72)
-      .padding(.bottom, 24)
+      .padding(.bottom, 40)
       .frame(maxWidth: .infinity)
     }
     .defaultScrollAnchor(.bottom)
     .scrollBounceBehavior(.basedOnSize)
     .overlay(alignment: .topLeading) { backButton }
-    .onAppear { risen = true }
   }
 
   private var backButton: some View {

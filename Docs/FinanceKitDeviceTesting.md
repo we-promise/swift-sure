@@ -29,6 +29,16 @@ Use a disposable test family with the protocol-2 backend described in
 [the contract baseline](SureContractBaseline.md); the pinned main revision alone
 does not include these experimental endpoints.
 
+## Retry during setup
+
+1. Use the test server and an eligible iPhone with an active subscription.
+2. Grant Wallet access and consent to share the selected accounts.
+3. Interrupt the connection during the first Wallet upload.
+4. Restore the connection after the Wallet row reports a temporary failure.
+5. Tap “Retry Wallet sync”.
+6. Make sure that the server receives one copy of each record.
+7. Make sure that the other rows keep their results throughout the retry.
+
 ## Device checks
 
 1. On a fresh install, verify that local Wallet preview works without a Sure

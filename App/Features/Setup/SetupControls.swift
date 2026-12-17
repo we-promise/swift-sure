@@ -63,7 +63,10 @@ struct SetupGlassButtonStyle: ButtonStyle {
       .font(SureTheme.bodyStrong)
       .foregroundStyle(SetupPalette.ink)
       .frame(maxWidth: .infinity, minHeight: 52)
-      .background(SetupPalette.ink.opacity(configuration.isPressed ? 0.16 : 0.08), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+      .background(
+        configuration.isPressed ? SetupPalette.pressedControl : SetupPalette.control,
+        in: RoundedRectangle(cornerRadius: 14, style: .continuous)
+      )
       .overlay { RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(SetupPalette.ink.opacity(0.12)) }
       .opacity(isEnabled ? 1 : 0.45)
       .contentShape(.rect)
@@ -81,7 +84,7 @@ private struct SetupFieldModifier: ViewModifier {
       .tint(SetupPalette.accent)
       .padding(.horizontal, 16)
       .frame(minHeight: 56)
-      .background(SetupPalette.ink.opacity(0.08), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+      .background(SetupPalette.control, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
       .overlay {
         RoundedRectangle(cornerRadius: 14, style: .continuous)
           .strokeBorder(isFocused ? SetupPalette.accent : SetupPalette.ink.opacity(0.12), lineWidth: isFocused ? 1.5 : 1)

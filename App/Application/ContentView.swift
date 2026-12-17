@@ -43,8 +43,6 @@ struct ContentView: View {
   @State private var setup: SetupStore?
   @AppStorage(WalletAccessCheck.storageKey) private var walletWasWorking = false
   @AppStorage(PrivacyMode.storageKey) private var hidesAmounts = false
-  /// What to present once the setup cover has come down.
-  @State private var afterSetup: ConnectionPresentation?
   /// The kind of sync problem the person swiped away, hidden until it changes.
   @State private var hiddenSyncKind: Int?
   @State private var showsSyncDetails = false
@@ -75,7 +73,7 @@ struct ContentView: View {
       telemetryBuildDetails: telemetryBuildDetails, diagnostics: diagnostics,
       wallet: appleCardConnection, startSetup: startSetup
     ))
-    .fullScreenCover(isPresented: .constant(coverIsUp), onDismiss: presentAfterSetup) { cover }
+    .fullScreenCover(isPresented: .constant(coverIsUp)) { cover }
     .onChange(of: firstRun?.outcome) { _, outcome in beginSetup(after: outcome) }
     .onChange(of: setup?.path) { _, path in SetupResume.remember(path) }
     .onAppear(perform: resumeSetup)
@@ -96,18 +94,9 @@ struct ContentView: View {
     setup != nil || firstRun?.isClosed == false
   }
 
-  @ViewBuilder private var cover: some View {
-    if let setup {
-      SetupView(
-        store: setup, subscriptionAccess: subscriptionAccess, connection: connection,
-        close: closeSetup, finish: finishSetup, showOtherWays: {
-          afterSetup = .settings
-          finishSetup()
-        }
-      )
-    } else if let firstRun {
-      FirstRunView(store: firstRun)
-    }
+  private var cover: some View {
+    OnboardingCover(firstRun: firstRun, setup: setup, access: subscriptionAccess,
+      connection: connection, close: closeSetup, finish: finishSetup)
   }
 
   /// Signing in always starts setup. The optional and the sheet fallback go
@@ -150,11 +139,6 @@ struct ContentView: View {
     setup = nil
     firstRun?.close()
     selection = .home
-  }
-
-  private func presentAfterSetup() {
-    connectionPresentation = afterSetup
-    afterSetup = nil
   }
 
   private var visibleScreen: UsageScreen {

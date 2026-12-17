@@ -15,21 +15,21 @@ final class SourceBoundaryUITests: XCTestCase {
     XCTAssertFalse(app.staticTexts["Sure"].exists)
     XCTAssertGreaterThan(artwork.frame.height, 0)
     XCTAssertLessThanOrEqual(artwork.frame.maxY, headline.frame.minY)
-    app.buttons["See my spending"].tap()
+    app.buttons["Get started"].tap()
     XCTAssertTrue(app.buttons["Back"].waitForExistence(timeout: 5))
   }
 
   @MainActor
   func testActiveImportScrollsToContinue() {
     let app = launch("setup-import-short")
-    XCTAssertTrue(app.staticTexts["Bringing in your money."].waitForExistence(timeout: 10))
-    assertImportActionRequiresScrolling("Continue in the background", in: app)
+    XCTAssertTrue(app.staticTexts["Loading your accounts"].waitForExistence(timeout: 10))
+    assertImportActionRequiresScrolling("Open Sure while loading", in: app)
   }
 
   @MainActor
   func testReadyScrollsToWalletFailureAndOpenSure() {
     let app = launch("setup-import-done-wallet-failed-short")
-    XCTAssertTrue(app.staticTexts["You’re all set."].waitForExistence(timeout: 15))
+    XCTAssertTrue(app.staticTexts["Some data couldn’t load"].waitForExistence(timeout: 15))
     assertImportActionRequiresScrolling("Open Sure", in: app)
     let note = app.descendants(matching: .any)
       .matching(NSPredicate(format: "label CONTAINS %@", "can’t send Wallet to a server")).firstMatch
@@ -407,9 +407,15 @@ final class SourceBoundaryUITests: XCTestCase {
     let password = app.secureTextFields["Password"]
     XCTAssertTrue(email.waitForExistence(timeout: 10))
     XCTAssertTrue(password.isHittable)
-    XCTAssertFalse(app.buttons["Continue"].isEnabled)
-    XCTAssertTrue(app.buttons["Continue with Google"].isEnabled)
+    XCTAssertFalse(app.buttons["Sign in"].isEnabled)
+    XCTAssertTrue(app.staticTexts["Server address: demo.sure.am"].exists)
+    XCTAssertFalse(app.buttons["Continue with Google"].exists)
+    app.buttons["More options"].tap()
+    XCTAssertTrue(app.buttons["Continue with Google"].waitForExistence(timeout: 4))
     XCTAssertTrue(app.buttons["Continue with Apple"].isEnabled)
+    XCTAssertTrue(app.buttons["Use a passkey"].isEnabled)
+    XCTAssertTrue(app.buttons["Create an account"].isEnabled)
+    app.buttons["Cancel"].tap()
     try app.performAccessibilityAudit(for: [.sufficientElementDescription, .textClipped])
     let emptyFields = XCTAttachment(screenshot: app.screenshot())
     emptyFields.name = "\(scenario)-empty-fields"
@@ -423,7 +429,11 @@ final class SourceBoundaryUITests: XCTestCase {
     // Type into the current focus to verify that Next moved it to Password.
     app.typeText("Password1!")
     XCTAssertEqual(email.value as? String, "user@example.com")
-    let continueButton = app.buttons["Continue"]
+    app.buttons["Show password"].tap()
+    XCTAssertTrue(app.textFields["Password"].waitForExistence(timeout: 4))
+    app.buttons["Hide password"].tap()
+    XCTAssertTrue(password.waitForExistence(timeout: 4))
+    let continueButton = app.buttons["Sign in"]
     XCTAssertTrue(continueButton.isEnabled)
     if !continueButton.isHittable { revealSignInAction(continueButton, in: app) }
     // Entered single-line fields may scroll their text; audit sizing before editing.
@@ -458,9 +468,9 @@ final class SourceBoundaryUITests: XCTestCase {
     XCTAssertFalse(app.staticTexts["$0.99 every 1 month. Cancel any time."].exists)
     // The price and the legal links sit under the button, inside the same bar.
     XCTAssertGreaterThan(subscribe.frame.maxY, app.frame.maxY - 140)
-    XCTAssertTrue(app.staticTexts["$0.99 a month. Cancel any time."].exists)
+    XCTAssertTrue(app.staticTexts["$0.99 a month. Cancel anytime."].exists)
     XCTAssertTrue(app.buttons["Restore purchases"].isHittable)
-    XCTAssertTrue(app.buttons["Terms of Use"].exists || app.links["Terms of Use"].exists)
+    XCTAssertTrue(app.buttons["Terms"].exists || app.links["Terms"].exists)
     let purchasePosition = subscribe.frame.minY
     app.scrollViews.firstMatch.swipeUp()
     XCTAssertEqual(subscribe.frame.minY, purchasePosition, accuracy: 1)
@@ -474,9 +484,9 @@ final class SourceBoundaryUITests: XCTestCase {
   func testSubscriptionOffersAChoiceOfPlansAndShowsWhatIsActive() throws {
     var app = launch("subscription-choice")
     XCTAssertTrue(app.buttons["Start 7 days free"].waitForExistence(timeout: 10))
-    XCTAssertTrue(app.staticTexts["7 days free, then $9.99 a year. Cancel any time."].exists)
+    XCTAssertTrue(app.staticTexts["Then $9.99 a year. Cancel anytime."].exists)
     app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Monthly'")).firstMatch.tap()
-    XCTAssertTrue(app.staticTexts["7 days free, then $0.99 a month. Cancel any time."].waitForExistence(timeout: 5))
+    XCTAssertTrue(app.staticTexts["Then $0.99 a month. Cancel anytime."].waitForExistence(timeout: 5))
     try app.performAccessibilityAudit(for: .sufficientElementDescription)
 
     app = launch("subscription-active")

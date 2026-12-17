@@ -45,6 +45,7 @@ final class SetupStore {
     var problem: String?
     /// Why one kind failed, shown on its own row.
     var notes: [SetupImportItem.Kind: String] = [:]
+    var canRetryWallet = false
 
     subscript(kind: SetupImportItem.Kind) -> Int? {
       switch kind {
@@ -80,10 +81,20 @@ final class SetupStore {
     /// Loads everything; `includesWallet` also sends Wallet to the server.
     var runImport: (_ path: Path, _ includesWallet: Bool) async -> Void
     var counts: () -> Counts
+    var retryWalletSync: (() async -> Void)? = nil
   }
 
   let path: Path
-  private(set) var step: Step
+  private(set) var goingBack = false
+  private(set) var step: Step {
+    didSet {
+      switch (oldValue, step) {
+      case (.signIn, .server), (.secondFactor, .signIn), (.signUp, .signIn), (.walletCheck, .wallet):
+        goingBack = true
+      default: goingBack = false
+      }
+    }
+  }
   /// True while a step's own work runs: checking the server, a system sheet.
   private(set) var isBusy = false
   private(set) var serverProblem: String?
@@ -120,6 +131,25 @@ final class SetupStore {
     if self.step == .importing { startImport() }
   }
 
+  private(set) var isRetryingWallet = false
+
+  var canRetryWalletSync: Bool {
+    guard path == .server, step == .importing, includesWallet, importPhase == .finished,
+          !isRetryingWallet, environment.retryWalletSync != nil, environment.hasAccess() else { return false }
+    let counts = environment.counts()
+    return counts.failed.contains(.wallet) && counts.canRetryWallet
+  }
+
+  func retryWalletSync() {
+    guard canRetryWalletSync, let retry = environment.retryWalletSync else { return }
+    isRetryingWallet = true
+    importTask = Task { [weak self] in
+      guard !Task.isCancelled else { return }
+      await retry()
+      if !Task.isCancelled { self?.isRetryingWallet = false }
+    }
+  }
+
   var walletAccess: WalletAccess { environment.walletAccess() }
 
   var canGoBack: Bool {
@@ -136,10 +166,15 @@ final class SetupStore {
       let state: SetupImportItem.State = switch importPhase {
       case .idle: .waiting
       case .failed: .failed
-      case .running: (counts[kind] ?? 0) > 0 ? .done(count: counts[kind]) : .working
+      // A local count is not proof of upload. Keep the last row open until
+      // the import returns so the demo and success feedback wait for it too.
+      case .running: kind != kinds.last && (counts[kind] ?? 0) > 0 ? .done(count: counts[kind]) : .working
+      case .finished where kind == .wallet && isRetryingWallet: .working
       case .finished: counts.failed.contains(kind) ? .failed : .done(count: counts[kind])
       }
-      return SetupImportItem(kind: kind, state: state, note: state == .failed ? counts.notes[kind] : nil)
+      let names = kind == .wallet && path == .server ? walletAccounts.joined(separator: ", ") : ""
+      return SetupImportItem(kind: kind, state: state,
+        note: state == .failed ? counts.notes[kind] : (names.isEmpty ? nil : names))
     }
   }
 
@@ -169,6 +204,7 @@ final class SetupStore {
     } else if step != .subscribe {
       interruptedImport = step == .importing
       importTask?.cancel()
+      isRetryingWallet = false
       importPhase = .idle
       isBusy = false
       step = .subscribe
@@ -230,7 +266,7 @@ final class SetupStore {
   static func problem(_ failure: ServerCheckFailure, httpStatus: Int?) -> String {
     switch failure {
     case .invalidAddress:
-      String(localized: "That isn’t a full web address. It starts with https://.")
+      String(localized: "Check the server address and try again.")
     case .subscription:
       String(localized: "Your subscription couldn’t be confirmed, so the app can’t reach this server. Try again.")
     case .offline:
@@ -292,8 +328,8 @@ final class SetupStore {
     isBusy = false
     // Refused: stay, so the step can say where to turn it on.
     if !includesWallet, environment.walletAccess() == .off { return }
-    // Otherwise show what came of it before moving on.
-    step = .walletCheck
+    // A successful share is confirmed by the account names during import.
+    step = walletAccounts.isEmpty ? .walletCheck : .notifications
   }
 
   /// The accounts the check step lists; empty when Wallet did not connect.

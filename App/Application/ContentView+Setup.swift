@@ -14,6 +14,16 @@ extension ContentView {
     let transactionTotal = transactionTotal
     let totals = SetupTotals()
     let troubleshooting = connectionTroubleshooting
+    // Enrollment reuses an existing publisher. A retry never grants consent.
+    let uploadWallet: () async -> Void = {
+      guard access.hasAccess, wallet.state == .authorized, !wallet.accounts.isEmpty,
+            sync.consentAcknowledged, !sync.needsDisconnectRetry, !Task.isCancelled else { return }
+      await sync.enroll(accounts: wallet.accounts)
+      guard !Task.isCancelled else { return }
+      await sync.sync()
+      guard !Task.isCancelled else { return }
+      await finance.refreshAccounts()
+    }
     return SetupStore(path: path, environment: .init(
       hasAccess: { access.hasAccess },
       isSignedIn: { connection.status == .connected },
@@ -51,19 +61,21 @@ extension ContentView {
         await finance.refresh()
         totals.transactions = await total
         totals.isSettled = true
-        guard includesWallet else { return }
-        await sync.enroll(accounts: wallet.accounts)
-        await sync.sync()
-        await finance.refreshAccounts()
+        if includesWallet { await uploadWallet() }
       },
       counts: {
         var failed: Set<SetupImportItem.Kind> = []
         if finance.accountsError != nil { failed.insert(.accounts) }
         if finance.transactionsError != nil { failed.insert(.transactions) }
         if finance.budgetError != nil { failed.insert(.budgets) }
+        var canRetryWallet = false
         if path == .server {
           switch sync.state {
-          case .failed, .unavailable, .repairRequired: failed.insert(.wallet)
+          case .failed:
+            failed.insert(.wallet)
+            canRetryWallet = wallet.state == .authorized && !wallet.accounts.isEmpty
+              && sync.consentAcknowledged && !sync.needsDisconnectRetry && !sync.isBusy
+          case .unavailable, .repairRequired: failed.insert(.wallet)
           default: break
           }
         }
@@ -75,9 +87,10 @@ extension ContentView {
           // The app only loads the last week; the row waits for the server's total.
           transactions: totals.transactions,
           budgets: finance.budgets.count, wallet: wallet.accounts.count, failed: failed,
-          problem: failed.isEmpty ? nil : problem, notes: notes
+          problem: failed.isEmpty ? nil : problem, notes: notes, canRetryWallet: canRetryWallet
         )
-      }
+      },
+      retryWalletSync: uploadWallet
     ))
   }
 

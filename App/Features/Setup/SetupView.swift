@@ -10,17 +10,18 @@ struct SetupView: View {
   var close: () -> Void
   /// Leaves setup because it is finished, or carries on behind the app.
   var finish: () -> Void
-  /// Sign-in ways setup has no screen for, such as an API key.
-  var showOtherWays: () -> Void
 
   var body: some View {
-    ZStack { step.transition(reduceMotion ? .opacity : .asymmetric(
-      insertion: .move(edge: .trailing).combined(with: .opacity),
-      removal: .move(edge: .leading).combined(with: .opacity)
-    )) }
+    ZStack {
+      SetupPlainBackground()
+      step.transition(reduceMotion ? .identity : .asymmetric(
+        insertion: .move(edge: store.goingBack ? .leading : .trailing),
+        removal: .move(edge: store.goingBack ? .trailing : .leading)
+      ))
+    }
+    .environment(\.hasSetupBackground, true)
     .frame(maxWidth: .infinity, maxHeight: .infinity)
-    .background(SetupPalette.ground.ignoresSafeArea())
-    .animation(reduceMotion ? .easeOut(duration: 0.2) : .spring(duration: 0.45, bounce: 0), value: store.step)
+    .animation(reduceMotion ? nil : .smooth(duration: 0.28), value: store.step)
     // `initial`: setup reopened at launch is made before the subscription and
     // the session have loaded, and they may settle before this view is up.
     .onChange(of: subscriptionAccess.hasAccess, initial: true) { store.accessChanged() }
@@ -48,7 +49,7 @@ struct SetupView: View {
           goBack: connection.cancelSSOOnboarding
         )
       } else {
-        SetupSignInStep(connection: connection, providers: store.providers, leading: leading, showOtherWays: showOtherWays,
+        SetupSignInStep(connection: connection, providers: store.providers, leading: leading,
           showSignUp: store.showSignUp)
       }
     case .secondFactor:
@@ -63,14 +64,21 @@ struct SetupView: View {
       SetupNotificationsStep(store: store)
     case .importing:
       SetupImportView(
-        items: store.items,
+        items: store.items, demo: store.path == .demo,
         problem: importProblem,
         retry: store.retryImport,
+        retryWallet: retryWallet,
+        isRetryingWallet: store.isRetryingWallet,
         signInAgain: signInAgain,
         goBack: close,
         proceed: finish
       )
     }
+  }
+
+  private var retryWallet: (() -> Void)? {
+    guard store.isRetryingWallet || store.canRetryWalletSync else { return nil }
+    return store.retryWalletSync
   }
 
   private var importProblem: String? {
@@ -85,5 +93,38 @@ struct SetupView: View {
 
   private var leading: SetupLeading {
     store.canGoBack ? .back(store.back) : .close(close)
+  }
+}
+
+/// One cover keeps the first choice and the paid and demo paths together.
+struct OnboardingCover: View {
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  var firstRun: FirstRunStore?
+  var setup: SetupStore?
+  var access: SubscriptionAccessStore
+  var connection: SureConnection
+  var showsWalletChoice = true
+  var close: () -> Void
+  var finish: () -> Void
+
+  private func setupTransition(for step: SetupStore.Step) -> AnyTransition {
+    guard !reduceMotion else { return .identity }
+    // Blend the two skies instead of sliding a second background over the chooser.
+    return step == .subscribe ? .opacity : .move(edge: .bottom)
+  }
+
+  var body: some View {
+    ZStack {
+      if let setup {
+        SetupView(store: setup, subscriptionAccess: access, connection: connection,
+          close: close, finish: finish)
+          .transition(setupTransition(for: setup.step))
+          .zIndex(1)
+      } else if let firstRun, !firstRun.isClosed {
+        FirstRunView(store: firstRun, showsWalletChoice: showsWalletChoice)
+          .transition(reduceMotion ? .identity : .opacity)
+      }
+    }
+    .animation(reduceMotion ? nil : .smooth(duration: 0.3), value: setup != nil)
   }
 }

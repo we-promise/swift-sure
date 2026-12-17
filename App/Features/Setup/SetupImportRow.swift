@@ -43,7 +43,7 @@ struct SetupImportRow: View {
         if let shownNote {
           Text(shownNote)
             .font(SureTheme.small)
-            .foregroundStyle(SetupPalette.ink.opacity(0.65))
+            .foregroundStyle(SetupPalette.groupDetail)
             .fixedSize(horizontal: false, vertical: true)
         }
       }
@@ -57,7 +57,7 @@ struct SetupImportRow: View {
   }
 
   private var shownNote: String? {
-    stage == .landed(.failed) ? note : nil
+    kind == .wallet || stage == .landed(.failed) ? note : nil
   }
 
   private var isDone: Bool {

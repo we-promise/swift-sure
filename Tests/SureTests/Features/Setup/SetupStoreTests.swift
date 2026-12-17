@@ -15,6 +15,24 @@ struct SetupStoreTests {
     #expect(store.step == .server)
   }
 
+  @Test func backTransitionsReverseOnlyOnTheReturnTrip() async {
+    let store = makeStore()
+    await store.submitServer("https://sure.example")
+    #expect(!store.goingBack)
+    store.showSignUp()
+    #expect(!store.goingBack)
+    store.back()
+    #expect(store.goingBack)
+    store.back()
+    #expect(store.goingBack)
+    await store.submitServer("https://sure.example")
+    #expect(!store.goingBack)
+    store.secondFactorRequired(true)
+    #expect(!store.goingBack)
+    store.secondFactorRequired(false)
+    #expect(store.goingBack)
+  }
+
   @Test func aSubscriberStartsAtTheServerAddress() {
     #expect(makeStore().step == .server)
   }
@@ -85,12 +103,12 @@ struct SetupStoreTests {
     #expect(recorded.count == 1)
   }
 
-  /// Continue takes any address, so one without https:// hears what is missing.
-  @Test func anAddressWithoutItsSchemeSaysWhatIsMissing() async {
+  /// The underlying probe still rejects an unnormalized address.
+  @Test func aRawAddressCannotBypassTheProbe() async {
     let store = makeStore(checkServer: { await ServerProbe(dataTransport: HTTPDataTransportStub([])).check($0) })
     await store.submitServer("sure.example.com")
     #expect(store.step == .server)
-    #expect(store.serverProblem?.contains("https://") == true)
+    #expect(store.serverProblem != nil)
   }
 
   @Test func aCheckThatWasCancelledSaysNothing() async {
@@ -191,16 +209,65 @@ struct SetupStoreTests {
     #expect(store.step == .wallet)
     #expect(!store.canGoBack)
     await store.allowWallet()
-    #expect(store.step == .walletCheck)
     #expect(store.walletAccounts == ["Apple Card"])
-    store.confirmWallet()
     #expect(store.step == .notifications)
     await store.allowNotifications()
     #expect(store.step == .importing)
     await settle(store)
     #expect(imported == [true])
+    #expect(store.items.last?.note == "Apple Card")
     #expect(store.items.map(\.kind) == [.accounts, .transactions, .budgets, .wallet])
     #expect(store.items.isFinished)
+  }
+
+  @Test func retryOnlyUploadsWalletAndWaitsForTheResult() async {
+    var imports = 0
+    var retries = 0
+    var canRetry = false
+    let store = makeStore(isSignedIn: { true }, runImport: { _, _ in imports += 1 }, counts: {
+      .init(accounts: 2, transactions: 3, budgets: 1, wallet: 1,
+        failed: retries < 2 ? [.wallet] : [], canRetryWallet: canRetry)
+    }, retryWalletSync: { retries += 1 })
+    await store.allowWallet()
+    store.skipNotifications()
+    #expect(store.items.last?.state == .working)
+    await settle(store)
+    #expect(!store.canRetryWalletSync)
+    store.retryWalletSync()
+    #expect(!store.isRetryingWallet)
+    canRetry = true
+    for attempt in 1...2 {
+      #expect(store.canRetryWalletSync)
+      store.retryWalletSync()
+      store.retryWalletSync()
+      #expect(!store.canRetryWalletSync)
+      #expect(store.items.last?.state == .working)
+      #expect(store.items.first?.state == .done(count: 2))
+      for _ in 0..<200 where store.isRetryingWallet { await Task.yield() }
+      #expect(retries == attempt)
+      #expect(store.items.last?.state == (attempt == 1 ? .failed : .done(count: 1)))
+    }
+    #expect(!store.canRetryWalletSync)
+    #expect(imports == 1)
+  }
+
+  @Test func accessLossCancelsWalletRetry() async {
+    var allowed = true
+    var retries = 0
+    let store = makeStore(hasAccess: { allowed }, isSignedIn: { true },
+      counts: { .init(failed: [.wallet], canRetryWallet: true) },
+      retryWalletSync: { retries += 1 })
+    await store.allowWallet()
+    store.skipNotifications()
+    await settle(store)
+    store.retryWalletSync()
+    #expect(store.isRetryingWallet)
+    allowed = false
+    store.accessChanged()
+    await Task.yield()
+    #expect(store.step == .subscribe)
+    #expect(!store.isRetryingWallet && !store.canRetryWalletSync)
+    #expect(retries == 0)
   }
 
   @Test func skippingWalletLeavesItOutOfTheImport() async {
@@ -240,7 +307,7 @@ struct SetupStoreTests {
     #expect(store.walletAccess == .off)
     access = .allowed
     await store.allowWallet()
-    #expect(store.step == .walletCheck)
+    #expect(store.step == .notifications)
     #expect(store.includesWallet)
   }
 
@@ -253,6 +320,12 @@ struct SetupStoreTests {
 
   @Test func someoneAlreadySignedInStartsAtWallet() {
     #expect(makeStore(isSignedIn: { true }).step == .wallet)
+  }
+
+  @Test func bareServerAddressesUseHTTPSAndExplicitSchemesStillGoThroughValidation() {
+    #expect(SetupServerStep.address(" sure.example:443/path ") == "https://sure.example:443/path")
+    #expect(SetupServerStep.address("https://sure.example") == "https://sure.example")
+    #expect(SetupServerStep.address("http://sure.example") == "http://sure.example")
   }
 
   @Test func theDemoGoesStraightToTheImport() async {
@@ -305,7 +378,8 @@ struct SetupStoreTests {
     walletAccess: @escaping () -> SetupStore.WalletAccess = { .notAsked },
     signInToDemo: @escaping () async -> Bool = { true },
     runImport: @escaping (SetupStore.Path, Bool) async -> Void = { _, _ in },
-    counts: @escaping () -> SetupStore.Counts = { .init(accounts: 4, transactions: 86, budgets: 9, wallet: 2) }
+    counts: @escaping () -> SetupStore.Counts = { .init(accounts: 4, transactions: 86, budgets: 9, wallet: 2) },
+    retryWalletSync: (() async -> Void)? = nil
   ) -> SetupStore {
     SetupStore(path: path, environment: .init(
       hasAccess: hasAccess, isSignedIn: isSignedIn,
@@ -317,7 +391,8 @@ struct SetupStoreTests {
       recordServerCheck: recordServerCheck,
       troubleshootingDetails: { "details" },
       walletCanBeAsked: walletCanBeAsked, walletAccess: walletAccess, walletAccounts: { ["Apple Card"] }, connectWallet: connectWallet,
-      allowNotifications: { true }, signInToDemo: signInToDemo, runImport: runImport, counts: counts
+      allowNotifications: { true }, signInToDemo: signInToDemo, runImport: runImport, counts: counts,
+      retryWalletSync: retryWalletSync
     ))
   }
 }

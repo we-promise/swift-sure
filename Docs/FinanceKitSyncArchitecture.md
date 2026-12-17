@@ -245,6 +245,13 @@ verified signing, physical-device background delivery, Sure preview access, and
 explicit family-data consent.
 
 
+### Wallet retry during setup
+
+A temporary sync failure during setup can leave the other imported records available.
+“Retry Wallet sync” uses the existing consent and selected accounts.
+Enrollment reuses the configured publisher. The sync service still owns the checkpoint and pending batches.
+Setup hides retry during consent withdrawal or when the publisher needs repair.
+
 ### Retrying disconnection after logout
 
 Local revocation and credential removal happen before the remote disconnect. The

@@ -7,10 +7,13 @@ import SwiftUI
 struct SetupImportView: View {
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   var items: [SetupImportItem]
+  var demo = false
   var sky: SureSky = .lagoon
   /// Nothing came in: why, shown under the headline, with another go.
   var problem: String? = nil
   var retry: () -> Void = {}
+  var retryWallet: (() -> Void)? = nil
+  var isRetryingWallet = false
   /// Back to the server address and sign-in; nil where there is none.
   var signInAgain: (() -> Void)? = nil
   /// Out of setup when nothing came in and there is no sign-in to redo.
@@ -25,6 +28,7 @@ struct SetupImportView: View {
   @State private var turnProgress = 0.0
   @State private var ticks = 0
   @State private var celebrates = false
+  @State private var showsOpenButton = false
   /// The latest `items`, where the running performance can read them.
   @State private var live: [SetupImportItem] = []
 
@@ -37,14 +41,11 @@ struct SetupImportView: View {
       .scrollBounceBehavior(.basedOnSize)
     }
     .background {
-      ZStack {
-        SetupCanvas(sky: sky)
-        if isDone { SetupCanvas(sky: .mint).transition(.opacity) }
-      }
+      SetupCanvas(sky: isDone ? .mint : sky)
     }
     .sensoryFeedback(.impact(weight: .light, intensity: 0.5), trigger: ticks)
     .sensoryFeedback(.impact(weight: .medium), trigger: landed.count) { _, count in count > 0 }
-    .sensoryFeedback(.success, trigger: celebrates) { _, celebrates in celebrates }
+    .sensoryFeedback(.success, trigger: celebrates) { _, celebrates in celebrates && !hasFailures }
     .onChange(of: items, initial: true) { _, items in live = items }
     // A failed run that is tried again plays again from zero.
     .task(id: problem == nil) { await play() }
@@ -53,7 +54,12 @@ struct SetupImportView: View {
   private var content: some View {
     VStack(spacing: 0) {
       Spacer(minLength: 24)
-      ring
+      if problem != nil || (celebrates && hasFailures) {
+        Image(systemName: "exclamationmark.circle").font(.largeTitle)
+          .foregroundStyle(SetupPalette.problem).frame(height: 148)
+      } else {
+        ring
+      }
       Text(headline)
         .font(SureTheme.font(30, .medium, relativeTo: .largeTitle))
         .tracking(-0.6)
@@ -80,14 +86,25 @@ struct SetupImportView: View {
         } else if let goBack {
           SetupQuietButton(title: "Go back", action: goBack)
         }
+      } else if celebrates {
+        if let retryWallet {
+          SetupPrimaryButton(title: "Retry Wallet sync", isBusy: isRetryingWallet, action: retryWallet)
+            .disabled(isRetryingWallet)
+          SetupQuietButton(title: "Open Sure", action: proceed)
+        } else if showsOpenButton || reduceMotion || hasFailures {
+          SetupPrimaryButton(title: "Open Sure", action: proceed)
+        } else {
+          Color.clear.frame(height: 56)
+        }
       } else {
         Button(action: proceed) {
-          Text(isDone ? "Open Sure" : "Continue in the background")
+          Text(demo ? "Open demo while loading" : "Open Sure while loading")
             .font(SureTheme.bodyStrong)
             .frame(maxWidth: .infinity, minHeight: 56)
             .contentShape(.rect)
         }
-        .buttonStyle(SetupProceedButtonStyle(isProminent: isDone))
+        .buttonStyle(.plain)
+        .foregroundStyle(SetupPalette.ink.opacity(0.75))
       }
     }
     .foregroundStyle(SetupPalette.ink)
@@ -96,11 +113,15 @@ struct SetupImportView: View {
     .padding(.bottom, 20)
   }
 
-  private var isDone: Bool { celebrates && problem == nil }
+  private var hasFailures: Bool { items.contains { $0.state == .failed } }
+  private var isDone: Bool { celebrates && problem == nil && !hasFailures && !isRetryingWallet }
 
   private var headline: String {
-    if problem != nil { return String(localized: "Your money didn’t come in.") }
-    return isDone ? String(localized: "You’re all set.") : String(localized: "Bringing in your money.")
+    if problem != nil { return String(localized: "Couldn’t load your accounts") }
+    if isRetryingWallet { return String(localized: "Syncing Apple Wallet") }
+    if celebrates && hasFailures { return String(localized: "Some data couldn’t load") }
+    if demo { return String(localized: "Loading sample data") }
+    return isDone ? String(localized: "You’re all set.") : String(localized: "Loading your accounts")
   }
 
   // MARK: The performance
@@ -111,6 +132,7 @@ struct SetupImportView: View {
     shown = 0
     turnProgress = 0
     celebrates = false
+    showsOpenButton = false
     guard problem == nil else { return }
     guard await pause(0.5) else { return }
     for kind in items.map(\.kind) {
@@ -131,8 +153,16 @@ struct SetupImportView: View {
       }
       guard await pause(0.28) else { return }
     }
-    guard await pause(0.35) else { return }
-    withAnimation(reduceMotion ? .easeOut(duration: 0.3) : .spring(duration: 0.7, bounce: 0.25)) { celebrates = true }
+    if demo && !hasFailures {
+      if !Task.isCancelled { proceed() }
+      return
+    }
+    withAnimation(reduceMotion ? nil : .spring(duration: 0.4, bounce: 0.18)) { celebrates = true }
+    // Move the pause after the ring completes, without adding time to setup.
+    if !reduceMotion && !hasFailures {
+      guard await pause(0.32) else { return }
+    }
+    showsOpenButton = true
   }
 
   /// Counts the row's number up from zero, fast then slowing, ticking as it
@@ -216,23 +246,9 @@ struct SetupImportView: View {
         SetupImportRow(kind: item.kind, stage: stage(of: item), note: item.note)
       }
     }
-    .background(SetupPalette.ink.opacity(0.06), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+    .background(SetupPalette.group, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
     .overlay {
       RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(SetupPalette.ink.opacity(0.1))
     }
-  }
-}
-
-private struct SetupProceedButtonStyle: ButtonStyle {
-  var isProminent: Bool
-
-  func makeBody(configuration: Configuration) -> some View {
-    configuration.label
-      .foregroundStyle(isProminent ? FirstRunPalette.chartInk : SetupPalette.ink.opacity(0.75))
-      .background(
-        isProminent ? FirstRunPalette.bright : .clear,
-        in: RoundedRectangle(cornerRadius: 14, style: .continuous)
-      )
-      .opacity(configuration.isPressed ? 0.8 : 1)
   }
 }

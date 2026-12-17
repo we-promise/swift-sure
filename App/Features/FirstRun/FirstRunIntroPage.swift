@@ -45,12 +45,6 @@ struct FirstRunIntroPage: View {
         .accessibilityAddTraits(.isHeader)
         .firstRunRise(risen, delay: 0.06, reduceMotion: reduceMotion)
 
-      Text(copy.introBody)
-        .font(.callout)
-        .foregroundStyle(.white.opacity(0.78))
-        .padding(.bottom, 10)
-        .firstRunRise(risen, delay: 0.12, reduceMotion: reduceMotion)
-
       Button(action: start) {
         HStack(spacing: 8) {
           Text(copy.introAction)
@@ -61,6 +55,7 @@ struct FirstRunIntroPage: View {
         .contentShape(Rectangle())
       }
       .buttonStyle(FirstRunPrimaryButtonStyle())
+      .padding(.top, 12)
       .frame(maxWidth: .infinity)
       .firstRunRise(risen, delay: 0.18, reduceMotion: reduceMotion)
     }

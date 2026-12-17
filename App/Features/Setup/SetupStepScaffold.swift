@@ -10,9 +10,12 @@ enum SetupLeading {
 }
 
 struct SetupStepScaffold<Artwork: View, Content: View, Actions: View>: View {
+  @Environment(\.hasSetupBackground) private var hasSetupBackground
   var title: LocalizedStringKey
   var detail: LocalizedStringKey?
+  var detailAccessibilityLabel: LocalizedStringKey? = nil
   var leading: SetupLeading = .none
+  var centersForm = false
   @ViewBuilder var artwork: Artwork
   @ViewBuilder var content: Content
   @ViewBuilder var actions: Actions
@@ -24,6 +27,7 @@ struct SetupStepScaffold<Artwork: View, Content: View, Actions: View>: View {
     GeometryReader { proxy in
       ScrollView {
         VStack(spacing: 0) {
+          if centersForm { Spacer(minLength: 0) }
           page
           Spacer(minLength: 24)
           VStack(spacing: 4) { actions }
@@ -37,7 +41,7 @@ struct SetupStepScaffold<Artwork: View, Content: View, Actions: View>: View {
       .scrollDismissesKeyboard(.interactively)
     }
     .overlay(alignment: .topLeading) { leadingButton }
-    .background { SetupPlainBackground() }
+    .background { if !hasSetupBackground { SetupPlainBackground() } }
   }
 
   private var page: some View {
@@ -55,6 +59,8 @@ struct SetupStepScaffold<Artwork: View, Content: View, Actions: View>: View {
           .font(SureTheme.body)
           .foregroundStyle(SetupPalette.ink.opacity(0.7))
           .fixedSize(horizontal: false, vertical: true)
+          .frame(maxWidth: .infinity, alignment: .leading)
+          .accessibilityLabel(Text(detailAccessibilityLabel ?? detail))
           .padding(.top, 10)
       }
       content.padding(.top, 28)
@@ -75,11 +81,20 @@ struct SetupStepScaffold<Artwork: View, Content: View, Actions: View>: View {
 
 extension SetupStepScaffold where Artwork == EmptyView {
   init(
-    title: LocalizedStringKey, detail: LocalizedStringKey? = nil, leading: SetupLeading = .none,
+    title: LocalizedStringKey, detail: LocalizedStringKey? = nil,
+    detailAccessibilityLabel: LocalizedStringKey? = nil,
+    leading: SetupLeading = .none, centersForm: Bool = false,
     @ViewBuilder content: () -> Content, @ViewBuilder actions: () -> Actions
   ) {
-    self.init(title: title, detail: detail, leading: leading, artwork: { EmptyView() }, content: content, actions: actions)
+    self.init(
+      title: title, detail: detail, detailAccessibilityLabel: detailAccessibilityLabel,
+      leading: leading, centersForm: centersForm, artwork: { EmptyView() }, content: content, actions: actions
+    )
   }
+}
+
+extension EnvironmentValues {
+  @Entry var hasSetupBackground = false
 }
 
 /// The ground with one still breath of green in a corner.

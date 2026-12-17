@@ -10,13 +10,16 @@ struct SetupServerStep: View {
 
   var body: some View {
     SetupStepScaffold(
-      title: "Where’s your Sure server?",
-      detail: "The address you open Sure at in a browser.",
-      leading: leading,
+      title: "Server address",
+      detail: "Enter the address you use to open Sure in your browser.",
+      leading: leading, centersForm: true,
       content: {
         VStack(spacing: 12) {
-          TextField("Server address", text: $connection.serverURL,
-            prompt: Text(verbatim: "https://sure.example.com").foregroundStyle(SetupPalette.ink.opacity(0.4)))
+          TextField("Server address", text: Binding(
+            get: { connection.serverURL.hasPrefix("https://") ? String(connection.serverURL.dropFirst(8)) : connection.serverURL },
+            set: { connection.serverURL = $0; store.serverAddressChanged() }
+          ),
+            prompt: Text(verbatim: "sure.example.com").foregroundStyle(SetupPalette.placeholder))
             .textContentType(.URL)
             .focused($isFocused)
             .submitLabel(.continue)
@@ -25,7 +28,7 @@ struct SetupServerStep: View {
             .textInputAutocapitalization(.never)
             .autocorrectionDisabled()
             .setupField(isFocused: isFocused)
-            .accessibilityHint("The HTTPS address of your Sure server")
+            .accessibilityHint("The address of your Sure server")
           if let problem = store.serverProblem { SetupProblem(message: problem) }
           if let guide = store.serverGuide {
             Link("Open the setup guide", destination: guide)
@@ -38,7 +41,7 @@ struct SetupServerStep: View {
         }
       },
       actions: {
-        SetupPrimaryButton(title: "Continue", isBusy: store.isBusy, action: submit)
+        SetupPrimaryButton(title: "Connect", isBusy: store.isBusy, action: submit)
           .disabled(!hasAddress || store.isBusy)
         if let details = store.serverDetails {
           ShareLink(item: details) {
@@ -53,18 +56,25 @@ struct SetupServerStep: View {
         }
       }
     )
-    .onChange(of: connection.serverURL) { store.serverAddressChanged() }
     .onAppear { if connection.serverURL.isEmpty { isFocused = true } }
   }
 
-  /// Any address goes to the check, which says what is wrong with one that
-  /// is not a full HTTPS address rather than leaving Continue greyed out.
+  /// The probe validates the address. A bare hostname always uses HTTPS.
   private var hasAddress: Bool {
     !connection.serverURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
   }
 
   private func submit() {
     guard hasAddress else { return }
-    Task { await store.submitServer(connection.serverURL) }
+    isFocused = false
+    let address = Self.address(connection.serverURL)
+    connection.serverURL = address
+    Task { await store.submitServer(address) }
+  }
+
+  static func address(_ draft: String) -> String {
+    let host = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !host.isEmpty, !host.contains("://"), !host.hasPrefix("/") else { return host }
+    return "https://" + host
   }
 }

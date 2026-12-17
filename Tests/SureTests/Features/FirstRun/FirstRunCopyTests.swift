@@ -89,8 +89,8 @@ struct FirstRunCopyTests {
     let english = try strings(at: resources.appendingPathComponent("en.lproj/FirstRun.strings"))
     let spanish = try strings(at: resources.appendingPathComponent("es.lproj/FirstRun.strings"))
 
-    #expect(english["first_run.chooser.title"] == "Where’s your money?")
-    #expect(spanish["first_run.chooser.title"] == "¿Dónde está tu dinero?")
+    #expect(english["first_run.chooser.title"] == "Get started")
+    #expect(spanish["first_run.chooser.title"] == "Empezar")
     #expect(Set(english.keys) == Set(spanish.keys))
     let spanishFormat = try #require(spanish["first_run.choice.server.price.note"])
     #expect(String(format: spanishFormat, locale: Locale(identifier: "es_ES"), "0,99 €") == "0,99 € al mes.")

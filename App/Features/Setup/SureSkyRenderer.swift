@@ -4,9 +4,9 @@ import QuartzCore
 
 /// Draws a `SureSky` with Metal into a `CAMetalLayer`. Nil when the device
 /// has no Metal; callers then fall back to a still gradient.
-@MainActor
-final class SureSkyRenderer {
-  static let shared = SureSkyRenderer()
+final class SureSkyRenderer: Sendable {
+  // Compile once, off the main actor. The first tap never waits for Metal.
+  static let preparation = Task.detached(priority: .userInitiated) { SureSkyRenderer() }
   static let pixelFormat = MTLPixelFormat.bgra8Unorm
 
   let device: MTLDevice
@@ -29,6 +29,7 @@ final class SureSkyRenderer {
   }
 
   /// One frame into the layer. `time` is animation seconds.
+  @MainActor
   func draw(_ sky: SureSky, time: Double, in layer: CAMetalLayer) {
     let size = layer.drawableSize
     guard size.width >= 1, size.height >= 1,
