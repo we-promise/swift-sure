@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 import SureKit
 @testable import Sure
@@ -257,6 +258,59 @@ struct SetupStoreTests {
     }
     #expect(!store.canRetryWalletSync)
     #expect(imports == 1)
+  }
+
+  @Test func walletSelectionUsesCurrentBalancesOnlyForConsentedAccounts() {
+    let card = LocalFinancialAccount(id: UUID(uuidString: "00000000-0000-0000-0000-000000000001")!,
+      name: "Card", institutionName: "Bank", kind: .liability, balance: nil)
+    var updated = card
+    updated.balance = Money(minorUnits: 100, currency: CurrencyCode("USD")!)
+    var other = card
+    other.id = UUID(uuidString: "00000000-0000-0000-0000-000000000002")!
+    let selection = SetupWalletSelection(accounts: [card], connectionID: "original")
+    #expect(selection.accounts(in: [other, updated], connectionID: "original") == [updated])
+    #expect(selection.accounts(in: [other], connectionID: "original") == nil)
+    #expect(selection.accounts(in: [updated], connectionID: "replacement") == nil)
+  }
+
+  @Test(arguments: [true, false])
+  func pendingWalletRetryKeepsTheImportedAccounts(busy: Bool) async {
+    var retried = false
+    let store = makeStore(isSignedIn: { true }, counts: {
+      if !retried { return .init(accounts: 2, failed: [.wallet], canRetryWallet: true) }
+      return .init(accounts: 0, failed: [.accounts], notes: [.wallet: "Waiting"],
+        canRetryWallet: busy, walletPending: true)
+    }, retryWalletSync: { retried = true })
+    await store.allowWallet()
+    store.skipNotifications()
+    await settle(store)
+    store.retryWalletSync()
+    for _ in 0..<200 where store.isRetryingWallet { await Task.yield() }
+    #expect(store.items.first?.state == .done(count: 2))
+    #expect(store.items.first?.note != nil)
+    #expect(store.items.last?.state == .pending)
+    #expect(!store.items.isFinished)
+    #expect(store.items.fractionSettled == 0.75)
+    #expect(store.items.last?.note == "Waiting")
+    #expect(!store.importFailed)
+    #expect(store.canRetryWalletSync == busy)
+  }
+
+  @Test func failedAccountRefreshAfterWalletSuccessKeepsTheImportedCount() async {
+    var retried = false
+    let store = makeStore(isSignedIn: { true }, counts: {
+      if retried { return .init(accounts: 0, wallet: 1, failed: [.accounts]) }
+      return .init(accounts: 3, failed: [.wallet], canRetryWallet: true)
+    }, retryWalletSync: { retried = true })
+    await store.allowWallet()
+    store.skipNotifications()
+    await settle(store)
+    store.retryWalletSync()
+    for _ in 0..<200 where store.isRetryingWallet { await Task.yield() }
+    #expect(store.items.first?.state == .done(count: 3))
+    #expect(store.items.first?.note != nil)
+    #expect(store.items.last?.state == .done(count: 1))
+    #expect(!store.canRetryWalletSync)
   }
 
   @Test func accessLossCancelsWalletRetry() async {

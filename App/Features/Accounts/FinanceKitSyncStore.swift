@@ -8,6 +8,9 @@ final class FinanceKitSyncStore {
     case unavailable, idle, enrolling, active, syncing, importing, repairRequired, failed(String)
   }
 
+  /// A healthy publisher can still have an unfinished upload.
+  enum SyncResult: Equatable, Sendable { case completed, importing, busy, incomplete }
+
   /// A tab switch or a quick app re-entry must not re-enter the runner. The
   /// process lock would serialise anyway, but losing that race is not a failure
   /// worth showing anyone.
@@ -191,8 +194,10 @@ final class FinanceKitSyncStore {
 
   /// Collects everything since the checkpoint and uploads it. An empty hint set
   /// is the supported "collect everything" request, not a workaround.
-  func sync() async {
-    guard !isBusy, consentAcknowledged, !needsDisconnectRetry, case .active = state else { return }
+  @discardableResult
+  func sync() async -> SyncResult {
+    guard !isBusy else { return .busy }
+    guard consentAcknowledged, !needsDisconnectRetry, case .active = state else { return .incomplete }
     state = .syncing
     isSyncing = true
     defer { isSyncing = false }
@@ -209,8 +214,10 @@ final class FinanceKitSyncStore {
         clearStatus()
       case .uploaded, .noChanges:
         await refreshStatus()
+        return state == .active ? .completed : .incomplete
       case .busy:
         state = .active
+        return .busy
       }
     } catch let error as FinanceKitBatchUploadError where error.kind == .rejected {
       batchRejection = FinanceKitBatchRejection(serverCode: error.code)
@@ -220,16 +227,19 @@ final class FinanceKitSyncStore {
       state = .repairRequired
     } catch FinanceKitSyncError.importPending {
       state = .importing
+      return .importing
     } catch FinanceKitSyncError.streamFailed {
       reportFailure(.sync, error: FinanceKitSyncError.streamFailed)
       await refreshStatus()
     } catch FinanceKitProcessLockError.busy {
       // Another pass already holds the outbox; its result arrives on the next refresh.
       await refreshStatus()
+      return .busy
     } catch {
       reportFailure(.sync, error: error)
       state = .failed("Wallet sync couldn’t finish. Try again.")
     }
+    return .incomplete
   }
 
   private func syncWithCredentialRecovery() async throws -> FinanceKitSyncOutcome {

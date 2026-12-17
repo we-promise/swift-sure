@@ -121,7 +121,7 @@ struct FinanceKitSyncStoreTests {
       recorder: recorder, syncTracking: analytics.tracking)
 
     await store.refresh()
-    await store.sync()
+    #expect(await store.sync() == .completed)
 
     #expect(recorder.recordedCalls == [[]])
     #expect(store.state == .active)
@@ -137,7 +137,7 @@ struct FinanceKitSyncStoreTests {
       diagnostics: diagnostics, syncTracking: analytics.tracking)
 
     await store.refresh()
-    await store.sync()
+    #expect(await store.sync() == .importing)
 
     #expect(store.state == .importing)
     #expect(diagnostics.records.isEmpty)
@@ -153,11 +153,20 @@ struct FinanceKitSyncStoreTests {
       recorder: recorder, diagnostics: diagnostics, syncTracking: analytics.tracking)
 
     await store.refresh()
-    await store.sync()
+    #expect(await store.sync() == .busy)
 
     #expect(store.state == .active)
     #expect(diagnostics.records.isEmpty)
     #expect(analytics.stages == [.started])
+  }
+
+  @Test("A busy runner leaves the upload incomplete even with a healthy publisher")
+  func busyRunner() async {
+    let recorder = SyncRecorder(result: { .busy })
+    let store = makeStore(responses: Self.refreshResponses, recorder: recorder)
+    await store.refresh()
+    #expect(await store.sync() == .busy)
+    #expect(store.state == .active)
   }
 
   @Test("An unexpected failure is reported once the user can act on it")
@@ -525,7 +534,7 @@ struct FinanceKitSyncStoreTests {
     #expect(await publisher.renewals == 0)
     #expect(await publisher.repairs == 0)
     await barrier.resume()
-    await upload.value
+    #expect(await upload.value == .completed)
     #expect(store.state == .active)
   }
 

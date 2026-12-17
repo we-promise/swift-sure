@@ -27,6 +27,15 @@ final class SourceBoundaryUITests: XCTestCase {
   }
 
   @MainActor
+  func testPendingWalletImportKeepsOpenSureAvailable() {
+    let app = launch("setup-import-wallet-pending")
+    XCTAssertTrue(app.staticTexts["Wallet sync is pending"].waitForExistence(timeout: 10))
+    XCTAssertTrue(app.buttons["Open Sure"].wait(for: \.isHittable, toEqual: true, timeout: 5))
+    XCTAssertFalse(app.staticTexts["You’re all set."].exists)
+    XCTAssertFalse(app.buttons["Retry Wallet sync"].exists)
+  }
+
+  @MainActor
   func testReadyScrollsToWalletFailureAndOpenSure() {
     let app = launch("setup-import-done-wallet-failed-short")
     XCTAssertTrue(app.staticTexts["Some data couldn’t load"].waitForExistence(timeout: 15))

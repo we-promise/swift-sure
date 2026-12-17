@@ -57,7 +57,8 @@ struct SetupImportRow: View {
   }
 
   private var shownNote: String? {
-    kind == .wallet || stage == .landed(.failed) ? note : nil
+    if case .landed = stage { return note }
+    return kind == .wallet ? note : nil
   }
 
   private var isDone: Bool {
@@ -75,6 +76,8 @@ struct SetupImportRow: View {
       number(count).foregroundStyle(SetupPalette.ink.opacity(0.7))
     case .landed(.done(let count)):
       if let count { number(count) }
+    case .landed(.pending):
+      Image(systemName: "clock").accessibilityLabel("Pending")
     case .landed(.failed):
       if shownNote == nil {
         Text("Couldn’t load")

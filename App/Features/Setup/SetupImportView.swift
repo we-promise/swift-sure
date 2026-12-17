@@ -45,7 +45,7 @@ struct SetupImportView: View {
     }
     .sensoryFeedback(.impact(weight: .light, intensity: 0.5), trigger: ticks)
     .sensoryFeedback(.impact(weight: .medium), trigger: landed.count) { _, count in count > 0 }
-    .sensoryFeedback(.success, trigger: celebrates) { _, celebrates in celebrates && !hasFailures }
+    .sensoryFeedback(.success, trigger: celebrates) { _, celebrates in celebrates && !hasFailures && !hasPending }
     .onChange(of: items, initial: true) { _, items in live = items }
     // A failed run that is tried again plays again from zero.
     .task(id: problem == nil) { await play() }
@@ -114,12 +114,14 @@ struct SetupImportView: View {
   }
 
   private var hasFailures: Bool { items.contains { $0.state == .failed } }
-  private var isDone: Bool { celebrates && problem == nil && !hasFailures && !isRetryingWallet }
+  private var hasPending: Bool { items.contains { $0.state == .pending } }
+  private var isDone: Bool { celebrates && problem == nil && !hasFailures && !hasPending && !isRetryingWallet }
 
   private var headline: String {
     if problem != nil { return String(localized: "Couldn’t load your accounts") }
     if isRetryingWallet { return String(localized: "Syncing Apple Wallet") }
     if celebrates && hasFailures { return String(localized: "Some data couldn’t load") }
+    if celebrates && hasPending { return String(localized: "Wallet sync is pending") }
     if demo { return String(localized: "Loading sample data") }
     return isDone ? String(localized: "You’re all set.") : String(localized: "Loading your accounts")
   }
@@ -139,8 +141,8 @@ struct SetupImportView: View {
       counting = kind
       shown = 0
       turnProgress = 0
-      // The row spins until its records are really in.
-      while item(kind)?.isSettled == false {
+      // A pending receipt can resume later. End this pass without marking it done.
+      while let row = item(kind), !row.isSettled, row.state != .pending {
         guard await pause(0.12) else { return }
       }
       if case .done(let count?) = item(kind)?.state, count > 0 {
@@ -159,7 +161,7 @@ struct SetupImportView: View {
     }
     withAnimation(reduceMotion ? nil : .spring(duration: 0.4, bounce: 0.18)) { celebrates = true }
     // Move the pause after the ring completes, without adding time to setup.
-    if !reduceMotion && !hasFailures {
+    if !reduceMotion && !hasFailures && !hasPending {
       guard await pause(0.32) else { return }
     }
     showsOpenButton = true
@@ -210,7 +212,8 @@ struct SetupImportView: View {
     // Nothing came in: an empty ring, not a full one.
     guard problem == nil else { return 0 }
     guard !items.isEmpty else { return 1 }
-    return min(1, (Double(landed.count) + turnProgress) / Double(items.count))
+    let confirmed = items.count { landed.contains($0.kind) && $0.isSettled }
+    return min(1, (Double(confirmed) + turnProgress) / Double(items.count))
   }
 
   // MARK: Pieces

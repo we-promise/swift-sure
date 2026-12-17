@@ -118,6 +118,11 @@ struct UITestApp: App {
       } else if scenario.hasPrefix("setup-sky-") {
         SetupCanvas(sky: ["forest": SureSky.forest, "mint": .mint, "lagoon": .lagoon, "dusk": .dusk][
           String(scenario.dropFirst("setup-sky-".count))] ?? .forest)
+      } else if scenario == "setup-import-wallet-pending" {
+        SetupImportView(items: [
+          .init(kind: .accounts, state: .done(count: 1)),
+          .init(kind: .wallet, state: .pending, note: "Sure is still importing your Wallet data.")
+        ], proceed: {})
       } else if scenario.hasPrefix("setup-import") {
         SetupImportView(
           items: scenario.hasPrefix("setup-import-done")

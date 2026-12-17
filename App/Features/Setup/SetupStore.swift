@@ -46,6 +46,7 @@ final class SetupStore {
     /// Why one kind failed, shown on its own row.
     var notes: [SetupImportItem.Kind: String] = [:]
     var canRetryWallet = false
+    var walletPending = false
 
     subscript(kind: SetupImportItem.Kind) -> Int? {
       switch kind {
@@ -132,16 +133,18 @@ final class SetupStore {
   }
 
   private(set) var isRetryingWallet = false
+  private var countsBeforeWalletRetry: Counts?
 
   var canRetryWalletSync: Bool {
     guard path == .server, step == .importing, includesWallet, importPhase == .finished,
           !isRetryingWallet, environment.retryWalletSync != nil, environment.hasAccess() else { return false }
     let counts = environment.counts()
-    return counts.failed.contains(.wallet) && counts.canRetryWallet
+    return (counts.failed.contains(.wallet) || counts.walletPending) && counts.canRetryWallet
   }
 
   func retryWalletSync() {
     guard canRetryWalletSync, let retry = environment.retryWalletSync else { return }
+    if countsBeforeWalletRetry == nil { countsBeforeWalletRetry = environment.counts() }
     isRetryingWallet = true
     importTask = Task { [weak self] in
       guard !Task.isCancelled else { return }
@@ -159,10 +162,11 @@ final class SetupStore {
   }
 
   var items: [SetupImportItem] {
-    let counts = environment.counts()
+    let current = environment.counts()
     var kinds: [SetupImportItem.Kind] = path == .wallet ? [] : [.accounts, .transactions, .budgets]
     if includesWallet { kinds.append(.wallet) }
     return kinds.map { kind in
+      let counts = kind == .wallet ? current : countsBeforeWalletRetry ?? current
       let state: SetupImportItem.State = switch importPhase {
       case .idle: .waiting
       case .failed: .failed
@@ -170,11 +174,15 @@ final class SetupStore {
       // the import returns so the demo and success feedback wait for it too.
       case .running: kind != kinds.last && (counts[kind] ?? 0) > 0 ? .done(count: counts[kind]) : .working
       case .finished where kind == .wallet && isRetryingWallet: .working
+      case .finished where kind == .wallet && counts.walletPending: .pending
       case .finished: counts.failed.contains(kind) ? .failed : .done(count: counts[kind])
+      }
+      if kind == .accounts, current.failed.contains(.accounts), case .done = state, countsBeforeWalletRetry != nil {
+        return SetupImportItem(kind: kind, state: state, note: String(localized: "Imported. Couldn’t refresh after Wallet sync."))
       }
       let names = kind == .wallet && path == .server ? walletAccounts.joined(separator: ", ") : ""
       return SetupImportItem(kind: kind, state: state,
-        note: state == .failed ? counts.notes[kind] : (names.isEmpty ? nil : names))
+        note: state == .failed || state == .pending ? counts.notes[kind] : (names.isEmpty ? nil : names))
     }
   }
 
@@ -214,6 +222,7 @@ final class SetupStore {
   /// Out of a failed import to enter the server and sign in again.
   func signInAgain() {
     guard step == .importing, importFailed, path == .server else { return }
+    includesWallet = false
     importPhase = .idle
     step = .server
   }
@@ -373,6 +382,7 @@ final class SetupStore {
   }
 
   private func startImport() {
+    countsBeforeWalletRetry = nil
     step = .importing
     importPhase = .running
     importTask?.cancel()

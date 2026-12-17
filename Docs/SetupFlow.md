@@ -121,6 +121,9 @@ for Mailussi and reused. The credit is in `SureSkyRenderer` and
 - The last row waits for the import to finish. A local Wallet count cannot confirm an upload.
   After a temporary Wallet failure, “Retry Wallet sync” retries only Wallet and refreshes the account list.
   The button stays disabled during a retry. A repair or a missing subscription needs separate action.
+  Setup keeps the original import results and reports a failed refresh under Accounts.
+  A busy publisher allows another try. An accepted batch still awaiting import shows a pending row.
+  Both states keep “Open Sure” available without the success message or tap.
 - **Importing counts what is really there.** Transactions come from the
   server's own total (one small request), not the week the app loads. If that
   total cannot be read the row shows a tick without a number. The budgets row
@@ -190,6 +193,7 @@ password field in setup.
 The UI tests use a 360-point viewport for `setup-import-short` and
 `setup-import-done-wallet-failed-short`. They scroll to the action during
 import and after a Wallet failure.
+The `setup-import-wallet-pending` test covers pending imports and access to Home.
 
 ## Left
 

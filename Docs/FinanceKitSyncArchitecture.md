@@ -249,7 +249,12 @@ explicit family-data consent.
 
 A temporary sync failure during setup can leave the other imported records available.
 “Retry Wallet sync” uses the existing consent and selected accounts.
+Setup records the selected account IDs and the verified session ID when the person agrees to share.
+Fresh enrollment uses current balances for those IDs only.
+If an account disappears or the session changes, setup blocks the upload.
 Enrollment reuses the configured publisher. The sync service still owns the checkpoint and pending batches.
+Setup uses the upload result to distinguish a busy publisher from a batch that Sure still needs to import.
+A successful health read alone cannot complete the Wallet row.
 Setup hides retry during consent withdrawal or when the publisher needs repair.
 
 ### Retrying disconnection after logout
