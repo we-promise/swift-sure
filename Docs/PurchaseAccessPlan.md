@@ -10,7 +10,7 @@ Require a verified in-app-purchase entitlement before this Apple client connects
 to a Sure backend other than the public `https://demo.sure.am` host. Keep Sure
 credentials and purchase ownership independent.
 Buying client access does not create a Sure account or purchase server hosting.
-The offer explains what the subscription funds and states that hosting is separate.
+The offer explains that the contribution keeps Sure free and open source. It states that the price excludes hosting.
 When both plans are available, one selector shows the yearly and monthly prices.
 The plans stack if they need more space. A single plan needs no selector.
 The purchase button shows the trial period for eligible accounts.
