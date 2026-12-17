@@ -34,6 +34,8 @@ final class SureConnection {
   private(set) var secondFactorRejected = false
   /// Only a new verified session advances setup. Cancellation can restore an old one.
   private(set) var completedSignIns = 0
+  // A committed session can finish refreshing after the person leaves the form.
+  @ObservationIgnored private var signInRevision = 0
   /// Counts Log Outs that have finished, including their app data reset, even
   /// when part of the cleanup failed. First run is rebuilt from this, not from
   /// `isSignedOut`, which turns true before the reset has run.
@@ -183,12 +185,13 @@ final class SureConnection {
 
   func connectWithAPIKey() async { await signIn(.apiKey(normalizedAPIKey)) }
   func cancelAuthentication() {
+    signInRevision += 1
     authentication.cancel()
     secondFactorCode = ""
     secondFactorRejected = false
   }
   func cancelSecondFactor() {
-    authentication.cancel()
+    cancelAuthentication()
     resetSecondFactor()
     password = ""
   }
@@ -200,14 +203,14 @@ final class SureConnection {
   }
 
   func cancelSSOOnboarding() {
-    authentication.cancel()
+    cancelAuthentication()
     authentication.cancelOnboarding()
     password = ""
   }
 
   func suspendAuthentication() {
     resetSecondFactor()
-    authentication.cancel()
+    cancelAuthentication()
     apiKey = ""
     email = ""
     password = ""
@@ -233,7 +236,9 @@ final class SureConnection {
     }
     let destination = serverWebsiteURL
     let previousGeneration = sessionGeneration
+    let revision = signInRevision
     await authentication.signIn(method, serverURL: serverURL)
+    guard revision == signInRevision, !Task.isCancelled else { return }
     // Cancellation can restore a previous connected session. Only the
     // submitted server can supply credentials for the current form.
     if status == .connected, sessionGeneration != previousGeneration,

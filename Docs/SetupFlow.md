@@ -106,7 +106,9 @@ for Mailussi and reused. The credit is in `SureSkyRenderer` and
   step. Log Out clears it.
 - Reopened setup reads the session at startup and when subscription access returns.
   During sign-in, only a new verified session for the selected server advances setup.
-  Canceling a replacement leaves the previous session intact.
+  Back and Cancel stop the attempt from advancing setup, even during the first refresh.
+  If the person changes servers and returns to the same address, they must sign in again.
+  Canceling a replacement before it commits leaves the previous session intact.
 - **Sign-in offers what the server offers.** The single sign-on providers come
   from the server itself (`GET /api/v1/auth/sso_providers`, read by
   `ServerProbe` when the address is checked), under the server's own labels.

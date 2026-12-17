@@ -90,7 +90,11 @@ struct SetupView: View {
   }
 
   private var leading: SetupLeading {
-    store.canGoBack ? .back(store.back) : .close(close)
+    guard store.canGoBack else { return .close(close) }
+    return .back {
+      connection.cancelAuthentication()
+      store.back()
+    }
   }
 }
 

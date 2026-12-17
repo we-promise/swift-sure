@@ -116,6 +116,33 @@ struct SureConnectionTests {
     #expect(try await harness.session.requestContext() == context)
   }
 
+  @Test("Leaving sign-in during the first refresh cannot advance setup or replace new drafts",
+    arguments: ["switch", "return", "cancel"])
+  func abandonedSignInAfterCommit(_ action: String) async throws {
+    let harness = makeHarness(context: nil)
+    let connection = harness.connection
+    let original = connection.serverURL
+    connection.apiKey = "submitted"
+    harness.lifecycle.onDidConnect = { [weak connection] in
+      guard let connection else { return }
+      if action == "cancel" {
+        connection.cancelAuthentication()
+      } else {
+        connection.serverURL = "https://other.example"
+        if action == "return" { connection.serverURL = original }
+      }
+      connection.apiKey = "new-draft"
+    }
+
+    await connection.connectWithAPIKey()
+
+    #expect(connection.status == .connected)
+    #expect(try await harness.session.requestContext().baseURL.absoluteString == original)
+    #expect(connection.serverURL == (action == "switch" ? "https://other.example" : original))
+    #expect(connection.completedSignIns == 0)
+    #expect(connection.apiKey == "new-draft")
+  }
+
   @Test("A saved key belongs only to its own server at launch")
   func mismatchedStoredServer() {
     let harness = makeHarness(context: nil, apiKey: "old-key")
@@ -1362,6 +1389,7 @@ private actor VerificationSpy {
 private final class ConnectionLifecycleSpy: SureConnectionLifecycleHandling {
   var dataCleanupFailure: DataFailure?
   private(set) var didConnectCount = 0
+  var onDidConnect: (() -> Void)?
   private(set) var events: [String] = []
   var suspendsConnectionPreparation = false
   private var didStartConnectionPreparation = false
@@ -1371,6 +1399,7 @@ private final class ConnectionLifecycleSpy: SureConnectionLifecycleHandling {
   func didConnect() async {
     didConnectCount += 1
     events.append("didConnect")
+    onDidConnect?()
   }
 
   func prepareForConnectionChange() async {
