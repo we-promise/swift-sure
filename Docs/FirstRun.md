@@ -79,7 +79,16 @@ three largest categories) are drawn natively from `FirstRunShowcase` sample
 figures, the equivalent of marketing screenshots. They are labeled as an
 illustration for VoiceOver and never shown as account data.
 
-The intro reserves space for the logo, text and button. As the iPhone Duo
+The icon spells Sure, so it stands alone above the headline.
+The intro reserves space for the cards from the first frame.
+The spending card starts to appear after 450 milliseconds. The curve and
+comparison follow at 750 milliseconds. The three categories start to appear
+at 1.2, 1.4 and 1.6 seconds. A light tap marks the
+card and a softer tap marks each category on supported devices.
+With Reduce Motion, the intro shows all the cards immediately without
+motion or taps.
+
+On short displays, the cards leave more sky above them. As the iPhone Duo
 folds or unfolds, the visible cards scale to fit the remaining space.
 The calculation excludes the empty margins around the tilted cards.
 The illustration uses a fixed text size. If larger text needs more room, the page scrolls.

@@ -29,18 +29,13 @@ struct FirstRunIntroPage: View {
 
   private var text: some View {
     VStack(alignment: .leading, spacing: 14) {
-      HStack(spacing: 8) {
-        Image("SureLogo")
-          .resizable()
-          .scaledToFit()
-          .frame(width: 26, height: 26)
-          .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
-        Text(verbatim: "Sure")
-          .font(.headline)
-      }
-      .accessibilityElement(children: .ignore)
-      .accessibilityLabel(Text(verbatim: "Sure"))
-      .firstRunRise(risen, delay: 0, reduceMotion: reduceMotion)
+      Image("SureLogo")
+        .resizable()
+        .scaledToFit()
+        .frame(width: 32, height: 32)
+        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .accessibilityLabel(Text(verbatim: "Sure"))
+        .firstRunRise(risen, delay: 0, reduceMotion: reduceMotion)
 
       Text(copy.introTitle)
         .font(.largeTitle.weight(.medium))

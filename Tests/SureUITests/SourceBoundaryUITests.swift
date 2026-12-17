@@ -11,6 +11,8 @@ final class SourceBoundaryUITests: XCTestCase {
     let headline = app.staticTexts["See where your money went this month."]
     XCTAssertTrue(artwork.waitForExistence(timeout: 10))
     XCTAssertTrue(headline.waitForExistence(timeout: 5))
+    XCTAssertTrue(app.images["Sure"].exists)
+    XCTAssertFalse(app.staticTexts["Sure"].exists)
     XCTAssertGreaterThan(artwork.frame.height, 0)
     XCTAssertLessThanOrEqual(artwork.frame.maxY, headline.frame.minY)
     app.buttons["See my spending"].tap()

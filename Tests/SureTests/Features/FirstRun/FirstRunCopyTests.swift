@@ -4,6 +4,20 @@ import Testing
 
 @Suite("First-run copy and configuration")
 struct FirstRunCopyTests {
+  @Test("The card waits for the copy, then the curve and each category appear in order")
+  func showcaseTiming() {
+    let steps = FirstRunShowcaseStage.Reveal.steps(count: 3, reduceMotion: false)
+    #expect(steps.map(\.reveal) == [.card, .curve, .categories(1), .categories(2), .categories(3)])
+    #expect(steps.first?.wait == .milliseconds(450))
+    #expect(steps.allSatisfy { $0.wait > .zero })
+    #expect(steps.reduce(Duration.zero) { $0 + $1.wait } == .milliseconds(1_600))
+  }
+
+  @Test("Reduce Motion skips all timed stages")
+  func staticShowcase() {
+    #expect(FirstRunShowcaseStage.Reveal.steps(count: 3, reduceMotion: true).isEmpty)
+  }
+
   @Test("Every region has complete copy for the intro and all three choices")
   func completeCopy() {
     let offers: [FirstRunServerOffer] = [
