@@ -17,7 +17,7 @@ struct PlanSetupTests {
 
   @Test("A subscriber is told the server is covered")
   func included() {
-    #expect(PlanSetupView.priceLine(for: .included) == "Your subscription covers it.")
+    #expect(PlanSetupView.priceLine(for: .included) == "Your contribution covers it.")
   }
 
   @Test("No price is invented when the App Store has not answered")

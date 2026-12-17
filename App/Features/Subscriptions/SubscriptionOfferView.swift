@@ -17,7 +17,7 @@ struct SubscriptionOfferView: View {
             .font(SureTheme.font(32, .medium, relativeTo: .largeTitle))
             .tracking(-0.8)
             .accessibilityAddTraits(.isHeader)
-          Text("Your subscription keeps Sure free and open source. Hosting is separate.")
+          Text("Your contribution keeps Sure free and open source. Hosting is not i.")
             .font(SureTheme.body)
             .foregroundStyle(SetupPalette.ink.opacity(0.78))
             .fixedSize(horizontal: false, vertical: true)

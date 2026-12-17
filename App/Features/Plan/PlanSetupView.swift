@@ -73,7 +73,7 @@ struct PlanSetupView: View {
   static func priceLine(for offer: FirstRunServerOffer) -> String {
     switch offer {
     case .included:
-      String(localized: "Your subscription covers it.")
+      String(localized: "Your contributions cover it.")
     case .subscription(let price, let trial?):
       String(localized: "\(trial) free, then \(price) a month.")
     case .subscription(let price, nil):

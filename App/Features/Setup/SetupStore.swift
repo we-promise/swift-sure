@@ -277,7 +277,7 @@ final class SetupStore {
     case .invalidAddress:
       String(localized: "Check the server address and try again.")
     case .subscription:
-      String(localized: "Your subscription couldn’t be confirmed, so the app can’t reach this server. Try again.")
+      String(localized: "Your contribution couldn’t be confirmed, so the app won’t reach this server. Consider helping the project operate.")
     case .offline:
       String(localized: "This device is offline. Connect to the internet and try again.")
     case .hostNotFound:
