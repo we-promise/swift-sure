@@ -32,6 +32,8 @@ final class SureConnection {
   var inviteCode = ""
   private(set) var requiresSecondFactor = false
   private(set) var secondFactorRejected = false
+  /// Only a new verified session advances setup. Cancellation can restore an old one.
+  private(set) var completedSignIns = 0
   /// Counts Log Outs that have finished, including their app data reset, even
   /// when part of the cleanup failed. First run is rebuilt from this, not from
   /// `isSignedOut`, which turns true before the reset has run.
@@ -230,14 +232,17 @@ final class SureConnection {
     default: resetSecondFactor()
     }
     let destination = serverWebsiteURL
+    let previousGeneration = sessionGeneration
     await authentication.signIn(method, serverURL: serverURL)
     // Cancellation can restore a previous connected session. Only the
     // submitted server can supply credentials for the current form.
-    if status == .connected, let destination, destination == serverWebsiteURL, destination == connectedServerURL {
+    if status == .connected, sessionGeneration != previousGeneration,
+       let destination, destination == serverWebsiteURL, destination == connectedServerURL {
       serverURL = destination.absoluteString
       if case .apiKey(let key) = method { apiKey = key } else { apiKey = "" }
       password = ""
       clearAccountDrafts()
+      completedSignIns += 1
     }
   }
 

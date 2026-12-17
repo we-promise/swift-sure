@@ -369,7 +369,7 @@ private final class FixtureAuthentication: ConnectionAuthenticating {
   var pendingOnboarding: MobileSSOOnboardingContext? { nil }
   var isConfigured: Bool { serverURL != nil }
   var isSignedOut: Bool { !isConfigured }
-  var generation: Int { 0 }
+  private(set) var generation = 0
   private(set) var canLogOut: Bool
   var requiresSecondFactor: Bool
   private(set) var serverURL: URL?
@@ -391,6 +391,7 @@ private final class FixtureAuthentication: ConnectionAuthenticating {
       guard requiresSecondFactor else { status = .connecting; return }
       guard code == "123456" else { status = .requiresSecondFactor; return }
       self.serverURL = try? OAuthServerURL(serverURL).url
+      if isConfigured { generation += 1 }
       status = isConfigured ? .connected : .notConnected
     default: break
     }

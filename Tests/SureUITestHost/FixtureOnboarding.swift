@@ -233,7 +233,7 @@ private final class SmokeAuthentication: ConnectionAuthenticating {
   var isConfigured: Bool { status == .connected }
   var isSignedOut: Bool { !isConfigured }
   var pendingOnboarding: MobileSSOOnboardingContext? { nil }
-  var generation: Int { isConfigured ? 1 : 0 }
+  private(set) var generation = 0
   var canLogOut: Bool { isConfigured }
   var allowsWalletPreview: Bool { false }
   var connectionID: String? { isConfigured ? "sample" : nil }
@@ -243,6 +243,7 @@ private final class SmokeAuthentication: ConnectionAuthenticating {
   func signIn(_ method: AuthenticationMethod, serverURL: String) async {
     if case .password(_, _, nil) = method { status = .requiresSecondFactor; return }
     self.serverURL = URL(string: serverURL)
+    generation += 1
     status = .connected
   }
   func cancel() { status = .notConnected }

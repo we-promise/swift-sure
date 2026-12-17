@@ -37,6 +37,14 @@ struct SetupStoreTests {
     #expect(makeStore().step == .server)
   }
 
+  @Test func restoringAPreviousSessionCannotSkipServerEntry() async {
+    let store = makeStore()
+    await store.submitServer("https://sure.example")
+    store.back()
+    store.signedIn()
+    #expect(store.step == .server)
+  }
+
   @Test func theServerMustAnswerBeforeSignIn() async {
     var answers = false
     let sso = SSOProvider(rawValue: "authentik", label: "Sign in with Authentik", strategy: "openid_connect")

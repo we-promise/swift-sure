@@ -104,9 +104,9 @@ for Mailussi and reused. The credit is in `SureSkyRenderer` and
   is open. iOS closes the app when Wallet access is changed in Settings; the
   next launch reopens setup, and a signed-in server path lands on the Wallet
   step. Log Out clears it.
-- **Reopened setup catches up.** `SetupView` reads the subscription and the
-  session once when it appears, because a setup reopened at launch is made
-  before either has loaded.
+- Reopened setup reads the session at startup and when subscription access returns.
+  During sign-in, only a new verified session for the selected server advances setup.
+  Canceling a replacement leaves the previous session intact.
 - **Sign-in offers what the server offers.** The single sign-on providers come
   from the server itself (`GET /api/v1/auth/sso_providers`, read by
   `ServerProbe` when the address is checked), under the server's own labels.

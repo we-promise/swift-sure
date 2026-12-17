@@ -26,9 +26,7 @@ struct SetupView: View {
     // the session have loaded, and they may settle before this view is up.
     .onChange(of: subscriptionAccess.hasAccess, initial: true) { store.accessChanged() }
     .onChange(of: connection.requiresSecondFactor) { _, required in store.secondFactorRequired(required) }
-    .onChange(of: connection.status, initial: true) { _, status in
-      if status == .connected, store.path == .server { store.signedIn() }
-    }
+    .onChange(of: connection.completedSignIns) { store.signedIn() }
   }
 
   @ViewBuilder private var step: some View {

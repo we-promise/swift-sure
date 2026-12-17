@@ -26,7 +26,10 @@ extension ContentView {
     }
     return SetupStore(path: path, environment: .init(
       hasAccess: { access.hasAccess },
-      isSignedIn: { connection.status == .connected },
+      isSignedIn: {
+        connection.status == .connected && connection.connectedServerURL != nil
+          && connection.connectedServerURL == connection.serverWebsiteURL
+      },
       checkServer: checkServer,
       recordServerCheck: { troubleshooting?.record($0) },
       troubleshootingDetails: { troubleshooting?.details ?? "" },
@@ -49,8 +52,9 @@ extension ContentView {
       allowNotifications: { await notifications.enableInsightNotifications() },
       signInToDemo: {
         connection.prepareDemoSignIn()
+        let previous = connection.completedSignIns
         await connection.signInWithPassword()
-        return connection.status == .connected
+        return connection.completedSignIns != previous && connection.isDemoServer
       },
       runImport: { path, includesWallet in
         guard path != .wallet else {

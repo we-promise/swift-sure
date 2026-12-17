@@ -307,7 +307,7 @@ final class SetupStore {
   }
 
   func signedIn() {
-    guard step == .signIn || step == .secondFactor || step == .server || step == .signUp else { return }
+    guard path == .server, step == .signIn || step == .secondFactor || step == .signUp else { return }
     guard environment.hasAccess() else { return }
     step = environment.walletCanBeAsked() ? .wallet : .notifications
   }

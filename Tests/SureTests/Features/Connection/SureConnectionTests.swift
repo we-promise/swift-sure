@@ -110,6 +110,8 @@ struct SureConnectionTests {
     lifecycle.resumeConnectionPreparation()
     await attempt.value
     #expect(connection.serverURL == "https://other.example")
+    #expect(connection.status == .connected)
+    #expect(connection.completedSignIns == 0)
     #expect(connection.apiKey.isEmpty)
     #expect(try await harness.session.requestContext() == context)
   }
@@ -274,6 +276,7 @@ struct SureConnectionTests {
     await harness.connection.connectWithAPIKey()
 
     #expect(harness.connection.status == .connected)
+    #expect(harness.connection.completedSignIns == 1)
     #expect(harness.connection.isConfigured)
     #expect(!harness.connection.isOAuthConnected)
     #expect(harness.connection.isAPIKeyStored)
