@@ -125,6 +125,7 @@ for Mailussi and reused. The credit is in `SureSkyRenderer` and
   The button stays disabled during a retry. A repair or a missing subscription needs separate action.
   Setup keeps the original import results and reports a failed refresh under Accounts.
   A busy publisher allows another try. An accepted batch still awaiting import shows a pending row.
+  A later successful sync for the same connection updates the row while setup stays open.
   Both states keep “Open Sure” available without the success message or tap.
 - **Importing counts what is really there.** Transactions come from the
   server's own total (one small request), not the week the app loads. If that

@@ -49,7 +49,7 @@ struct FinanceKitSyncStoreTests {
       publisher: FinanceKitPublisherStub(connectionID: nil), preferences: preferences)
     model.showsConsentWithdrawalConfirmation = true
 
-    model.resetForLogout()
+    model.resetForSessionChange()
 
     #expect(!model.consentAcknowledged)
     #expect(!model.needsDisconnectRetry)
@@ -137,11 +137,45 @@ struct FinanceKitSyncStoreTests {
       diagnostics: diagnostics, syncTracking: analytics.tracking)
 
     await store.refresh()
-    #expect(await store.sync() == .importing)
+    guard case .importing(let receipt) = await store.sync() else {
+      Issue.record("Expected a pending import")
+      return
+    }
+    #expect(!receipt.completed)
 
     #expect(store.state == .importing)
     #expect(diagnostics.records.isEmpty)
     #expect(analytics.stages == [.started])
+  }
+
+  @Test("Only a later successful sync for the same session completes the pending import",
+    arguments: ["same", "background", "replacement", "repair"])
+  func foregroundCompletesPendingImport(_ action: String) async {
+    let attempts = PendingSyncAttempts()
+    let transport = HTTPDataTransportStub(Array(repeating: Self.refreshResponses, count: 6).flatMap { $0 })
+    let store = FinanceKitSyncStore(client: FinanceKitControlPlaneClient(transport: SureAPITransport(
+      baseURL: URL(string: "https://sure.example")!, dataTransport: transport,
+      authorizer: UnauthenticatedRequestAuthorizer())), publisher: FinanceKitPublisherStub(connectionID: Self.connection),
+      preferences: TestSyncPreferences(true), runSync: { _ in try await attempts.run(backgroundApplied: action == "background") })
+    await store.refresh()
+    guard case .importing(let receipt) = await store.sync() else {
+      Issue.record("Expected a pending import")
+      return
+    }
+    await store.refresh()
+    #expect(!receipt.completed)
+    if action == "replacement" {
+      let lifecycle = ApplicationConnectionLifecycle()
+      lifecycle.financeKitSync = store
+      await lifecycle.prepareForConnectionChange()
+      await lifecycle.didCommitConnectionChange()
+      store.requestConsentChange(true)
+    } else if action == "repair" {
+      await store.repair()
+    }
+    await store.syncOnForeground()
+    #expect(await attempts.count == 2)
+    #expect(receipt.completed == (action == "same" || action == "background"))
   }
 
   @Test("Losing the process lock is not shown to the user as a failure")
@@ -435,6 +469,54 @@ struct FinanceKitSyncStoreTests {
     #expect(diagnostics.records.last == .walletSyncFailed(operation: .status, failure: .offline))
   }
 
+  @Test("A session change waits for cancellation cleanup on the original server")
+  func sessionChangeWaitsForEnrollmentCleanup() async throws {
+    let gate = EnrollmentGate()
+    let transport = HTTPDataTransportStub([
+      try .http(json: #"{"available":true}"#), try .http(fixture: "financekit-connection-health", status: 201),
+      try .http(json: Self.mappingJSON), try .http(fixture: "financekit-activation"), try .http(status: 204)
+    ])
+    let publisher = FinanceKitPublisherStub(connectionID: nil, beforeInstall: { _ = await gate.wait() })
+    let store = store(transport: transport, publisher: publisher)
+    let enrollment = Task { await store.enroll(accounts: [Self.account]) }
+    await gate.waitUntilStarted()
+    Task { await gate.resume() }
+    await store.prepareForSessionChange()
+    #expect(await transport.requests().map(\.httpMethod) == ["GET", "POST", "PUT", "POST", "DELETE"])
+    #expect(await publisher.configuredConnectionID() == nil)
+    await enrollment.value
+  }
+
+  @Test("Session changes cancel Wallet enrollment before it can send account details",
+    arguments: ["replace", "logout", "cancel"])
+  func changingSessionDuringEnrollment(_ action: String) async throws {
+    let gate = EnrollmentGate()
+    let transport = HTTPDataTransportStub([try .http(json: #"{"available":true}"#)])
+    let store = FinanceKitSyncStore(
+      client: FinanceKitControlPlaneClient(transport: SureAPITransport(baseURL: URL(string: "https://sure.example")!,
+        dataTransport: transport, authorizer: UnauthenticatedRequestAuthorizer())),
+      publisher: FinanceKitPublisherStub(connectionID: nil), preferences: TestSyncPreferences(true),
+      entitlementExpiration: { await gate.wait() })
+    let lifecycle = ApplicationConnectionLifecycle()
+    lifecycle.financeKitSync = store
+    let enrollment = Task { await store.enroll(accounts: [Self.account]) }
+    await gate.waitUntilStarted()
+    Task { await gate.resume() }
+    if action == "logout" {
+      await lifecycle.prepareForLogout()
+      lifecycle.didLogOut()
+    } else {
+      await lifecycle.prepareForConnectionChange()
+      #expect(store.isBusy)
+      if action == "cancel" { await lifecycle.didConnect() }
+      else { await lifecycle.didCommitConnectionChange() }
+    }
+    await enrollment.value
+    #expect(await transport.requests().isEmpty)
+    #expect(store.consentAcknowledged == (action == "cancel"))
+    #expect(!store.isBusy)
+  }
+
   @Test("Overlapping enrollment and refresh cannot start another connection")
   func duplicateEnrollmentIsRejected() async throws {
     let gate = EnrollmentGate()
@@ -637,12 +719,17 @@ private actor FinanceKitPublisherStub: FinanceKitPublisherLifecycleHandling {
   private var rejection: FinanceKitBatchRejection?
 
   private let beforeRenew: @Sendable () async -> Void
-  init(connectionID: UUID?, failInstall: Bool = false, rejection: FinanceKitBatchRejection? = nil, beforeRenew: @escaping @Sendable () async -> Void = {}) {
+  private let beforeInstall: @Sendable () async -> Void
+  init(connectionID: UUID?, failInstall: Bool = false, rejection: FinanceKitBatchRejection? = nil,
+       beforeInstall: @escaping @Sendable () async -> Void = {}, beforeRenew: @escaping @Sendable () async -> Void = {}) {
+    self.beforeInstall = beforeInstall
     self.rejection = rejection
     connection = connectionID; self.failInstall = failInstall; self.beforeRenew = beforeRenew
   }
 
   func install(configuration: FinanceKitPublisherConfiguration, credential: String) async throws {
+    await beforeInstall()
+    try Task.checkCancellation()
     if failInstall { throw FinanceKitSyncError.invalidState }
     connection = configuration.connectionID
   }
@@ -712,6 +799,15 @@ private actor EnrollmentGate {
     await withCheckedContinuation { started = $0 }
   }
   func resume() { continuation?.resume(returning: .distantFuture); continuation = nil }
+}
+
+private actor PendingSyncAttempts {
+  private(set) var count = 0
+  func run(backgroundApplied: Bool) throws -> FinanceKitSyncOutcome {
+    count += 1
+    if count == 1 { throw FinanceKitSyncError.importPending }
+    return backgroundApplied ? .noChanges : .uploaded(1)
+  }
 }
 
 private actor PublisherSyncAttempts {

@@ -47,6 +47,8 @@ Equivalent HTTPS addresses keep the drafts. Invalid edits clear them.
 The saved session stays intact until another connection succeeds or the person logs out.
 Setup counts a sign-in only when the session generation changes and the verified server matches the submitted address.
 Cancellation can restore connected status without a new sign-in.
+Before credential replacement or logout, `ApplicationConnectionLifecycle` stops Wallet enrollment and waits for any rollback.
+Only the original session can use the previous sharing decision.
 
 Every backend request passes the final `BackendAccessGate` transport check.
 `CachedFinanceRepository` applies offline-read policy above endpoint clients.

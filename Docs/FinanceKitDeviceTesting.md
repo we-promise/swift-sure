@@ -40,8 +40,12 @@ does not include these experimental endpoints.
 7. Make sure that the other rows keep their results throughout the retry.
 8. Repeat with a busy publisher. Make sure that setup offers another try after the publisher releases the lock.
 9. Delay the import receipt. Make sure that setup shows a pending Wallet row and keeps “Open Sure” available.
-10. After a failed enrollment, add another Wallet account before retrying.
-11. Make sure that Sure receives only the accounts from the original selection.
+10. Let Sure finish the import. Return to setup after the foreground sync interval.
+11. Make sure that the next successful sync completes the Wallet row without a manual retry.
+12. After a failed enrollment, add another Wallet account before retrying.
+13. Make sure that Sure receives only the accounts from the original selection.
+14. Delay enrollment during a retry. Open Home and switch to another test family on the same server.
+15. Make sure that the second family receives no account details or consent from the first family.
 
 ## Device checks
 

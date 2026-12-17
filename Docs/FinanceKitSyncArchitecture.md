@@ -252,9 +252,14 @@ A temporary sync failure during setup can leave the other imported records avail
 Setup records the selected account IDs and the verified session ID when the person agrees to share.
 Fresh enrollment uses current balances for those IDs only.
 If an account disappears or the session changes, setup blocks the upload.
+Before logout or credential replacement, the app blocks new enrollments and cancels the current one.
+It waits for enrollment to stop before it changes the credentials.
+If the replacement fails, the original session keeps its consent. A new session requires new consent.
 Enrollment reuses the configured publisher. The sync service still owns the checkpoint and pending batches.
 Setup uses the upload result to distinguish a busy publisher from a batch that Sure still needs to import.
 A successful health read alone cannot complete the Wallet row.
+A later successful sync for that publisher completes the pending row, even if setup stays open.
+The publisher processes any retained capture first. Repair and session changes invalidate the previous result.
 Setup hides retry during consent withdrawal or when the publisher needs repair.
 
 ### Retrying disconnection after logout

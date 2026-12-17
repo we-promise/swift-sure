@@ -27,7 +27,7 @@ extension ContentView {
       await sync.enroll(accounts: accounts)
       guard !Task.isCancelled, selectedAccounts() != nil else { return }
       let result = await sync.sync()
-      guard !Task.isCancelled else { return }
+      guard !Task.isCancelled, selectedAccounts() != nil else { return }
       totals.walletResult = result
       guard result == .completed else { return }
       await finance.refreshAccounts()
@@ -92,9 +92,11 @@ extension ContentView {
         if path == .server, totals.selection != nil {
           switch totals.walletResult {
           case .completed: break
-          case .importing:
-            walletPending = true
-            notes[.wallet] = String(localized: "Sure is still importing your Wallet data.")
+          case .importing(let receipt):
+            if !receipt.completed || selectedAccounts() == nil {
+              walletPending = true
+              notes[.wallet] = String(localized: "Sure is still importing your Wallet data.")
+            }
           case .busy:
             walletPending = true
             notes[.wallet] = String(localized: "Another Wallet sync is running. Try again shortly.")
