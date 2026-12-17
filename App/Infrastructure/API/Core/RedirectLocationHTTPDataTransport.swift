@@ -31,7 +31,8 @@ struct RedirectLocationHTTPDataTransport: HTTPDataTransport {
           let components = URLComponents(url: url, resolvingAgainstBaseURL: false),
           let scheme = components.scheme?.lowercased(),
           let host = components.host, !host.isEmpty,
-          components.user == nil, components.password == nil else {
+          components.user == nil, components.password == nil,
+          DemoRedirectPolicy.allowsRedirect(from: requestURL, to: url) else {
       return nil
     }
     if scheme == "https" { return url }

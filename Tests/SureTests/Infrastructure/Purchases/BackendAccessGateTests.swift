@@ -49,12 +49,13 @@ struct BackendAccessGateTests {
 
     _ = try await transport.data(for: URLRequest(url: demo))
     #expect(await base.requests().count == 1)
-    #expect(SureDemoServer.baseURL.absoluteString == "https://app.sure.am")
-    #expect(gate.isAllowed(for: URL(string: "https://demo.sure.am")))
+    #expect(SureDemoServer.baseURL.absoluteString == "https://demo.sure.am")
+    #expect(!SureDemoServer.matchesBaseURL(URL(string: "https://app.sure.am")))
     #expect(gate.isAllowed(for: SureDemoServer.baseURL))
     #expect(!gate.isAllowed)
 
     for url in [
+      "https://app.sure.am/api/v1/accounts",
       "https://app.sure.am.evil.example/api/v1/accounts",
       "https://demo.sure.am.evil.example/api/v1/accounts",
       "http://app.sure.am/api/v1/accounts",
@@ -93,18 +94,18 @@ struct BackendAccessGateTests {
   @Test func publicDemoRedirectsCannotLeaveTheCanonicalHost() {
     let demo = SureDemoServer.baseURL.appending(path: "api/v1/accounts")
     #expect(DemoRedirectPolicy.allowsRedirect(from: demo,
-      to: URL(string: "https://app.sure.am/api/v1/accounts?page=2")))
+      to: URL(string: "https://demo.sure.am/api/v1/accounts?page=2")))
     #expect(!DemoRedirectPolicy.allowsRedirect(from: demo,
-      to: URL(string: "https://demo.sure.am/api/v1/accounts")))
+      to: URL(string: "https://app.sure.am/api/v1/accounts")))
     #expect(!DemoRedirectPolicy.allowsRedirect(from: demo,
       to: URL(string: "https://other.example/api/v1/accounts")))
     #expect(!DemoRedirectPolicy.allowsRedirect(from: demo,
       to: URL(string: "http://demo.sure.am/api/v1/accounts")))
   }
 
-  @Test func publicDemoDiscardsResponsesFromTheOtherDemoHost() async throws {
+  @Test func publicDemoDiscardsResponsesFromTheHostedService() async throws {
     let gate = BackendAccessGate()
-    let base = HTTPDataTransportStub([try .http(json: "{}", url: URL(string: "https://demo.sure.am")!)])
+    let base = HTTPDataTransportStub([try .http(json: "{}", url: URL(string: "https://app.sure.am")!)])
     let transport = SubscriptionHTTPDataTransport(base: base, gate: gate)
     await #expect(throws: BackendAccessError.self) {
       try await transport.data(for: URLRequest(url: SureDemoServer.baseURL))
@@ -125,6 +126,20 @@ struct BackendAccessGateTests {
       _ = try await task.value
       Issue.record("A revoked in-flight response must never be delivered")
     } catch { }
+  }
+
+  @Test func hostedSureUsesASubscriptionPermitThatExpires() throws {
+    let gate = entitledTestGate()
+    let hosted = URL(string: "https://app.sure.am/api/v1/accounts")!
+    let permit = try gate.permit(for: hosted)
+    guard case .subscription = permit else {
+      Issue.record("Hosted Sure must use a subscription permit")
+      return
+    }
+    gate.update(expiration: nil)
+    #expect(throws: BackendAccessError.self) { try gate.validate(permit, for: hosted) }
+    #expect(throws: BackendAccessError.self) { try gate.permit(for: hosted) }
+    #expect(!gate.isAllowed(for: hosted))
   }
 
   @Test func expirationAndRevocationInvalidatePermits() throws {

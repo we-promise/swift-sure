@@ -68,7 +68,7 @@ Three ways to start, chosen on first run:
 | --- | --- | --- |
 | Your own Sure server | Subscription | Accounts, transactions, budgets, insights and chat from your server, plus Apple Wallet sync to it. |
 | Apple Wallet only | Free | Apple Card, Apple Cash and other accounts Wallet shares, kept on the iPhone. Held back as "Soon" until it is ready. |
-| Sure's live demo | Free | Sample data from `https://app.sure.am`. |
+| Sure's live demo | Free | Sample data from `https://demo.sure.am`. |
 
 Five tabs:
 
