@@ -95,7 +95,6 @@ final class SureSkyMetalView: UIView {
     guard metal.contentsScale != 1 || metal.drawableSize != size || !hasDrawn else { return }
     metal.contentsScale = 1
     metal.drawableSize = size
-    hasDrawn = true
     drawFrame()
   }
 
@@ -127,7 +126,7 @@ final class SureSkyMetalView: UIView {
   }
 
   private func drawFrame() {
-    guard let metal else { return }
-    renderer.draw(sky, time: time, in: metal)
+    guard let metal else { hasDrawn = false; return }
+    hasDrawn = renderer.draw(sky, time: time, in: metal)
   }
 }
