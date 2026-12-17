@@ -161,6 +161,9 @@ The host never needs a live account or a purchase.
 
 ### Smoke test with sample data
 
+The [Duo screenshots](Images/setup-duo.jpg) show the welcome screen, sign-in, and a failed Wallet sync before and after the update.
+The bottom row shows the offline preview in dark mode.
+
 1. Choose “My Sure server” and select a plan.
 2. Keep the sample address and sign in with the prefilled fields.
 3. Verify the code, sync Wallet, and allow alerts.
