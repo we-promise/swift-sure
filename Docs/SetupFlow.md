@@ -154,6 +154,25 @@ resolution. Import and Ready share one Metal surface.
 
 ## Tests
 
+The UI host scenario `smoke` runs the server and demo paths with in-memory
+services. It hides the Wallet-only choice for design review. The app keeps
+the Soon row. The preview menu resets the flow and selects SSO providers.
+The host never needs a live account or a purchase.
+
+### Smoke test with sample data
+
+1. Choose “My Sure server” and select a plan.
+2. Keep the sample address and sign in with the prefilled fields.
+3. Verify the code, sync Wallet, and allow alerts.
+4. Open Sure and select “Replay welcome”.
+5. Open “Preview options” and select “Preview a Wallet sync failure”.
+6. Tap “Retry Wallet sync”. Make sure that the successful rows stay visible.
+
+To test a server change, return to the address step and edit the hostname.
+Make sure that both the password and the API key fields start empty.
+Use “Reset sample fields” in the preview menu to restore the example server and credentials.
+The preview simulates purchases, authentication, Wallet, and notifications.
+
 `SetupStoreTests` covers the paths. The UI host has the scenarios
 `setup-step-subscribe`, `-server`, `-sign-in`, `-code`, `-wallet`, `-alerts`,
 `setup-import`, `setup-import-done` and `setup-sky-*`.

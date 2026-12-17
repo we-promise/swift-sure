@@ -25,7 +25,8 @@ struct UITestApp: App {
     // UI tests set the environment. A launch argument (`-SURE_SCENARIO name`)
     // does the same for opening a scenario by hand.
     let scenario = ProcessInfo.processInfo.environment["SURE_SCENARIO"]
-      ?? UserDefaults.standard.string(forKey: "SURE_SCENARIO") ?? "onboarding"
+      ?? UserDefaults.standard.string(forKey: "SURE_SCENARIO")
+      ?? (Bundle.main.object(forInfoDictionaryKey: "SureFixtureScenario") as? String) ?? "onboarding"
     self.scenario = scenario
     let connection = FixtureConnection(preview: scenario == "onboarding" || scenario == "plan-setup")
     let client = FixtureClient(failFirst: scenario == "failure", syncedWallet: scenario == "wallet-synced")
@@ -35,6 +36,11 @@ struct UITestApp: App {
     client.showInsights = scenario.hasPrefix("insight-dismissal")
     client.showsActivity = scenario == "activity"
     client.showsFinances = scenario.hasPrefix("home") || scenario == "plan" || scenario == "more"
+    if scenario == "smoke" {
+      client.showsFinances = true
+      client.showsActivity = true
+      client.showsLinkedAccounts = true
+    }
     client.downloadedBalance = scenario == "home-downloaded"
     client.unavailableBalance = scenario == "home-unavailable"
     client.showInsights = client.showInsights || client.showsFinances
@@ -75,7 +81,9 @@ struct UITestApp: App {
 
   var body: some Scene {
     WindowGroup {
-      if scenario.hasPrefix("insight-dismissal") {
+      if scenario == "smoke" {
+        FixtureOnboarding(finance: finance, comparison: comparison, factory: factory, wallet: wallet)
+      } else if scenario.hasPrefix("insight-dismissal") {
         FixtureInsightTabs(finance: finance, client: client)
         .preferredColorScheme(scenario.hasSuffix("dark") ? .dark : .light)
         .task { await finance.refresh() }
@@ -322,7 +330,7 @@ private final class FixtureAnalyticsClient: AnalyticsClient {
 }
 
 @MainActor
-private struct FixtureSubscriptionService: SubscriptionServicing {
+struct FixtureSubscriptionService: SubscriptionServicing {
   var isEntitled = false
   var offersChoice = false
   func plans() async throws -> [SubscriptionPlan] {
@@ -502,7 +510,7 @@ private final class FixtureClient: FinanceDataClient, TransactionHistoryClient, 
   }
 }
 
-private struct FixtureInsightNotifications: InsightNotificationControlling {
+struct FixtureInsightNotifications: InsightNotificationControlling {
   func enableInsightNotifications() async -> Bool { false }
   func disableInsightNotifications() async {}
 }
