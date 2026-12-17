@@ -41,7 +41,9 @@ My Sure server:
    need more space than the screen provides.
 9. Ready: what was imported, then "Open Sure".
 
-Just looking: Choose, Importing (sample data), Ready.
+Just looking: Choose, demo sign-in (the public server and sample credentials
+are already filled in), Continue, Importing (sample data), Ready. No sign-in
+request is sent until Continue; no Wallet or alerts step is included.
 
 Wallet only, once unlocked: Choose, Apple Wallet, Importing, Ready.
 

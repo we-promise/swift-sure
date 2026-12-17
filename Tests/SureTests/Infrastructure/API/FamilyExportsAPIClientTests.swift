@@ -158,6 +158,13 @@ struct FamilyExportsAPIClientTests {
     #expect(destination("file:///etc/passwd") == nil)
     #expect(destination("") == nil)
     #expect(destination(nil) == nil)
+    let demo = URL(string: "https://demo.sure.am/api/v1/family_exports/1/download")!
+    let hosted = URL(string: "https://app.sure.am/api/v1/family_exports/1/download")!
+    #expect(destination("/blobs/a.zip", from: demo) == "https://demo.sure.am/blobs/a.zip")
+    #expect(destination("https://app.sure.am/blobs/a.zip", from: demo) == nil)
+    #expect(destination("https://s3.example/a.zip", from: demo) == nil)
+    #expect(destination("https://app.sure.am/blobs/a.zip") == "https://app.sure.am/blobs/a.zip")
+    #expect(destination("https://s3.example/a.zip", from: hosted) == "https://s3.example/a.zip")
     let local = URL(string: "http://localhost:3000/api/v1/family_exports/1/download")!
     #expect(destination("/blobs/a.zip", from: local) == "http://localhost:3000/blobs/a.zip")
     #expect(destination("http://localhost:4000/a.zip", from: local) == nil)

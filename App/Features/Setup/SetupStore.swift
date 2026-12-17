@@ -11,14 +11,14 @@ final class SetupStore {
     /// The person's own Sure server: subscribe, address, sign in, Wallet,
     /// alerts, import.
     case server
-    /// Sure's public demo: straight to the import.
+    /// Sure's public demo: confirm the filled-in sign-in, then import.
     case demo
     /// Apple Wallet without a server; Wallet access was given on the chooser.
     case wallet
   }
 
   enum Step: Equatable, Sendable {
-    case subscribe, server, signIn, secondFactor, wallet, walletCheck, notifications, importing
+    case subscribe, server, signIn, demoSignIn, secondFactor, wallet, walletCheck, notifications, importing
     /// A new account on the server, reached from sign-in.
     case signUp
   }
@@ -110,7 +110,8 @@ final class SetupStore {
     self.environment = environment
     includesWallet = path == .wallet
     let first: Step = switch path {
-    case .demo, .wallet: .importing
+    case .demo: .demoSignIn
+    case .wallet: .importing
     case .server:
       if !environment.hasAccess() { .subscribe } else if environment.isSignedIn() { .wallet } else { .server }
     }
@@ -328,6 +329,11 @@ final class SetupStore {
 
   func skipNotifications() {
     guard step == .notifications, !isBusy else { return }
+    startImport()
+  }
+
+  func continueToDemo() {
+    guard step == .demoSignIn, path == .demo else { return }
     startImport()
   }
 

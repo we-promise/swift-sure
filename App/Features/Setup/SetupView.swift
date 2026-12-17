@@ -51,6 +51,8 @@ struct SetupView: View {
         SetupSignInStep(connection: connection, providers: store.providers, leading: leading, showOtherWays: showOtherWays,
           showSignUp: store.showSignUp)
       }
+    case .demoSignIn:
+      SetupDemoSignInStep(leading: leading, proceed: store.continueToDemo)
     case .secondFactor:
       SetupSecondFactorStep(connection: connection)
     case .signUp:

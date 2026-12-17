@@ -67,7 +67,9 @@ Buying client access does not create a Sure account or purchase server hosting.
   implementation choice. The deferred app.sure.am entitlement integration remains
   separate and must not introduce RevenueCat into the client.
 - Only the canonical HTTPS `demo.sure.am` host is available before an active
-  trial or paid/shared entitlement. No other production bypass exists for
+  trial or paid/shared entitlement. The prefilled demo screen uses that host;
+  it does not exempt `app.sure.am` or change the [repository rule](../AGENTS.md#subscription-boundary).
+  No other production bypass exists for
   development/TestFlight; test with injected fakes and real sandbox entitlements.
 - Credential entry itself is gated, not just the Connect action. Except for the
   public `https://demo.sure.am` connection, before Apple verifies an active

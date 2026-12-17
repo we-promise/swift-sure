@@ -255,10 +255,26 @@ struct SetupStoreTests {
     #expect(makeStore(isSignedIn: { true }).step == .wallet)
   }
 
-  @Test func theDemoGoesStraightToTheImport() async {
-    let store = makeStore(path: .demo)
-    #expect(store.step == .importing)
+  @Test func theDemoWaitsForContinueThenImportsWithoutWallet() async {
+    var signInCount = 0
+    var imported = false
+    let store = makeStore(path: .demo, hasAccess: { false }, signInToDemo: {
+      signInCount += 1
+      return true
+    }, runImport: { path, includesWallet in
+      #expect(path == .demo)
+      #expect(!includesWallet)
+      imported = true
+    })
+    #expect(store.step == .demoSignIn)
+    #expect(store.importPhase == .idle)
+    #expect(signInCount == 0)
+    store.continueToDemo()
+    store.continueToDemo()
     await settle(store)
+    #expect(store.step == .importing)
+    #expect(signInCount == 1)
+    #expect(imported)
     #expect(store.importPhase == .finished)
     #expect(!store.importFailed)
   }
@@ -266,6 +282,7 @@ struct SetupStoreTests {
   @Test func aDemoThatDoesNotAnswerCanBeTriedAgain() async {
     var works = false
     let store = makeStore(path: .demo, signInToDemo: { works })
+    store.continueToDemo()
     await settle(store)
     #expect(store.importFailed)
     works = true
@@ -284,6 +301,7 @@ struct SetupStoreTests {
     let store = makeStore(path: .demo, counts: {
       .init(accounts: 4, transactions: 0, budgets: 9, wallet: 0, failed: [.transactions])
     })
+    store.continueToDemo()
     await settle(store)
     #expect(store.items.map(\.state) == [.done(count: 4), .failed, .done(count: 9)])
     #expect(!store.importFailed)

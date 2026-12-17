@@ -4,6 +4,23 @@ final class SourceBoundaryUITests: XCTestCase {
   override func setUp() { continueAfterFailure = false }
 
   @MainActor
+  func testDemoShowsFilledInSignInBeforeImport() {
+    let app = launch("setup-step-demo")
+    let server = app.descendants(matching: .any)["demo-server"].firstMatch
+    XCTAssertTrue(server.waitForExistence(timeout: 10))
+    XCTAssertTrue(server.label.contains("https://demo.sure.am"))
+    XCTAssertTrue(app.descendants(matching: .any)["demo-email"].firstMatch.label.contains("user@example.com"))
+    let password = app.secureTextFields["demo-password"]
+    XCTAssertTrue(password.exists)
+    XCTAssertFalse(password.isEnabled)
+    XCTAssertFalse(app.buttons["Open Sure"].exists)
+    let proceed = app.buttons["Continue"]
+    if !proceed.isHittable { app.swipeUp() }
+    proceed.tap()
+    XCTAssertTrue(app.buttons["Open Sure"].waitForExistence(timeout: 15))
+  }
+
+  @MainActor
   func testWelcomeKeepsArtworkAboveHeadline() {
     let app = launch("first-run")
     let artwork = app.descendants(matching: .any)
