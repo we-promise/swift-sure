@@ -261,7 +261,8 @@ final class SourceBoundaryUITests: XCTestCase {
     server.tap()
     server.typeText("https://sure.example.com")
     for name in ["Google", "Apple", "Passkey"] {
-      XCTAssertTrue(app.buttons["Continue with \(name)"].isEnabled)
+      let provider = app.buttons["Continue with \(name)"]
+      XCTAssertTrue(provider.wait(for: \.isEnabled, toEqual: true, timeout: 5), "\(name) stayed disabled after server entry")
     }
     XCTAssertFalse(app.buttons["Continue"].isEnabled)
     // SSO needs a server, but never the password form's credentials.
