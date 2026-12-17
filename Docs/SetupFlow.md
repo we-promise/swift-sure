@@ -164,6 +164,9 @@ The host never needs a live account or a purchase.
 The [Duo screenshots](Images/setup-duo.jpg) show the welcome screen, sign-in, and a failed Wallet sync before and after the update.
 The bottom row shows the offline preview in dark mode.
 
+The [Duo walkthrough](Images/setup-walkthrough.jpg) shows each step from Welcome to Home with sample data.
+Compare the [iPhone SE and Pro Max layouts](Images/setup-phones.jpg) and [both iPad orientations](Images/setup-ipad.jpg).
+
 1. Choose “My Sure server” and select a plan.
 2. Keep the sample address and sign in with the prefilled fields.
 3. Verify the code, sync Wallet, and allow alerts.
