@@ -107,6 +107,17 @@ FX behavior. Amounts remain Decimal, including sub-minor-unit FX precision. The
 server's as-of date determines chart completeness and comparisons. The client
 only formats and folds chart points for presentation.
 
+The Bills screen requests transaction history only for active monthly bills.
+If an edit returns the first active monthly bill, the store fetches missing
+history and keeps the saved edit even if the history request fails.
+The store reuses a completed history request even when it returned no payments.
+
+`BillSchedule` sorts payment amounts once and searches the allowed range for each bill.
+It counts days directly between each pair of dates and reuses the result.
+This preserves the payment window when a clock change shifts local noon.
+The nearest eligible payment wins.
+The lowest UUID breaks a tie. Each payment can cover only one bill.
+
 ## Other session boundaries
 
 `TransactionEditingStore` shares one category request across visible

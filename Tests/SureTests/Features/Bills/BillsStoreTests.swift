@@ -20,6 +20,84 @@ struct BillsStoreTests {
     #expect(snapshot?.suggestions.map(\.id) == [BillFixture.id(3)])
   }
 
+  @Test("Only an active monthly bill needs a transaction history request")
+  func historyDemand() async {
+    let client = BillsClientFake(bills: [
+      BillFixture.bill(1, isMonthly: false), BillFixture.bill(2, status: .suggested)
+    ])
+    let history = PaymentsFake(payments: [])
+    let store = BillsStore(client: client, history: history, calendar: BillFixture.calendar, now: { BillFixture.now })
+    await store.load()
+    #expect(history.reads == 0)
+    #expect(store.snapshot?.others.count == 1)
+    client.bills.append(BillFixture.bill(3))
+    await store.load()
+    #expect(history.reads == 1)
+  }
+
+  @Test("An edit that returns the first monthly bill fetches its payments without reloading bills")
+  func firstMonthlyEdit() async {
+    let bill = BillFixture.bill(1, isMonthly: false)
+    let client = BillsClientFake(bills: [bill])
+    let payment = BillFixture.payment(1, day: 10)
+    let history = PaymentsFake(payments: [payment])
+    let store = BillsStore(client: client, history: history, calendar: BillFixture.calendar, now: { BillFixture.now })
+    await store.load()
+    #expect(history.reads == 0)
+
+    // The schedule changed on the server while the editor was open.
+    client.bills[0] = BillFixture.bill(1)
+    #expect(await store.update(bill, dayOfMonth: 10, autopay: false, notes: "Paid", paymentLink: "") == nil)
+    #expect(store.status(bill.id)?.state == .paid(payment))
+    #expect(store.bill(bill.id)?.notes == "Paid")
+    #expect(history.reads == 1)
+    #expect(client.loads == 1)
+  }
+
+  @Test("A completed empty payment history needs no second read after an edit")
+  func editWithEmptyHistory() async {
+    let bill = BillFixture.bill(1)
+    let client = BillsClientFake(bills: [bill])
+    let history = PaymentsFake(payments: [])
+    let store = BillsStore(client: client, history: history, calendar: BillFixture.calendar, now: { BillFixture.now })
+    await store.load()
+    #expect(await store.update(bill, dayOfMonth: 10, autopay: false, notes: "Rent", paymentLink: "") == nil)
+    #expect(store.status(bill.id)?.isPaid == false)
+    #expect(history.reads == 1)
+  }
+
+  @Test("A payment failure after a successful edit keeps the edit without claiming the bill is unpaid")
+  func editWithoutPayments() async {
+    let bill = BillFixture.bill(1, isMonthly: false)
+    let client = BillsClientFake(bills: [bill])
+    let history = PaymentsFake(payments: [BillFixture.payment(1, day: 10)])
+    let store = BillsStore(client: client, history: history, calendar: BillFixture.calendar, now: { BillFixture.now })
+    await store.load()
+    client.bills[0] = BillFixture.bill(1)
+    history.failure = .offline
+    #expect(await store.update(bill, dayOfMonth: 10, autopay: false, notes: "Saved", paymentLink: "") == nil)
+    #expect(store.bill(bill.id)?.notes == "Saved")
+    #expect(store.state == .failed(DataFailure.offline.localizedDescription))
+    history.failure = nil
+    await store.load()
+    #expect(store.status(bill.id)?.isPaid == true)
+    #expect(client.updates.count == 1)
+  }
+
+  @Test("A payment response after a reset cannot restore an edited bill")
+  func resetDuringEdit() async {
+    let bill = BillFixture.bill(1, isMonthly: false)
+    let client = BillsClientFake(bills: [bill])
+    let history = PaymentsFake(payments: [BillFixture.payment(1, day: 10)])
+    let store = BillsStore(client: client, history: history, calendar: BillFixture.calendar, now: { BillFixture.now })
+    await store.load()
+    client.bills[0] = BillFixture.bill(1)
+    history.beforeResponse = { [weak store] in store?.reset() }
+    #expect(await store.update(bill, dayOfMonth: 10, autopay: false, notes: "Saved", paymentLink: "") == nil)
+    #expect(store.state == .idle)
+    #expect(store.bill(bill.id) == nil)
+  }
+
   @Test("Tracking a suggestion tells the server and loads the new picture")
   func track() async {
     let suggestion = BillFixture.bill(3, "Streamly", cents: 1_599, status: .suggested)
@@ -266,7 +344,18 @@ private final class BillsClientFake: BillsClient {
   }
 }
 
-private struct PaymentsFake: TransactionHistoryClient {
-  var payments: [FinanceTransaction]
-  func fetchTransactions(_ request: TransactionHistoryRequest) async throws -> [FinanceTransaction] { payments }
+@MainActor
+private final class PaymentsFake: TransactionHistoryClient {
+  let payments: [FinanceTransaction]
+  var failure: DataFailure?
+  var beforeResponse: () -> Void = {}
+  var reads = 0
+  init(payments: [FinanceTransaction]) { self.payments = payments }
+
+  func fetchTransactions(_ request: TransactionHistoryRequest) async throws -> [FinanceTransaction] {
+    reads += 1
+    beforeResponse()
+    if let failure { throw failure }
+    return payments
+  }
 }
