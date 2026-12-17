@@ -328,6 +328,7 @@ final class SourceBoundaryUITests: XCTestCase {
 
   @MainActor
   private func revealSignInAction(_ action: XCUIElement, in app: XCUIApplication) {
+    guard !action.isHittable else { return }
     let keyboard = app.keyboards.firstMatch
     if keyboard.exists {
       // Pull down from the form into the keyboard to dismiss it interactively.

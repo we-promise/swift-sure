@@ -367,20 +367,19 @@ private final class FixtureDiagnostics: DiagnosticsControlling {
 private final class FixtureAuthentication: ConnectionAuthenticating {
   private(set) var status: ConnectionStatus = .notConnected
   var pendingOnboarding: MobileSSOOnboardingContext? { nil }
-  var isConfigured: Bool { connected }
-  var isSignedOut: Bool { !connected }
+  var isConfigured: Bool { serverURL != nil }
+  var isSignedOut: Bool { !isConfigured }
   var generation: Int { 0 }
   private(set) var canLogOut: Bool
   var requiresSecondFactor: Bool
-  private let connected: Bool
+  private(set) var serverURL: URL?
   init(canLogOut: Bool = false, requiresSecondFactor: Bool = false, connected: Bool = false) {
     self.canLogOut = canLogOut
     self.requiresSecondFactor = requiresSecondFactor
-    self.connected = connected
+    serverURL = connected ? SureDemoServer.baseURL : nil
   }
   var allowsWalletPreview: Bool { false }
-  var connectionID: String? { connected ? "assistant-history-fixture" : nil }
-  var serverURL: URL? { connected ? SureDemoServer.baseURL : nil }
+  var connectionID: String? { isConfigured ? "ui-test-fixture" : nil }
   var isOAuthConnected: Bool { false }
   func matchesStoredAPIKey(_ key: String) -> Bool { false }
   func signIn(_ method: AuthenticationMethod, serverURL: String) async {
@@ -389,13 +388,16 @@ private final class FixtureAuthentication: ConnectionAuthenticating {
     case .provider(.apple): status = .failed("Apple sign-in started in the test fixture.")
     case .passkey: status = .failed("Passkey sign-in started in the test fixture.")
     case .password(_, _, let code):
-      status = requiresSecondFactor ? (code == "123456" ? .connected : .requiresSecondFactor) : .connecting
+      guard requiresSecondFactor else { status = .connecting; return }
+      guard code == "123456" else { status = .requiresSecondFactor; return }
+      self.serverURL = try? OAuthServerURL(serverURL).url
+      status = isConfigured ? .connected : .notConnected
     default: break
     }
   }
   func cancel() { status = .notConnected }
   func cancelOnboarding() {}
-  func logOut() async { canLogOut = false; status = .notConnected }
+  func logOut() async { canLogOut = false; serverURL = nil; status = .notConnected }
 }
 
 @MainActor
