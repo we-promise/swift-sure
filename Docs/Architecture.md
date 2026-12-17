@@ -42,6 +42,10 @@ Refresh rotation retains the persisted connection ID. A fresh login gets a new
 ID, even for another user on the same server. Legacy sessions derive the previous
 cache namespace once, then persist it through subsequent rotations.
 
+When the server address changes, `SureConnection` cancels pending authentication and clears sign-in and account drafts.
+Equivalent HTTPS addresses keep the drafts. Invalid edits clear them.
+The saved session stays intact until another connection succeeds or the person logs out.
+
 Every backend request passes the final `BackendAccessGate` transport check.
 `CachedFinanceRepository` applies offline-read policy above endpoint clients.
 Candidate verification always uses the live gated path, never cached reads.

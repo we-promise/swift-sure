@@ -72,6 +72,68 @@ struct SureConnectionTests {
     #expect(connection.secondFactorCode.isEmpty)
   }
 
+  @Test("Changing servers discards drafts without touching the committed session", arguments: [
+    "https://other.example", "https://sure.example:8443", "https://sure.example/subpath", "", "invalid"
+  ])
+  func serverChangeClearsDrafts(_ address: String) async throws {
+    let context = try requestContext(server: "https://sure.example", authorization: .apiKey("old-key"))
+    let harness = makeHarness(context: context, apiKey: "old-key", isAPIKeyVerified: true)
+    let connection = harness.connection
+    connection.email = "user@example.com"
+    connection.password = "draft"
+    connection.firstName = "Alex"
+    connection.lastName = "Morgan"
+    connection.inviteCode = "example"
+    connection.secondFactorCode = "123456"
+    #expect(connection.canConnectWithAPIKey)
+    connection.serverURL = address
+    #expect(connection.apiKey.isEmpty && connection.password.isEmpty)
+    #expect(connection.email.isEmpty && connection.secondFactorCode.isEmpty)
+    #expect(connection.firstName.isEmpty && connection.lastName.isEmpty && connection.inviteCode.isEmpty)
+    #expect(!connection.canConnectWithAPIKey && !connection.canSignInWithPassword)
+    #expect(harness.credentials.snapshot.apiKey == "old-key")
+    #expect(try await harness.session.requestContext() == context)
+  }
+
+  @Test("An address edit during verification cannot restore the old key into the new draft")
+  func serverChangeDuringVerification() async throws {
+    let context = try requestContext(server: "https://old.example", authorization: .apiKey("old-key"))
+    let lifecycle = ConnectionLifecycleSpy()
+    lifecycle.suspendsConnectionPreparation = true
+    let harness = makeHarness(context: context, apiKey: "old-key", isAPIKeyVerified: true, lifecycle: lifecycle)
+    let connection = harness.connection
+    connection.serverURL = "https://candidate.example"
+    connection.apiKey = "candidate"
+    let attempt = Task { await connection.connectWithAPIKey() }
+    await lifecycle.waitUntilConnectionPreparationStarted()
+    connection.serverURL = "https://other.example"
+    lifecycle.resumeConnectionPreparation()
+    await attempt.value
+    #expect(connection.serverURL == "https://other.example")
+    #expect(connection.apiKey.isEmpty)
+    #expect(try await harness.session.requestContext() == context)
+  }
+
+  @Test("A saved key belongs only to its own server at launch")
+  func mismatchedStoredServer() {
+    let harness = makeHarness(context: nil, apiKey: "old-key")
+    let state = SureConnectionInitialState(serverURL: "https://other.example",
+      credentials: harness.credentials.snapshot, isExplicitlySignedOut: false,
+      requestContext: nil, initializationError: nil)
+    let connection = SureConnection(initialState: state, authentication: harness.connection.authentication)
+    #expect(connection.apiKey.isEmpty)
+  }
+
+  @Test("Normalizing the same server preserves sign-in drafts")
+  func equivalentServerKeepsDrafts() {
+    let connection = makeHarness(context: nil).connection
+    connection.apiKey = "draft"
+    connection.password = "draft"
+    connection.serverURL = " https://SURE.example:443/ "
+    #expect(connection.canConnectWithAPIKey)
+    #expect(!connection.password.isEmpty)
+  }
+
   @Test("A late MFA response cannot reopen a changed or cancelled login", arguments: ["identity", "cancel"])
   func staleSecondFactorResponse(_ action: String) async {
     let mobile = MobileSSOAuthenticationFake(error: MobileSSOError.mfaRequired)
@@ -97,6 +159,7 @@ struct SureConnectionTests {
     connection.serverURL = server
     #expect(connection.serverDisplayName == "Sure")
     #expect(connection.serverWebsiteURL == nil)
+    #expect(connection.signInAddress == "Sure")
   }
 
   @Test("Server attribution displays the validated host and follows draft changes")
@@ -105,7 +168,9 @@ struct SureConnectionTests {
     connection.serverURL = "  https://demo.sure.am/ \n"
     #expect(connection.serverDisplayName == "demo.sure.am")
     #expect(connection.serverWebsiteURL?.host == "demo.sure.am")
-    connection.serverURL = "https://my.sure.example/finance"
+    #expect(connection.signInAddress == "demo.sure.am")
+    connection.serverURL = "https://my.sure.example:8443/finance"
+    #expect(connection.signInAddress == "my.sure.example:8443/finance")
     #expect(connection.serverDisplayName == "my.sure.example")
     connection.serverURL = ""
     #expect(connection.serverDisplayName == "Sure")
