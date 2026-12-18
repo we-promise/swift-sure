@@ -82,6 +82,28 @@ struct FinanceKitPublisherControllerTests {
     #expect(await controller.batchValidationIssue() == nil)
   }
 
+  @Test("A failed enrollment rollback survives relaunch without a publisher")
+  func partialEnrollmentCleanup() async throws {
+    let environment = environment()
+    defer { try? FileManager.default.removeItem(at: environment.stateURL.deletingLastPathComponent()) }
+    let credentials = PublisherCredentials()
+    let calls = PublisherDisconnectCalls()
+    let controller = FinanceKitPublisherController(gate: BackendAccessGate(), makeEnvironment: { environment })
+    let configuration = try configuration()
+    let target = FinanceKitDisconnectTarget(connectionID: configuration.connectionID, serverURL: configuration.serverURL)
+    try await controller.setPendingDisconnection(target, pending: true)
+    try await controller.setPendingDisconnection(target, pending: false)
+    let store = FinanceKitPublisherStateFileStore(fileURL: environment.stateURL)
+    #expect(try await store.load() == .empty)
+    try await controller.setPendingDisconnection(target, pending: true)
+    try await controller.setPendingDisconnection(target, pending: true)
+    let relaunched = FinanceKitPublisherController(gate: BackendAccessGate(), makeEnvironment: { environment },
+      makeCredentialStore: { _ in credentials }, remoteDisconnect: { await calls.record($0) })
+    try await relaunched.disconnect()
+    #expect(await calls.targets == [target])
+    #expect(try await store.load() == .empty)
+  }
+
   @Test("Failed remote disconnects retain only a retry target and succeed after relaunch")
   func remoteFailureRetriesAfterRelaunch() async throws {
     let environment = environment()

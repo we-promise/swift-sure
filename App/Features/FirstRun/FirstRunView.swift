@@ -6,6 +6,7 @@ import SwiftUI
 struct FirstRunView: View {
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   var store: FirstRunStore
+  var showsWalletChoice = true
 
   var body: some View {
     ZStack {
@@ -22,7 +23,7 @@ struct FirstRunView: View {
       case .choosing:
         FirstRunChooserPage(
           copy: store.copy,
-          choices: store.choices,
+          choices: store.choices.filter { showsWalletChoice || $0.kind != .wallet },
           isBusy: store.isBusy,
           back: { withAnimation(stepAnimation) { store.back() } },
           choose: { kind in Task { await store.choose(kind) } },
@@ -45,11 +46,12 @@ struct FirstRunView: View {
       .ignoresSafeArea()
     }
     .background(FirstRunPalette.night)
+    .task { _ = await SureSkyRenderer.preparation.value }
     // The lake is a dark photo; the choice follows the device.
     .preferredColorScheme(store.step == .intro ? .dark : deviceScheme)
     .sensoryFeedback(.selection, trigger: store.step)
     #if DEBUG
-    .overlay(alignment: .topTrailing) { FirstRunDesignMenu(store: store) }
+    .overlay(alignment: .topTrailing) { if showsWalletChoice { FirstRunDesignMenu(store: store) } }
     #endif
   }
 
@@ -60,11 +62,11 @@ struct FirstRunView: View {
     return scene?.screen.traitCollection.userInterfaceStyle == .light ? .light : .dark
   }
 
-  private var stepAnimation: Animation {
-    reduceMotion ? .easeOut(duration: 0.2) : .spring(duration: 0.55, bounce: 0)
+  private var stepAnimation: Animation? {
+    reduceMotion ? nil : .smooth(duration: 0.3)
   }
 
   private func transition(from edge: Edge) -> AnyTransition {
-    reduceMotion ? .opacity : .move(edge: edge).combined(with: .opacity)
+    reduceMotion ? .identity : .move(edge: edge)
   }
 }

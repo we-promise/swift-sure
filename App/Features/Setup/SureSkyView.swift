@@ -6,15 +6,18 @@ struct SureSkyView: View {
   @Environment(\.colorScheme) private var colorScheme
   var sky: SureSky
 
+  @State private var renderer: SureSkyRenderer?
+
   var body: some View {
     Group {
-      if SureSkyRenderer.shared != nil {
-        SureSkyMetal(sky: sky.resolved(isLight: colorScheme == .light))
+      if let renderer {
+        SureSkyMetal(renderer: renderer, sky: sky.resolved(isLight: colorScheme == .light))
       } else {
         fallback
       }
     }
     .accessibilityHidden(true)
+    .task { renderer = await SureSkyRenderer.preparation.value }
   }
 
   private var fallback: some View {
@@ -33,9 +36,10 @@ struct SureSkyView: View {
 }
 
 private struct SureSkyMetal: UIViewRepresentable {
+  let renderer: SureSkyRenderer
   var sky: SureSky
 
-  func makeUIView(context: Context) -> SureSkyMetalView { SureSkyMetalView(sky: sky) }
+  func makeUIView(context: Context) -> SureSkyMetalView { SureSkyMetalView(renderer: renderer, sky: sky) }
   func updateUIView(_ view: SureSkyMetalView, context: Context) { view.sky = sky }
 }
 
@@ -53,16 +57,20 @@ final class SureSkyMetalView: UIView {
   }
 
   private var time: Double
+  private var hasDrawn = false
   private var lastTick: CFTimeInterval?
   private var displayLink: CADisplayLink?
 
-  init(sky: SureSky) {
+  private let renderer: SureSkyRenderer
+
+  init(renderer: SureSkyRenderer, sky: SureSky) {
+    self.renderer = renderer
     self.sky = sky
     time = sky.start
     super.init(frame: .zero)
     isOpaque = true
     isUserInteractionEnabled = false
-    metal?.device = SureSkyRenderer.shared?.device
+    metal?.device = renderer.device
     metal?.pixelFormat = SureSkyRenderer.pixelFormat
     metal?.framebufferOnly = true
     for name in [UIAccessibility.reduceMotionStatusDidChangeNotification, Notification.Name.NSProcessInfoPowerStateDidChange] {
@@ -80,9 +88,13 @@ final class SureSkyMetalView: UIView {
 
   override func layoutSubviews() {
     super.layoutSubviews()
-    let scale = window?.screen.scale ?? traitCollection.displayScale
-    metal?.contentsScale = scale
-    metal?.drawableSize = CGSize(width: bounds.width * scale, height: bounds.height * scale)
+    // The sky is a soft gradient. Render at point resolution and leave
+    // the text, cards and controls at the display's native scale.
+    guard let metal, !bounds.isEmpty else { return }
+    let size = CGSize(width: ceil(bounds.width), height: ceil(bounds.height))
+    guard metal.contentsScale != 1 || metal.drawableSize != size || !hasDrawn else { return }
+    metal.contentsScale = 1
+    metal.drawableSize = size
     drawFrame()
   }
 
@@ -114,7 +126,7 @@ final class SureSkyMetalView: UIView {
   }
 
   private func drawFrame() {
-    guard let metal else { return }
-    SureSkyRenderer.shared?.draw(sky, time: time, in: metal)
+    guard let metal else { hasDrawn = false; return }
+    hasDrawn = renderer.draw(sky, time: time, in: metal)
   }
 }

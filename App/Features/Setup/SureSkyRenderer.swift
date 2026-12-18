@@ -4,9 +4,9 @@ import QuartzCore
 
 /// Draws a `SureSky` with Metal into a `CAMetalLayer`. Nil when the device
 /// has no Metal; callers then fall back to a still gradient.
-@MainActor
-final class SureSkyRenderer {
-  static let shared = SureSkyRenderer()
+final class SureSkyRenderer: Sendable {
+  // Compile once, off the main actor. The first tap never waits for Metal.
+  static let preparation = Task.detached(priority: .userInitiated) { SureSkyRenderer() }
   static let pixelFormat = MTLPixelFormat.bgra8Unorm
 
   let device: MTLDevice
@@ -29,17 +29,18 @@ final class SureSkyRenderer {
   }
 
   /// One frame into the layer. `time` is animation seconds.
-  func draw(_ sky: SureSky, time: Double, in layer: CAMetalLayer) {
+  @MainActor
+  func draw(_ sky: SureSky, time: Double, in layer: CAMetalLayer) -> Bool {
     let size = layer.drawableSize
     guard size.width >= 1, size.height >= 1,
           let drawable = layer.nextDrawable(),
           let buffer = queue.makeCommandBuffer()
-    else { return }
+    else { return false }
     let pass = MTLRenderPassDescriptor()
     pass.colorAttachments[0].texture = drawable.texture
     pass.colorAttachments[0].loadAction = .dontCare
     pass.colorAttachments[0].storeAction = .store
-    guard let encoder = buffer.makeRenderCommandEncoder(descriptor: pass) else { return }
+    guard let encoder = buffer.makeRenderCommandEncoder(descriptor: pass) else { return false }
     var uniforms = Self.uniforms(sky, time: time, size: size, scale: layer.contentsScale)
     encoder.setRenderPipelineState(pipeline)
     encoder.setFragmentBytes(&uniforms, length: uniforms.count * MemoryLayout<Float>.stride, index: 0)
@@ -47,6 +48,7 @@ final class SureSkyRenderer {
     encoder.endEncoding()
     buffer.present(drawable)
     buffer.commit()
+    return true
   }
 
   /// Laid out as `SkyUniforms` in the shader: 10 colours, then the rest,

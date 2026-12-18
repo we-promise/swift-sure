@@ -35,6 +35,7 @@ final class ApplicationConnectionLifecycle: SureConnectionLifecycleHandling {
   }
 
   func didConnect() async {
+    financeKitSync?.resumeSession()
     await appleCardConnection?.refresh()
     await financeData?.restoreSnapshotIfAvailable()
     await financeData?.refresh()
@@ -43,6 +44,7 @@ final class ApplicationConnectionLifecycle: SureConnectionLifecycleHandling {
   }
 
   func prepareForConnectionChange() async {
+    await financeKitSync?.prepareForSessionChange()
     clearMerchantLogos()
     await financeKitPublisher?.suspend()
     spendingComparison?.invalidate()
@@ -51,6 +53,7 @@ final class ApplicationConnectionLifecycle: SureConnectionLifecycleHandling {
   }
 
   func didFailConnectionChange() async {
+    financeKitSync?.resumeSession()
     await financeKitPublisher?.resumeIfConfigured()
     await spendingComparison?.refresh()
   }
@@ -59,11 +62,13 @@ final class ApplicationConnectionLifecycle: SureConnectionLifecycleHandling {
     dataCleanupFailure = nil
     await clearDownloadedData()
     await clearFinanceKitPublisher()
+    financeKitSync?.resetForSessionChange()
     analytics?.resetIdentity()
     clearLocalData()
   }
 
   func prepareForLogout() async {
+    await financeKitSync?.prepareForSessionChange()
     clearMerchantLogos()
     dataCleanupFailure = nil
     financeData?.disconnect()
@@ -102,7 +107,7 @@ final class ApplicationConnectionLifecycle: SureConnectionLifecycleHandling {
     analytics?.resetIdentity()
     clearLocalData()
     financeData?.disconnect()
-    financeKitSync?.resetForLogout()
+    financeKitSync?.resetForSessionChange()
     do { try resetAppData() }
     catch { reportCleanupFailure(.appDataReset) }
   }

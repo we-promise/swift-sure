@@ -14,7 +14,7 @@ struct FixtureFinanceKitSyncScreen: View {
       if ProcessInfo.processInfo.environment["SURE_RESET_WALLET_CONSENT"] == "1" {
         defaults.removePersistentDomain(forName: "sure-ui-tests-wallet-consent")
       }
-      preferences = UserDefaultsFinanceKitSyncPreferences(defaults: defaults)
+      preferences = UserDefaultsFinanceKitSyncPreferences(defaults: defaults) { "fixture" }
     } else { preferences = FixtureSyncPreferences() }
     let gate = FixtureEnrollmentGate()
     self.gate = gate

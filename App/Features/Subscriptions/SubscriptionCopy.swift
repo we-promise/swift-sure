@@ -7,17 +7,9 @@ enum SubscriptionCopy {
     let price = plan.isAnnual
       ? String(localized: "\(plan.price) a year")
       : String(localized: "\(plan.price) a month")
-    if let trial = plan.trialDuration {
-      return String(localized: "\(trial) free, then \(price). Cancel any time.")
+    if plan.hasTrial {
+      return String(localized: "Then \(price). Cancel anytime.")
     }
-    return String(localized: "\(price). Cancel any time.")
-  }
-
-  /// The second line of a plan when there is more than one to choose from.
-  static func detail(for plan: SubscriptionPlan) -> String {
-    if let equivalent = plan.monthlyEquivalent {
-      return String(localized: "\(equivalent) a month, billed yearly")
-    }
-    return plan.isAnnual ? String(localized: "Billed yearly") : String(localized: "Billed monthly")
+    return String(localized: "\(price). Cancel anytime.")
   }
 }

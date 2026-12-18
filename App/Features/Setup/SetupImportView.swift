@@ -6,11 +6,16 @@ import SwiftUI
 /// sees it happen.
 struct SetupImportView: View {
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
-  var items: [SetupImportItem]
+  /// The animation outlives the view value that started it. Read the store after each pause.
+  var readItems: () -> [SetupImportItem]
+  private var items: [SetupImportItem] { readItems() }
+  var demo = false
   var sky: SureSky = .lagoon
   /// Nothing came in: why, shown under the headline, with another go.
   var problem: String? = nil
   var retry: () -> Void = {}
+  var retryWallet: (() -> Void)? = nil
+  var isRetryingWallet = false
   /// Back to the server address and sign-in; nil where there is none.
   var signInAgain: (() -> Void)? = nil
   /// Out of setup when nothing came in and there is no sign-in to redo.
@@ -25,8 +30,7 @@ struct SetupImportView: View {
   @State private var turnProgress = 0.0
   @State private var ticks = 0
   @State private var celebrates = false
-  /// The latest `items`, where the running performance can read them.
-  @State private var live: [SetupImportItem] = []
+  @State private var showsOpenButton = false
 
   var body: some View {
     GeometryReader { proxy in
@@ -37,15 +41,11 @@ struct SetupImportView: View {
       .scrollBounceBehavior(.basedOnSize)
     }
     .background {
-      ZStack {
-        SetupCanvas(sky: sky)
-        if isDone { SetupCanvas(sky: .mint).transition(.opacity) }
-      }
+      SetupCanvas(sky: isDone ? .mint : sky)
     }
     .sensoryFeedback(.impact(weight: .light, intensity: 0.5), trigger: ticks)
     .sensoryFeedback(.impact(weight: .medium), trigger: landed.count) { _, count in count > 0 }
-    .sensoryFeedback(.success, trigger: celebrates) { _, celebrates in celebrates }
-    .onChange(of: items, initial: true) { _, items in live = items }
+    .sensoryFeedback(.success, trigger: celebrates) { _, celebrates in celebrates && !hasFailures && !hasPending }
     // A failed run that is tried again plays again from zero.
     .task(id: problem == nil) { await play() }
   }
@@ -80,14 +80,25 @@ struct SetupImportView: View {
         } else if let goBack {
           SetupQuietButton(title: "Go back", action: goBack)
         }
+      } else if celebrates {
+        if let retryWallet {
+          SetupPrimaryButton(title: "Retry Wallet sync", isBusy: isRetryingWallet, action: retryWallet)
+            .disabled(isRetryingWallet)
+          SetupQuietButton(title: "Open Sure", action: proceed)
+        } else if showsOpenButton || reduceMotion || hasFailures {
+          SetupPrimaryButton(title: "Open Sure", action: proceed)
+        } else {
+          Color.clear.frame(height: 56)
+        }
       } else {
         Button(action: proceed) {
-          Text(isDone ? "Open Sure" : "Continue in the background")
+          Text(demo ? "Open demo while loading" : "Open Sure while loading")
             .font(SureTheme.bodyStrong)
             .frame(maxWidth: .infinity, minHeight: 56)
             .contentShape(.rect)
         }
-        .buttonStyle(SetupProceedButtonStyle(isProminent: isDone))
+        .buttonStyle(.plain)
+        .foregroundStyle(SetupPalette.ink.opacity(0.75))
       }
     }
     .foregroundStyle(SetupPalette.ink)
@@ -96,11 +107,18 @@ struct SetupImportView: View {
     .padding(.bottom, 20)
   }
 
-  private var isDone: Bool { celebrates && problem == nil }
+  private var hasFailures: Bool { items.contains { $0.state == .failed } }
+  private var showsFailure: Bool { problem != nil || (celebrates && hasFailures) }
+  private var hasPending: Bool { items.contains { $0.state == .pending } }
+  private var isDone: Bool { celebrates && problem == nil && !hasFailures && !hasPending && !isRetryingWallet }
 
   private var headline: String {
-    if problem != nil { return String(localized: "Your money didn’t come in.") }
-    return isDone ? String(localized: "You’re all set.") : String(localized: "Bringing in your money.")
+    if problem != nil { return String(localized: "Couldn’t load your accounts") }
+    if isRetryingWallet { return String(localized: "Syncing Apple Wallet") }
+    if celebrates && hasFailures { return String(localized: "Some data couldn’t load") }
+    if celebrates && hasPending { return String(localized: "Wallet sync is pending") }
+    if demo { return String(localized: "Loading sample data") }
+    return isDone ? String(localized: "You’re all set.") : String(localized: "Loading your accounts")
   }
 
   // MARK: The performance
@@ -111,14 +129,15 @@ struct SetupImportView: View {
     shown = 0
     turnProgress = 0
     celebrates = false
+    showsOpenButton = false
     guard problem == nil else { return }
     guard await pause(0.5) else { return }
     for kind in items.map(\.kind) {
       counting = kind
       shown = 0
       turnProgress = 0
-      // The row spins until its records are really in.
-      while item(kind)?.isSettled == false {
+      // A pending receipt can resume later. End this pass without marking it done.
+      while let row = item(kind), !row.isSettled, row.state != .pending {
         guard await pause(0.12) else { return }
       }
       if case .done(let count?) = item(kind)?.state, count > 0 {
@@ -131,8 +150,16 @@ struct SetupImportView: View {
       }
       guard await pause(0.28) else { return }
     }
-    guard await pause(0.35) else { return }
-    withAnimation(reduceMotion ? .easeOut(duration: 0.3) : .spring(duration: 0.7, bounce: 0.25)) { celebrates = true }
+    if demo && !hasFailures {
+      if !Task.isCancelled { proceed() }
+      return
+    }
+    withAnimation(reduceMotion ? nil : .spring(duration: 0.4, bounce: 0.18)) { celebrates = true }
+    // Move the pause after the ring completes, without adding time to setup.
+    if !reduceMotion && !hasFailures && !hasPending {
+      guard await pause(0.32) else { return }
+    }
+    showsOpenButton = true
   }
 
   /// Counts the row's number up from zero, fast then slowing, ticking as it
@@ -162,7 +189,7 @@ struct SetupImportView: View {
     (try? await Task.sleep(for: .seconds(seconds))) != nil
   }
 
-  private func item(_ kind: SetupImportItem.Kind) -> SetupImportItem? { live.first { $0.kind == kind } }
+  private func item(_ kind: SetupImportItem.Kind) -> SetupImportItem? { items.first { $0.kind == kind } }
 
   private var landing: Animation {
     reduceMotion ? .easeOut(duration: 0.2) : .spring(duration: 0.4, bounce: 0.35)
@@ -177,10 +204,11 @@ struct SetupImportView: View {
   }
 
   private var fraction: Double {
-    // Nothing came in: an empty ring, not a full one.
     guard problem == nil else { return 0 }
+    let items = readItems()
     guard !items.isEmpty else { return 1 }
-    return min(1, (Double(landed.count) + turnProgress) / Double(items.count))
+    let confirmed = items.count { landed.contains($0.kind) && $0.isSettled }
+    return min(1, (Double(confirmed) + turnProgress) / Double(items.count))
   }
 
   // MARK: Pieces
@@ -189,8 +217,9 @@ struct SetupImportView: View {
     ZStack {
       Circle().stroke(SetupPalette.ink.opacity(0.1), lineWidth: 10)
       Circle()
-        .trim(from: 0, to: fraction)
-        .stroke(FirstRunPalette.bright, style: StrokeStyle(lineWidth: 10, lineCap: .round))
+        .trim(from: 0, to: showsFailure ? 1 : fraction)
+        .stroke(showsFailure ? SetupPalette.problem : FirstRunPalette.bright,
+                style: StrokeStyle(lineWidth: 10, lineCap: .round))
         .rotationEffect(.degrees(-90))
         .animation(reduceMotion ? nil : .easeOut(duration: 0.3), value: fraction)
       Image("SureLogo")
@@ -204,7 +233,7 @@ struct SetupImportView: View {
     .scaleEffect(isDone || reduceMotion ? 1 : 0.94)
     .accessibilityElement(children: .ignore)
     .accessibilityLabel("Import progress")
-    .accessibilityValue(Text(fraction, format: .percent.precision(.fractionLength(0))))
+    .accessibilityValue(showsFailure ? Text("Incomplete") : Text(fraction, format: .percent.precision(.fractionLength(0))))
   }
 
   private var rows: some View {
@@ -216,23 +245,9 @@ struct SetupImportView: View {
         SetupImportRow(kind: item.kind, stage: stage(of: item), note: item.note)
       }
     }
-    .background(SetupPalette.ink.opacity(0.06), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+    .background(SetupPalette.group, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
     .overlay {
       RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(SetupPalette.ink.opacity(0.1))
     }
-  }
-}
-
-private struct SetupProceedButtonStyle: ButtonStyle {
-  var isProminent: Bool
-
-  func makeBody(configuration: Configuration) -> some View {
-    configuration.label
-      .foregroundStyle(isProminent ? FirstRunPalette.chartInk : SetupPalette.ink.opacity(0.75))
-      .background(
-        isProminent ? FirstRunPalette.bright : .clear,
-        in: RoundedRectangle(cornerRadius: 14, style: .continuous)
-      )
-      .opacity(configuration.isPressed ? 0.8 : 1)
   }
 }

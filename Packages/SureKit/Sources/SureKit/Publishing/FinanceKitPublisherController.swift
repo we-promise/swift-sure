@@ -249,6 +249,21 @@ public actor FinanceKitPublisherController: FinanceKitPublisherLifecycleHandling
     try await disconnect(consentWithdrawal: true)
   }
 
+  /// An enrollment can fail before install creates a publisher configuration.
+  public func setPendingDisconnection(_ target: FinanceKitDisconnectTarget, pending: Bool) async throws {
+    let environment = try makeEnvironment()
+    let lock = try FinanceKitProcessLock(url: environment.lockURL).acquire()
+    defer { _ = lock }
+    let store = FinanceKitPublisherStateFileStore(fileURL: environment.stateURL)
+    var state = try await store.load()
+    var targets = state.pendingDisconnections ?? []
+    guard targets.contains(target) != pending else { return }
+    if pending { targets.append(target) }
+    else { targets.removeAll { $0 == target } }
+    state.pendingDisconnections = targets.isEmpty ? nil : targets
+    try await store.save(state)
+  }
+
   public func disconnect() async throws {
     try await disconnect(consentWithdrawal: false)
   }

@@ -49,7 +49,7 @@ struct FinanceKitSyncStoreTests {
       publisher: FinanceKitPublisherStub(connectionID: nil), preferences: preferences)
     model.showsConsentWithdrawalConfirmation = true
 
-    model.resetForLogout()
+    model.resetForSessionChange()
 
     #expect(!model.consentAcknowledged)
     #expect(!model.needsDisconnectRetry)
@@ -71,6 +71,24 @@ struct FinanceKitSyncStoreTests {
     let second = store(transport: HTTPDataTransportStub(Self.refreshResponses), publisher: publisher, preferences: preferences)
     await second.refresh()
     #expect(!second.consentAcknowledged)
+  }
+
+  @Test("A publisher left by interrupted replacement cannot grant consent to the new session")
+  func interruptedSessionChange() async throws {
+    let domain = "wallet-replacement-\(UUID().uuidString)"
+    let defaults = try #require(UserDefaults(suiteName: domain))
+    defer { defaults.removePersistentDomain(forName: domain) }
+    let original = UserDefaultsFinanceKitSyncPreferences(defaults: defaults) { "original" }
+    original.consentAcknowledged = true
+    let replacement = UserDefaultsFinanceKitSyncPreferences(defaults: defaults) { "replacement" }
+    let publisher = FinanceKitPublisherStub(connectionID: Self.connection)
+    let transport = HTTPDataTransportStub(Self.refreshResponses)
+    let model = store(transport: transport, publisher: publisher, preferences: replacement)
+    await model.refresh()
+    #expect(!model.consentAcknowledged)
+    #expect(await model.sync() == .incomplete)
+    await model.enroll(accounts: [Self.account])
+    #expect(await transport.requests().isEmpty)
   }
 
   @Test("Enrollment cannot bypass the persisted consent choice")
@@ -121,7 +139,7 @@ struct FinanceKitSyncStoreTests {
       recorder: recorder, syncTracking: analytics.tracking)
 
     await store.refresh()
-    await store.sync()
+    #expect(await store.sync() == .completed)
 
     #expect(recorder.recordedCalls == [[]])
     #expect(store.state == .active)
@@ -137,11 +155,49 @@ struct FinanceKitSyncStoreTests {
       diagnostics: diagnostics, syncTracking: analytics.tracking)
 
     await store.refresh()
-    await store.sync()
+    guard case .importing(let receipt) = await store.sync() else {
+      Issue.record("Expected a pending import")
+      return
+    }
+    #expect(!receipt.completed)
 
     #expect(store.state == .importing)
     #expect(diagnostics.records.isEmpty)
     #expect(analytics.stages == [.started])
+  }
+
+  @Test("Only a later successful sync for the same session completes the pending import",
+    arguments: ["same", "background", "replacement", "repair"])
+  func foregroundCompletesPendingImport(_ action: String) async {
+    let attempts = PendingSyncAttempts()
+    let transport = HTTPDataTransportStub(Array(repeating: Self.refreshResponses, count: 6).flatMap { $0 })
+    let store = FinanceKitSyncStore(client: FinanceKitControlPlaneClient(transport: SureAPITransport(
+      baseURL: URL(string: "https://sure.example")!, dataTransport: transport,
+      authorizer: UnauthenticatedRequestAuthorizer())), publisher: FinanceKitPublisherStub(connectionID: Self.connection),
+      preferences: TestSyncPreferences(true), runSync: { _ in try await attempts.run(backgroundApplied: action == "background") })
+    await store.refresh()
+    guard case .importing(let receipt) = await store.sync() else {
+      Issue.record("Expected a pending import")
+      return
+    }
+    await store.refresh()
+    #expect(!receipt.completed)
+    let pending = FinanceKitSyncStore.SyncResult.importing(receipt)
+    #expect(pending.forSetup(currentState: .active) == pending)
+    #expect(pending.forSetup(currentState: .repairRequired) == .incomplete)
+    #expect(!receipt.completed)
+    if action == "replacement" {
+      let lifecycle = ApplicationConnectionLifecycle()
+      lifecycle.financeKitSync = store
+      await lifecycle.prepareForConnectionChange()
+      await lifecycle.didCommitConnectionChange()
+      store.requestConsentChange(true)
+    } else if action == "repair" {
+      await store.repair()
+    }
+    await store.syncOnForeground()
+    #expect(await attempts.count == 2)
+    #expect(receipt.completed == (action == "same" || action == "background"))
   }
 
   @Test("Losing the process lock is not shown to the user as a failure")
@@ -153,11 +209,20 @@ struct FinanceKitSyncStoreTests {
       recorder: recorder, diagnostics: diagnostics, syncTracking: analytics.tracking)
 
     await store.refresh()
-    await store.sync()
+    #expect(await store.sync() == .busy)
 
     #expect(store.state == .active)
     #expect(diagnostics.records.isEmpty)
     #expect(analytics.stages == [.started])
+  }
+
+  @Test("A busy runner leaves the upload incomplete even with a healthy publisher")
+  func busyRunner() async {
+    let recorder = SyncRecorder(result: { .busy })
+    let store = makeStore(responses: Self.refreshResponses, recorder: recorder)
+    await store.refresh()
+    #expect(await store.sync() == .busy)
+    #expect(store.state == .active)
   }
 
   @Test("An unexpected failure is reported once the user can act on it")
@@ -402,10 +467,14 @@ struct FinanceKitSyncStoreTests {
       .failure(URLError(.notConnectedToInternet)), .failure(URLError(.notConnectedToInternet)),
       .failure(URLError(.notConnectedToInternet))
     ])
-    let store = store(transport: transport, publisher: FinanceKitPublisherStub(connectionID: nil))
+    let publisher = FinanceKitPublisherStub(connectionID: nil)
+    let store = store(transport: transport, publisher: publisher)
     await store.enroll(accounts: [Self.account])
     await store.enroll(accounts: [Self.account])
     #expect(await transport.requests().map(\.httpMethod) == ["GET", "POST", "PUT", "DELETE", "DELETE"])
+    store.resetForSessionChange()
+    #expect(await publisher.pendingTarget == FinanceKitDisconnectTarget(
+      connectionID: Self.connection, serverURL: URL(string: "https://sure.example")!))
   }
 
   @Test("Wallet setup cleanup and health failures report their own safe categories")
@@ -424,6 +493,54 @@ struct FinanceKitSyncStoreTests {
       publisher: FinanceKitPublisherStub(connectionID: Self.connection), diagnostics: diagnostics)
     await health.refresh()
     #expect(diagnostics.records.last == .walletSyncFailed(operation: .status, failure: .offline))
+  }
+
+  @Test("A session change waits for cancellation cleanup on the original server")
+  func sessionChangeWaitsForEnrollmentCleanup() async throws {
+    let gate = EnrollmentGate()
+    let transport = HTTPDataTransportStub([
+      try .http(json: #"{"available":true}"#), try .http(fixture: "financekit-connection-health", status: 201),
+      try .http(json: Self.mappingJSON), try .http(fixture: "financekit-activation"), try .http(status: 204)
+    ])
+    let publisher = FinanceKitPublisherStub(connectionID: nil, beforeInstall: { _ = await gate.wait() })
+    let store = store(transport: transport, publisher: publisher)
+    let enrollment = Task { await store.enroll(accounts: [Self.account]) }
+    await gate.waitUntilStarted()
+    Task { await gate.resume() }
+    await store.prepareForSessionChange()
+    #expect(await transport.requests().map(\.httpMethod) == ["GET", "POST", "PUT", "POST", "DELETE"])
+    #expect(await publisher.configuredConnectionID() == nil)
+    await enrollment.value
+  }
+
+  @Test("Session changes cancel Wallet enrollment before it can send account details",
+    arguments: ["replace", "logout", "cancel"])
+  func changingSessionDuringEnrollment(_ action: String) async throws {
+    let gate = EnrollmentGate()
+    let transport = HTTPDataTransportStub([try .http(json: #"{"available":true}"#)])
+    let store = FinanceKitSyncStore(
+      client: FinanceKitControlPlaneClient(transport: SureAPITransport(baseURL: URL(string: "https://sure.example")!,
+        dataTransport: transport, authorizer: UnauthenticatedRequestAuthorizer())),
+      publisher: FinanceKitPublisherStub(connectionID: nil), preferences: TestSyncPreferences(true),
+      entitlementExpiration: { await gate.wait() })
+    let lifecycle = ApplicationConnectionLifecycle()
+    lifecycle.financeKitSync = store
+    let enrollment = Task { await store.enroll(accounts: [Self.account]) }
+    await gate.waitUntilStarted()
+    Task { await gate.resume() }
+    if action == "logout" {
+      await lifecycle.prepareForLogout()
+      lifecycle.didLogOut()
+    } else {
+      await lifecycle.prepareForConnectionChange()
+      #expect(store.isBusy)
+      if action == "cancel" { await lifecycle.didConnect() }
+      else { await lifecycle.didCommitConnectionChange() }
+    }
+    await enrollment.value
+    #expect(await transport.requests().isEmpty)
+    #expect(store.consentAcknowledged == (action == "cancel"))
+    #expect(!store.isBusy)
   }
 
   @Test("Overlapping enrollment and refresh cannot start another connection")
@@ -525,7 +642,7 @@ struct FinanceKitSyncStoreTests {
     #expect(await publisher.renewals == 0)
     #expect(await publisher.repairs == 0)
     await barrier.resume()
-    await upload.value
+    #expect(await upload.value == .completed)
     #expect(store.state == .active)
   }
 
@@ -580,6 +697,7 @@ struct FinanceKitSyncStoreTests {
     FinanceKitSyncStore(client: FinanceKitControlPlaneClient(transport: SureAPITransport(
       baseURL: URL(string: "https://sure.example")!, dataTransport: transport, authorizer: UnauthenticatedRequestAuthorizer())),
       publisher: publisher, preferences: preferences ?? TestSyncPreferences(true), diagnostics: diagnostics,
+      serverURL: { URL(string: "https://sure.example") },
       entitlementExpiration: { Date.distantFuture }, runSync: { _ in .noChanges })
   }
 
@@ -628,12 +746,17 @@ private actor FinanceKitPublisherStub: FinanceKitPublisherLifecycleHandling {
   private var rejection: FinanceKitBatchRejection?
 
   private let beforeRenew: @Sendable () async -> Void
-  init(connectionID: UUID?, failInstall: Bool = false, rejection: FinanceKitBatchRejection? = nil, beforeRenew: @escaping @Sendable () async -> Void = {}) {
+  private let beforeInstall: @Sendable () async -> Void
+  init(connectionID: UUID?, failInstall: Bool = false, rejection: FinanceKitBatchRejection? = nil,
+       beforeInstall: @escaping @Sendable () async -> Void = {}, beforeRenew: @escaping @Sendable () async -> Void = {}) {
+    self.beforeInstall = beforeInstall
     self.rejection = rejection
     connection = connectionID; self.failInstall = failInstall; self.beforeRenew = beforeRenew
   }
 
   func install(configuration: FinanceKitPublisherConfiguration, credential: String) async throws {
+    await beforeInstall()
+    try Task.checkCancellation()
     if failInstall { throw FinanceKitSyncError.invalidState }
     connection = configuration.connectionID
   }
@@ -650,6 +773,10 @@ private actor FinanceKitPublisherStub: FinanceKitPublisherLifecycleHandling {
   }
   func resumeIfConfigured() async { }
   func suspend() async { }
+  private(set) var pendingTarget: FinanceKitDisconnectTarget?
+  func setPendingDisconnection(_ target: FinanceKitDisconnectTarget, pending: Bool) async throws {
+    pendingTarget = pending ? target : nil
+  }
   private var disconnectFailures = 0
   func setDisconnectFailures(_ count: Int) { disconnectFailures = count }
   func disconnect() async throws {
@@ -703,6 +830,15 @@ private actor EnrollmentGate {
     await withCheckedContinuation { started = $0 }
   }
   func resume() { continuation?.resume(returning: .distantFuture); continuation = nil }
+}
+
+private actor PendingSyncAttempts {
+  private(set) var count = 0
+  func run(backgroundApplied: Bool) throws -> FinanceKitSyncOutcome {
+    count += 1
+    if count == 1 { throw FinanceKitSyncError.importPending }
+    return backgroundApplied ? .noChanges : .uploaded(1)
+  }
 }
 
 private actor PublisherSyncAttempts {

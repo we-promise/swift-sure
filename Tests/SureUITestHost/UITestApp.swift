@@ -25,7 +25,8 @@ struct UITestApp: App {
     // UI tests set the environment. A launch argument (`-SURE_SCENARIO name`)
     // does the same for opening a scenario by hand.
     let scenario = ProcessInfo.processInfo.environment["SURE_SCENARIO"]
-      ?? UserDefaults.standard.string(forKey: "SURE_SCENARIO") ?? "onboarding"
+      ?? UserDefaults.standard.string(forKey: "SURE_SCENARIO")
+      ?? (Bundle.main.object(forInfoDictionaryKey: "SureFixtureScenario") as? String) ?? "onboarding"
     self.scenario = scenario
     let connection = FixtureConnection(preview: scenario == "onboarding" || scenario == "plan-setup")
     let client = FixtureClient(failFirst: scenario == "failure", syncedWallet: scenario == "wallet-synced")
@@ -35,6 +36,11 @@ struct UITestApp: App {
     client.showInsights = scenario.hasPrefix("insight-dismissal")
     client.showsActivity = scenario == "activity"
     client.showsFinances = scenario.hasPrefix("home") || scenario == "plan" || scenario == "more"
+    if scenario == "smoke" {
+      client.showsFinances = true
+      client.showsActivity = true
+      client.showsLinkedAccounts = true
+    }
     client.downloadedBalance = scenario == "home-downloaded"
     client.unavailableBalance = scenario == "home-unavailable"
     client.showInsights = client.showInsights || client.showsFinances
@@ -75,7 +81,9 @@ struct UITestApp: App {
 
   var body: some Scene {
     WindowGroup {
-      if scenario.hasPrefix("insight-dismissal") {
+      if scenario == "smoke" {
+        FixtureOnboarding(finance: finance, comparison: comparison, factory: factory, wallet: wallet)
+      } else if scenario.hasPrefix("insight-dismissal") {
         FixtureInsightTabs(finance: finance, client: client)
         .preferredColorScheme(scenario.hasSuffix("dark") ? .dark : .light)
         .task { await finance.refresh() }
@@ -102,7 +110,7 @@ struct UITestApp: App {
         ))
       } else if scenario.hasPrefix("setup-sign-in-") {
         SetupSignInStep(connection: sureConnection, providers: [.apple, .google],
-          leading: .back({}), showOtherWays: {}, showSignUp: {})
+          leading: .back({}), showSignUp: {})
           .preferredColorScheme(scenario.hasSuffix("dark") ? .dark : .light)
       } else if scenario.hasPrefix("setup-step-") {
         FixtureSetup(step: String(scenario.dropFirst("setup-step-".count)),
@@ -110,9 +118,17 @@ struct UITestApp: App {
       } else if scenario.hasPrefix("setup-sky-") {
         SetupCanvas(sky: ["forest": SureSky.forest, "mint": .mint, "lagoon": .lagoon, "dusk": .dusk][
           String(scenario.dropFirst("setup-sky-".count))] ?? .forest)
+      } else if scenario == "setup-import-failed" {
+        SetupImportView(readItems: { [.init(kind: .accounts, state: .failed)] },
+          problem: "The server didn’t respond.", proceed: {})
+      } else if scenario == "setup-import-wallet-pending" {
+        SetupImportView(readItems: { [
+          .init(kind: .accounts, state: .done(count: 1)),
+          .init(kind: .wallet, state: .pending, note: "Sure is still importing your Wallet data.")
+        ] }, proceed: {})
       } else if scenario.hasPrefix("setup-import") {
         SetupImportView(
-          items: scenario.hasPrefix("setup-import-done")
+          readItems: { scenario.hasPrefix("setup-import-done")
             ? [SetupImportItem(kind: .accounts, state: .done(count: 4)),
                SetupImportItem(kind: .transactions, state: .done(count: 1_280)),
                SetupImportItem(kind: .budgets, state: .done(count: 9)),
@@ -123,7 +139,7 @@ struct UITestApp: App {
             : [SetupImportItem(kind: .accounts, state: .done(count: 4)),
                SetupImportItem(kind: .transactions, state: .working),
                SetupImportItem(kind: .budgets, state: .waiting),
-               SetupImportItem(kind: .wallet, state: .waiting)],
+               SetupImportItem(kind: .wallet, state: .waiting)] },
           proceed: {}
         )
         .frame(height: scenario.hasSuffix("-short") ? 360 : nil)
@@ -322,7 +338,7 @@ private final class FixtureAnalyticsClient: AnalyticsClient {
 }
 
 @MainActor
-private struct FixtureSubscriptionService: SubscriptionServicing {
+struct FixtureSubscriptionService: SubscriptionServicing {
   var isEntitled = false
   var offersChoice = false
   func plans() async throws -> [SubscriptionPlan] {
@@ -359,20 +375,19 @@ private final class FixtureDiagnostics: DiagnosticsControlling {
 private final class FixtureAuthentication: ConnectionAuthenticating {
   private(set) var status: ConnectionStatus = .notConnected
   var pendingOnboarding: MobileSSOOnboardingContext? { nil }
-  var isConfigured: Bool { connected }
-  var isSignedOut: Bool { !connected }
-  var generation: Int { 0 }
+  var isConfigured: Bool { serverURL != nil }
+  var isSignedOut: Bool { !isConfigured }
+  private(set) var generation = 0
   private(set) var canLogOut: Bool
   var requiresSecondFactor: Bool
-  private let connected: Bool
+  private(set) var serverURL: URL?
   init(canLogOut: Bool = false, requiresSecondFactor: Bool = false, connected: Bool = false) {
     self.canLogOut = canLogOut
     self.requiresSecondFactor = requiresSecondFactor
-    self.connected = connected
+    serverURL = connected ? SureDemoServer.baseURL : nil
   }
   var allowsWalletPreview: Bool { false }
-  var connectionID: String? { connected ? "assistant-history-fixture" : nil }
-  var serverURL: URL? { connected ? SureDemoServer.baseURL : nil }
+  var connectionID: String? { isConfigured ? "ui-test-fixture" : nil }
   var isOAuthConnected: Bool { false }
   func matchesStoredAPIKey(_ key: String) -> Bool { false }
   func signIn(_ method: AuthenticationMethod, serverURL: String) async {
@@ -381,13 +396,17 @@ private final class FixtureAuthentication: ConnectionAuthenticating {
     case .provider(.apple): status = .failed("Apple sign-in started in the test fixture.")
     case .passkey: status = .failed("Passkey sign-in started in the test fixture.")
     case .password(_, _, let code):
-      status = requiresSecondFactor ? (code == "123456" ? .connected : .requiresSecondFactor) : .connecting
+      guard requiresSecondFactor else { status = .connecting; return }
+      guard code == "123456" else { status = .requiresSecondFactor; return }
+      self.serverURL = try? OAuthServerURL(serverURL).url
+      if isConfigured { generation += 1 }
+      status = isConfigured ? .connected : .notConnected
     default: break
     }
   }
   func cancel() { status = .notConnected }
   func cancelOnboarding() {}
-  func logOut() async { canLogOut = false; status = .notConnected }
+  func logOut() async { canLogOut = false; serverURL = nil; status = .notConnected }
 }
 
 @MainActor
@@ -502,7 +521,7 @@ private final class FixtureClient: FinanceDataClient, TransactionHistoryClient, 
   }
 }
 
-private struct FixtureInsightNotifications: InsightNotificationControlling {
+struct FixtureInsightNotifications: InsightNotificationControlling {
   func enableInsightNotifications() async -> Bool { false }
   func disableInsightNotifications() async {}
 }
@@ -546,7 +565,7 @@ private struct FixtureSetup: View {
 
   var body: some View {
     SetupView(store: store, subscriptionAccess: subscriptionAccess, connection: connection,
-      close: {}, finish: {}, showOtherWays: {})
+      close: {}, finish: {})
       .task { await subscriptionAccess.refresh() }
   }
 }

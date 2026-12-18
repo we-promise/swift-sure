@@ -7,6 +7,8 @@ struct SetupImportItem: Identifiable, Equatable, Sendable {
   enum State: Equatable, Sendable {
     case waiting
     case working
+    /// This pass ended before the server confirmed the import.
+    case pending
     /// Finished, with how many were brought in when that is known.
     case done(count: Int?)
     case failed
@@ -22,7 +24,7 @@ struct SetupImportItem: Identifiable, Equatable, Sendable {
   var isSettled: Bool {
     switch state {
     case .done, .failed: true
-    case .waiting, .working: false
+    case .waiting, .working, .pending: false
     }
   }
 }
