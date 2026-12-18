@@ -112,6 +112,7 @@ A receipt without a matching sample expense stays in Unmatched.
 
 For automated UI tests, use the original `receipts-library` scenario.
 It uses a simulated camera and keeps all receipts in memory.
+The [sample screenshots](Images/receipts.png) show the inbox, the three closest matches and all 18 possible charges for one receipt.
 
 ## Sure server data
 
