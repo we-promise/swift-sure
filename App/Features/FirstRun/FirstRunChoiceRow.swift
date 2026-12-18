@@ -11,43 +11,13 @@ struct FirstRunChoiceRow: View {
   var action: () -> Void
 
   var body: some View {
-    if choice.kind == .demo { quietRow } else { glassRow }
-  }
-
-  /// The demo is the way out for people who are not ready, so it is a line
-  /// of text under the two real choices, not a third card.
-  private var quietRow: some View {
-    Button(action: action) {
-      HStack(spacing: 6) {
-        Text(choice.title).fontWeight(.semibold)
-        Text(choice.detail).foregroundStyle(SetupPalette.ink.opacity(0.6))
-        Image(systemName: "chevron.right")
-          .font(.caption2.weight(.semibold))
-          .foregroundStyle(SetupPalette.ink.opacity(0.5))
-          .accessibilityHidden(true)
-      }
-      .font(.footnote)
-      .foregroundStyle(SetupPalette.ink.opacity(0.85))
-      .multilineTextAlignment(.center)
-      .frame(maxWidth: .infinity, minHeight: 44)
-      .contentShape(.rect)
-    }
-    .buttonStyle(FirstRunRowButtonStyle())
-    .allowsHitTesting(!isLocked)
-    .accessibilityElement(children: .combine)
-    .accessibilityHint(choice.accessibilityHint)
-  }
-
-  private var glassRow: some View {
     Button(action: action) {
       HStack(spacing: 14) {
         icon
         VStack(alignment: .leading, spacing: 3) {
-          ViewThatFits(in: .horizontal) {
-            HStack(spacing: 8) { title; badge }
-            VStack(alignment: .leading, spacing: 4) { title; badge }
-          }
+          title
           Text(choice.detail)
+          if choice.kind != .demo { badge }
           if let note = choice.note { Text(note) }
         }
         .font(.subheadline)
@@ -64,8 +34,8 @@ struct FirstRunChoiceRow: View {
         }
       }
       .padding(14)
-      .frame(maxWidth: .infinity, minHeight: 76, alignment: .leading)
-      .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+      .frame(maxWidth: .infinity, minHeight: 92, alignment: .leading)
+      .background(SetupPalette.panel.opacity(choice.kind == .demo ? 0.7 : 0.9), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
       .overlay {
         RoundedRectangle(cornerRadius: 18, style: .continuous)
           .stroke(SetupPalette.ink.opacity(0.14))
@@ -117,16 +87,21 @@ struct FirstRunChoiceRow: View {
         .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
         .accessibilityHidden(true)
     case .demo:
-      EmptyView()
+      Image(systemName: "play.fill")
+        .frame(width: 44, height: 44)
+        .background(FirstRunPalette.bright.opacity(0.18), in: .rect(cornerRadius: 12))
+        .accessibilityHidden(true)
     }
   }
 }
 
 private struct FirstRunRowButtonStyle: ButtonStyle {
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
   func makeBody(configuration: Configuration) -> some View {
     configuration.label
       .brightness(configuration.isPressed ? 0.08 : 0)
-      .scaleEffect(configuration.isPressed ? 0.98 : 1)
-      .animation(.spring(duration: 0.2), value: configuration.isPressed)
+      .scaleEffect(configuration.isPressed && !reduceMotion ? 0.96 : 1)
+      .animation(reduceMotion ? nil : .spring(duration: 0.26, bounce: 0.24), value: configuration.isPressed)
   }
 }

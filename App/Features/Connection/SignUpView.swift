@@ -82,7 +82,7 @@ struct SignUpView: View {
   }
 
   private func prompt(_ text: LocalizedStringKey) -> Text {
-    Text(text).foregroundStyle(SetupPalette.ink.opacity(0.4))
+    Text(text).foregroundStyle(SetupPalette.placeholder)
   }
 
   private func submit() {

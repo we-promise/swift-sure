@@ -30,6 +30,7 @@ struct SureAPITransportTests {
     #expect(components.percentEncodedPath == "/self-hosted/api/v1/items/space%20%2F%20percent%25")
     #expect(components.queryItems == [URLQueryItem(name: "search", value: "food & drink")])
     #expect(request.value(forHTTPHeaderField: "X-Api-Key") == "test-key")
+    #expect(request.value(forHTTPHeaderField: "X-Sure-Client") == "swift_mobile")
     #expect(request.value(forHTTPHeaderField: "Accept") == "application/json")
     #expect(request.value(forHTTPHeaderField: "Content-Type") == nil)
   }
@@ -91,10 +92,32 @@ struct SureAPITransportTests {
     }
   }
 
-  @Test("Rejects a bare calendar date where a timestamp is required")
-  func rejectsBareTimestampDate() async throws {
+  @Test("Decodes mixed Sure timestamps with the original millisecond precision")
+  func mixedTimestamps() async throws {
     let stub = HTTPDataTransportStub([
-      try .http(json: #"{"created_at":"2026-08-29"}"#)
+      try .http(json: """
+        [
+          {"created_at":"2026-08-27T16:00:00Z"},
+          {"created_at":"2026-08-27T16:00:00.123Z"},
+          {"created_at":"2026-08-27T09:00:00.123987-07:00"},
+          {"created_at":"2026-08-28T01:00:00+09:00"}
+        ]
+        """)
+    ])
+    let timestamps: [TimestampResponse] = try await makeTransport(stub: stub).send(
+      APIRequest(method: .get, pathComponents: ["api", "v1", "items"])
+    )
+    let whole = Date(timeIntervalSince1970: 1_787_846_400)
+    let fractional = Date(timeIntervalSince1970: 1_787_846_400.123)
+    #expect(timestamps.map(\.createdAt) == [whole, fractional, fractional, whole])
+  }
+
+  @Test("Rejects missing or invalid timestamp components", arguments: [
+    "2026-08-29", "2026-08-29T16:00:00", "2026-08-29T16:69:00Z", "2026-08-29T16:00:65.123Z"
+  ])
+  func rejectsInvalidTimestamp(_ value: String) async throws {
+    let stub = HTTPDataTransportStub([
+      try .http(json: #"{"created_at":"\#(value)"}"#)
     ])
 
     await #expect(throws: SureAPIError.decoding) {
@@ -246,6 +269,7 @@ struct SureAPITransportTests {
         == "Bearer rotated-access"
     )
     #expect(requests.allSatisfy { $0.value(forHTTPHeaderField: "X-Api-Key") == nil })
+    #expect(requests.allSatisfy { $0.value(forHTTPHeaderField: "X-Sure-Client") == "swift_mobile" })
     #expect(repository.credentials?.accessToken == "rotated-access")
     #expect(repository.credentials?.refreshToken == "rotated-refresh")
     #expect(try await session.requestContext().authorization == .bearer("rotated-access"))

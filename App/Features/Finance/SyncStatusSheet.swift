@@ -71,7 +71,7 @@ struct SyncStatusSheet: View {
     case .behind:
       String(localized: "Your Sure server answered, but some data couldn’t be refreshed.") + " " + downloaded
     case .paused:
-      String(localized: "Your subscription has ended, so Sure isn’t syncing. Apple Wallet, your downloaded data and the assistant stay.")
+      String(localized: "Your contributions ended, so Sure isn’t syncing. Apple Wallet, your downloaded data and the local assistant stay.")
     case .signInNeeded:
       String(localized: "Your Sure server no longer accepts this sign-in. Downloaded data stays until you sign in.")
     }

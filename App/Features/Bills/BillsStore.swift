@@ -61,7 +61,8 @@ final class BillsStore {
   private var generation = 0
   /// What the last load brought, kept so a change can redraw the lists
   /// without asking the server for everything again.
-  private var loaded: (bills: [Bill], transactions: [FinanceTransaction], date: Date)?
+  /// Nil means history is unavailable. An empty array is a completed read.
+  private var loaded: (bills: [Bill], transactions: [FinanceTransaction]?, date: Date)?
 
   init(
     client: any BillsClient, history: any TransactionHistoryClient,
@@ -102,11 +103,8 @@ final class BillsStore {
     do {
       let date = now()
       let bills = try await client.fetchBills()
-      var transactions: [FinanceTransaction] = []
-      if bills.contains(where: { $0.status == .active }),
-         let window = BillSchedule.window(now: date, calendar: calendar) {
-        transactions = try await history.fetchTransactions(TransactionHistoryRequest(dateWindow: window))
-      }
+      guard request == generation else { return }
+      let transactions = try await paymentsIfNeeded(for: bills, date: date)
       guard request == generation else { return }
       show(bills: bills, transactions: transactions, date: date)
     } catch {
@@ -120,10 +118,16 @@ final class BillsStore {
     }
   }
 
-  private func show(bills: [Bill], transactions: [FinanceTransaction], date: Date) {
+  private func paymentsIfNeeded(for bills: [Bill], date: Date) async throws -> [FinanceTransaction]? {
+    guard bills.contains(where: { $0.status == .active && $0.isMonthly }) else { return nil }
+    guard let window = BillSchedule.window(now: date, calendar: calendar) else { throw DataFailure.validation }
+    return try await history.fetchTransactions(TransactionHistoryRequest(dateWindow: window))
+  }
+
+  private func show(bills: [Bill], transactions: [FinanceTransaction]?, date: Date) {
     loaded = (bills, transactions, date)
     state = .loaded(Snapshot(
-      statuses: BillSchedule.statuses(bills: bills, transactions: transactions, now: date, calendar: calendar),
+      statuses: BillSchedule.statuses(bills: bills, transactions: transactions ?? [], now: date, calendar: calendar),
       others: bills.filter { $0.status == .active && !$0.isMonthly },
       suggestions: BillSchedule.suggestions(from: bills)
     ))
@@ -193,12 +197,7 @@ final class BillsStore {
     do {
       let updated = try await client.updateBill(id: bill.id, changes)
       guard request == generation else { return nil }
-      if var loaded, let index = loaded.bills.firstIndex(where: { $0.id == bill.id }) {
-        loaded.bills[index] = updated
-        show(bills: loaded.bills, transactions: loaded.transactions, date: loaded.date)
-      } else {
-        await load()
-      }
+      await apply(updated, request: request)
       return nil
     } catch {
       let failure = TransactionEditingFailure(error)
@@ -206,6 +205,36 @@ final class BillsStore {
         ? String(localized: "Sure did not accept that. Check the payment link.")
         : failure.message
     }
+  }
+
+  /// A schedule change on the server can make this the first monthly bill.
+  /// The edit already succeeded even if the payment lookup fails.
+  private func apply(_ updated: Bill, request: Int) async {
+    guard let current = loaded, current.bills.contains(where: { $0.id == updated.id }) else {
+      await load()
+      return
+    }
+
+    var payments = current.transactions
+    var historyFailure: DataFailure?
+    if payments == nil {
+      do {
+        payments = try await paymentsIfNeeded(for: [updated], date: current.date)
+      } catch {
+        historyFailure = DataFailure(error)
+      }
+    }
+
+    // Another bill may have changed while the payment request was in flight.
+    guard request == generation, var latest = loaded, latest.date == current.date,
+          let index = latest.bills.firstIndex(where: { $0.id == updated.id }) else { return }
+    latest.bills[index] = updated
+    if let historyFailure, latest.transactions == nil {
+      loaded = latest
+      state = .failed(historyFailure.localizedDescription)
+      return
+    }
+    show(bills: latest.bills, transactions: latest.transactions ?? payments, date: latest.date)
   }
 
   /// Deletes a bill on the server, then takes it out of the lists. Returns

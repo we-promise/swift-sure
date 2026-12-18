@@ -9,7 +9,7 @@ struct SetupWalletStep: View {
 
   var body: some View {
     SetupStepScaffold(
-      title: "Bring in Apple Wallet.",
+      title: "Sync Apple Wallet",
       detail: detail,
       artwork: { SetupWalletArtwork() },
       content: { EmptyView() },
@@ -28,9 +28,9 @@ struct SetupWalletStep: View {
   private var detail: LocalizedStringKey {
     switch store.walletAccess {
     case .notAsked:
-      "Apple Card, Cash and Savings sync to your Sure server, where your Sure family can see them."
+      "Your selected accounts and transactions will sync to your Sure server. Your Sure family can see them."
     case .allowed:
-      "Apple Card, Cash and Savings sync to your Sure server, where your Sure family can see them. This iPhone already lets Sure read Wallet, so Apple won’t ask again."
+      "Your selected accounts and transactions will sync to your Sure server. Your Sure family can see them. This iPhone already lets Sure read Wallet, so Apple won’t ask again."
     case .off:
       "Wallet access is turned off for Sure on this iPhone. Apple only asks once, so turn it on in Settings, then come back."
     }
@@ -83,7 +83,7 @@ struct SetupWalletCheckStep: View {
               .frame(minHeight: 60)
             }
           }
-          .background(SetupPalette.ink.opacity(0.06), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+          .background(SetupPalette.group, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
           .overlay { RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(SetupPalette.ink.opacity(0.1)) }
         },
         actions: { SetupPrimaryButton(title: "Continue", action: store.confirmWallet) }
@@ -106,8 +106,8 @@ struct SetupNotificationsStep: View {
 
   var body: some View {
     SetupStepScaffold(
-      title: "Hear about what matters.",
-      detail: "Sure alerts you to urgent insights only, like a bill that jumped.",
+      title: "Stay informed",
+      detail: "Sure can notify you when a bill goes up unexpectedly.",
       artwork: { SetupNotificationArtwork() },
       content: { EmptyView() },
       actions: {
@@ -142,7 +142,7 @@ struct SetupNotificationArtwork: View {
         }
       }
       .padding(14)
-      .background(SetupPalette.ink.opacity(0.1), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+      .background(SetupPalette.notification, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
       .overlay { RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(SetupPalette.ink.opacity(0.14)) }
     }
     .foregroundStyle(SetupPalette.ink)

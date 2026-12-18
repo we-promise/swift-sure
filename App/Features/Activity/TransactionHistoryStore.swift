@@ -75,10 +75,7 @@ final class TransactionHistoryStore {
       metadata = info
       failure = info?.failure
       showingDownloadedData = info?.source == .cache || wasOffline
-      transactions = loadedTransactions.sorted { lhs, rhs in
-        if lhs.date == rhs.date { return lhs.id.uuidString < rhs.id.uuidString }
-        return lhs.date > rhs.date
-      }
+      transactions = loadedTransactions.sortedNewestFirst()
       state = .loaded
     } catch {
       guard !isInvalidated else { return }
@@ -128,10 +125,7 @@ final class TransactionHistoryStore {
       let inScope = scope.accountID == nil || scope.accountID == transaction.accountID
       guard inScope, downloadedWindow?.contains(transaction.date) != false else { return }
       transactions.append(transaction)
-      transactions.sort { lhs, rhs in
-        if lhs.date == rhs.date { return lhs.id.uuidString < rhs.id.uuidString }
-        return lhs.date > rhs.date
-      }
+      transactions = transactions.sortedNewestFirst()
     }
   }
 

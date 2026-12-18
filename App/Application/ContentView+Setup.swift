@@ -14,9 +14,30 @@ extension ContentView {
     let transactionTotal = transactionTotal
     let totals = SetupTotals()
     let troubleshooting = connectionTroubleshooting
+    let selectedAccounts: () -> [LocalFinancialAccount]? = {
+      guard access.hasAccess, wallet.state == .authorized, sync.consentAcknowledged,
+            !sync.needsDisconnectRetry else { return nil }
+      return totals.selection?.accounts(in: wallet.accounts, connectionID: connection.connectedSnapshotIdentity)
+    }
+    let uploadWallet: () async -> Void = {
+      guard !Task.isCancelled else { return }
+      totals.walletResult = .incomplete
+      guard let accounts = selectedAccounts() else { return }
+      guard !sync.isBusy else { totals.walletResult = .busy; return }
+      await sync.enroll(accounts: accounts)
+      guard !Task.isCancelled, selectedAccounts() != nil else { return }
+      let result = await sync.sync()
+      guard !Task.isCancelled, selectedAccounts() != nil else { return }
+      totals.walletResult = result
+      guard result == .completed else { return }
+      await finance.refreshAccounts()
+    }
     return SetupStore(path: path, environment: .init(
       hasAccess: { access.hasAccess },
-      isSignedIn: { connection.status == .connected },
+      isSignedIn: {
+        connection.status == .connected && connection.connectedServerURL != nil
+          && connection.connectedServerURL == connection.serverWebsiteURL
+      },
       checkServer: checkServer,
       recordServerCheck: { troubleshooting?.record($0) },
       troubleshootingDetails: { troubleshooting?.details ?? "" },
@@ -28,19 +49,27 @@ extension ContentView {
         default: .notAsked
         }
       },
-      walletAccounts: { wallet.state == .authorized ? wallet.accounts.map(\.name) : [] },
+      walletAccounts: {
+        guard wallet.state == .authorized else { return [] }
+        return (path == .wallet ? wallet.accounts : selectedAccounts() ?? []).map(\.name)
+      },
       connectWallet: {
+        guard let id = connection.connectedSnapshotIdentity else { return false }
         await wallet.connect()
-        guard wallet.state == .authorized, !wallet.accounts.isEmpty else { return false }
+        guard wallet.state == .authorized, !wallet.accounts.isEmpty,
+              !Task.isCancelled, id == connection.connectedSnapshotIdentity else { return false }
         // The Wallet step says what is shared and with whom; allowing it is the consent.
         sync.requestConsentChange(true)
-        return sync.consentAcknowledged
+        guard sync.consentAcknowledged, !sync.needsDisconnectRetry else { return false }
+        totals.selection = SetupWalletSelection(accounts: wallet.accounts, connectionID: id)
+        return true
       },
       allowNotifications: { await notifications.enableInsightNotifications() },
       signInToDemo: {
         connection.prepareDemoSignIn()
+        let previous = connection.completedSignIns
         await connection.signInWithPassword()
-        return connection.status == .connected
+        return connection.completedSignIns != previous && connection.isDemoServer
       },
       runImport: { path, includesWallet in
         guard path != .wallet else {
@@ -50,34 +79,45 @@ extension ContentView {
         async let total = transactionTotal()
         await finance.refresh()
         totals.transactions = await total
-        totals.isSettled = true
-        guard includesWallet else { return }
-        await sync.enroll(accounts: wallet.accounts)
-        await sync.sync()
-        await finance.refreshAccounts()
+        if includesWallet { await uploadWallet() }
       },
       counts: {
         var failed: Set<SetupImportItem.Kind> = []
         if finance.accountsError != nil { failed.insert(.accounts) }
         if finance.transactionsError != nil { failed.insert(.transactions) }
         if finance.budgetError != nil { failed.insert(.budgets) }
-        if path == .server {
-          switch sync.state {
-          case .failed, .unavailable, .repairRequired: failed.insert(.wallet)
-          default: break
-          }
-        }
+        var canRetryWallet = false
+        var walletPending = false
         var notes: [SetupImportItem.Kind: String] = [:]
-        if failed.contains(.wallet) { notes[.wallet] = Self.walletNote(sync) }
+        if path == .server, totals.selection != nil {
+          let result = totals.walletResult.forSetup(currentState: sync.state)
+          switch result {
+          case .completed: break
+          case .importing(let receipt):
+            if !receipt.completed || selectedAccounts() == nil {
+              walletPending = true
+              notes[.wallet] = String(localized: "Sure is still importing your Wallet data.")
+            }
+          case .busy:
+            walletPending = true
+            notes[.wallet] = String(localized: "Another Wallet sync is running. Try again shortly.")
+          case .incomplete:
+            failed.insert(.wallet)
+            notes[.wallet] = Self.walletNote(sync)
+          }
+          canRetryWallet = (result == .busy || result == .incomplete)
+            && selectedAccounts() != nil && !sync.isBusy && sync.state != .repairRequired && sync.state != .unavailable
+        }
         let problem = finance.accountsError ?? finance.budgetError ?? finance.balanceSheetError
         return .init(
           accounts: finance.accounts.count,
           // The app only loads the last week; the row waits for the server's total.
           transactions: totals.transactions,
-          budgets: finance.budgets.count, wallet: wallet.accounts.count, failed: failed,
-          problem: failed.isEmpty ? nil : problem, notes: notes
+          budgets: finance.budgets.count, wallet: totals.selection?.ids.count ?? wallet.accounts.count, failed: failed,
+          problem: failed.isEmpty ? nil : problem, notes: notes, canRetryWallet: canRetryWallet, walletPending: walletPending
         )
-      }
+      },
+      retryWalletSync: uploadWallet
     ))
   }
 
@@ -119,10 +159,39 @@ extension ContentView {
   }
 }
 
+extension FinanceKitSyncStore.SyncResult {
+  @MainActor
+  func forSetup(currentState: FinanceKitSyncStore.State) -> Self {
+    if case .importing(let receipt) = self, !receipt.completed, currentState == .repairRequired {
+      return .incomplete
+    }
+    return self
+  }
+}
+
 /// What setup asked the server for itself, beyond what the stores hold.
 @MainActor
 @Observable
 private final class SetupTotals {
   var transactions: Int?
-  var isSettled = false
+  var selection: SetupWalletSelection?
+  var walletResult = FinanceKitSyncStore.SyncResult.incomplete
+}
+
+/// Use fresh balances, but never expand a sharing decision to new accounts or another session.
+struct SetupWalletSelection {
+  let ids: Set<UUID>
+  private let connectionID: String
+
+  init(accounts: [LocalFinancialAccount], connectionID: String) {
+    ids = Set(accounts.map(\.id))
+    self.connectionID = connectionID
+  }
+
+  func accounts(in current: [LocalFinancialAccount], connectionID: String?) -> [LocalFinancialAccount]? {
+    guard self.connectionID == connectionID, !ids.isEmpty else { return nil }
+    let selected = current.filter { ids.contains($0.id) }
+    guard selected.count == ids.count, Set(selected.map(\.id)) == ids else { return nil }
+    return selected
+  }
 }

@@ -128,6 +128,12 @@ Authorized local accounts remain visible alongside Sure accounts regardless of
 connection state. Wallet records reach Sure as source transactions;
 aggregation stays on the server.
 
+SureKit gives the app and the Wallet publisher one timestamp decoder.
+It uses `Date.ISO8601FormatStyle` for UTC timestamps with whole seconds or
+three fractional digits. It keeps the original millisecond precision.
+Other forms, such as time zone offsets, use `ISO8601DateFormatter`.
+Calendar dates still use `LocalDate`.
+
 ## Sessions and access
 
 `SureConnection` owns connection-screen drafts and user intents. It uses the
@@ -138,6 +144,15 @@ adapters keep their distinct wire contracts while sharing commit and cleanup.
 Refresh rotation retains the persisted connection ID. A fresh login gets a new
 ID, even for another user on the same server. Legacy sessions derive the previous
 cache namespace once, then persist it through subsequent rotations.
+
+When the server address changes, `SureConnection` cancels pending authentication and clears sign-in and account drafts.
+Equivalent HTTPS addresses keep the drafts. Invalid edits clear them.
+The saved session stays intact until another connection succeeds or the person logs out.
+Setup counts a sign-in only when the session generation changes and the verified server matches the submitted address.
+Cancellation can restore connected status without a new sign-in.
+Before credential replacement or logout, `ApplicationConnectionLifecycle` stops Wallet enrollment and waits for any rollback.
+The app stores the connection ID that owns Wallet consent. A new session cannot reuse that consent after an interrupted replacement.
+A device flag without an owner cannot authorize sharing.
 
 Every backend request passes the final `BackendAccessGate` transport check.
 `CachedFinanceRepository` applies offline-read policy above endpoint clients.
@@ -157,6 +172,11 @@ window has advanced; it never claims the new requested window is complete.
 Bank connection sync times are read live and never cached (see
 [SureContractBaseline.md](SureContractBaseline.md)). Successful empty reads replace deleted
 server records. Disk-write failure does not discard a successful live response.
+
+The cache keeps file names, sizes and write order in memory for eviction.
+It reads the directory again after a restart, an external directory change
+or a failed write. Replacing a file moves it to the newest position.
+Logout clears this list along with the files.
 
 Cache namespaces bind normalized server URL and committed connection ID. Logout
 increments an invalidation generation before erasure, preventing late writes from
@@ -191,12 +211,30 @@ reporting rules. Overview requests seven days of recent transactions; account
 screens request 31 days. Browsing historical summaries does not expand those
 windows.
 
+Activity sorts transaction positions by date and uses UUID order for ties.
+It copies each transaction into the result once.
+
 `cash_flow` reuses IncomeStatement's user/account scope, exclusions, and
 FX behavior. Amounts remain Decimal, including sub-minor-unit FX precision. The
 server's as-of date determines chart completeness and comparisons. The client
 only formats and folds chart points for presentation.
 
+The Bills screen requests transaction history only for active monthly bills.
+If an edit returns the first active monthly bill, the store fetches missing
+history and keeps the saved edit even if the history request fails.
+The store reuses a completed history request even when it returned no payments.
+
+`BillSchedule` sorts payment amounts once and searches the allowed range for each bill.
+It counts days directly between each pair of dates and reuses the result.
+This preserves the payment window when a clock change shifts local noon.
+The nearest eligible payment wins.
+The lowest UUID breaks a tie. Each payment can cover only one bill.
+
 ## Other session boundaries
+
+`TransactionEditingStore` shares one category request across visible
+transaction groups. A failed request allows a retry. Logout and committed
+connection changes cancel the request and clear the categories and merchants.
 
 Push cleanup includes connection identity, not just host. A Keychain installation
 secret is unique per server and survives logout. Its backend digest proves device

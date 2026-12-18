@@ -109,13 +109,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "See my spending"
+            "value": "Get started"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ver mis gastos"
+            "value": "Empezar"
           }
         }
       }
@@ -160,13 +160,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Just looking"
+            "value": "Try the demo"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Solo quiero mirar"
+            "value": "Probar la demo"
           }
         }
       }
@@ -500,13 +500,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Where’s your money?"
+            "value": "Get started"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "¿Dónde está tu dinero?"
+            "value": "Empezar"
           }
         }
       }

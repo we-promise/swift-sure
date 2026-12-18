@@ -5,6 +5,18 @@ import SureKit
 
 @Suite("FinanceKit background publisher")
 struct FinanceKitSyncEngineTests {
+  @Test("Wallet changes keep the canonical UUID string order")
+  func walletRecordOrder() throws {
+    let ids = try [
+      "FF000000-0000-4000-8000-000000000000",
+      "00000000-0000-4000-8000-0000000000FF",
+      "00000000-0000-4000-8000-000000000010",
+      "10000000-0000-4000-8000-000000000000"
+    ].map { try #require(UUID(uuidString: $0)) }
+    let records = Dictionary(uniqueKeysWithValues: ids.enumerated().map { ($0.element, $0.offset) })
+    #expect(records.valuesSortedByUUID() == [2, 1, 3, 0])
+  }
+
   @Test("An empty initial snapshot uploads its completion marker")
   func emptySnapshot() async throws {
     let checkpoint = Data("empty-snapshot-checkpoint".utf8)
@@ -86,6 +98,34 @@ struct FinanceKitSyncEngineTests {
     #expect(payloads.map(\.snapshotComplete) == [false, false, true])
     #expect(await collector.callCount() == 1)
     try? FileManager.default.removeItem(at: harness.directory)
+  }
+
+  @Test("Capture and event timestamps keep their UTC millisecond wire format")
+  func batchTimestamps() throws {
+    let configuration = try configuration()
+    let binding = try #require(configuration.accountBindings.first)
+    let balance = FinanceKitSourceBalance(
+      sourceID: UUID(value: 42),
+      sourceAccountID: binding.sourceAccountID,
+      lineageID: binding.lineageID,
+      mappingVersion: binding.mappingVersion,
+      kind: .booked,
+      observedAt: Date(timeIntervalSince1970: 1_700_000_000.125),
+      money: FinanceKitSourceMoney(amount: "12.34", currency: "USD", direction: .credit)
+    )
+    let changes = FinanceKitCollectedChanges(
+      mode: .snapshot,
+      capturedAt: Date(timeIntervalSince1970: 1_700_000_001),
+      events: [.balanceUpsert(balance)],
+      nextCheckpoint: Data()
+    )
+    let planner = FinanceKitBatchPlanner(makeID: LockedFinanceKitIDSource().make)
+    let capture = try planner.plan(configuration: configuration, state: .empty, changes: changes)
+    let batch = try #require(capture?.batches.first)
+    let body = String(decoding: batch.body, as: UTF8.self)
+    #expect(body.contains(#""captured_at":"2023-11-14T22:13:21.000Z""#))
+    #expect(body.contains(#""observed_at":"2023-11-14T22:13:20.125Z""#))
+    #expect(FinanceKitRejectedBatchInspector().inspect(batch.body) == nil)
   }
 
   @Test("Encoded byte limits split records before transport")
@@ -483,7 +523,7 @@ private final class LockedFinanceKitIDSource: @unchecked Sendable {
   private let lock = NSLock()
   private var value = 1
 
-  func make() -> UUID {
+  @Sendable func make() -> UUID {
     lock.withLock {
       defer { value += 1 }
       return UUID(value: value)

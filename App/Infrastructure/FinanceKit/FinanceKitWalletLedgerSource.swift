@@ -2,6 +2,7 @@ import Foundation
 
 #if FINANCEKIT_ENABLED
 import FinanceKit
+import SureKit
 
 /// Reads every account Wallet shares with the app, one history token per
 /// account, so an account shared later starts from its full history.
@@ -44,8 +45,8 @@ struct FinanceKitWalletLedgerSource: WalletLedgerSourcing {
     }
 
     return WalletLedgerChanges(
-      upserted: upserted.values.sorted { $0.id.uuidString < $1.id.uuidString },
-      deletedIDs: deletedIDs.sorted { $0.uuidString < $1.uuidString },
+      upserted: upserted.valuesSortedByUUID(),
+      deletedIDs: deletedIDs.sorted(),
       nextCheckpoint: try JSONEncoder().encode(checkpoint)
     )
   }

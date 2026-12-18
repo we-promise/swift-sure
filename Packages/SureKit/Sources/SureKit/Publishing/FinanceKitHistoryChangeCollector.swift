@@ -130,11 +130,11 @@ public struct FinanceKitHistoryChangeCollector: FinanceKitChangeCollecting {
   }
 
   private func coalesced<Model>(_ inserted: [Model], _ updated: [Model]) -> [Model]
-  where Model: Identifiable, Model.ID: Hashable {
-    var records: [Model.ID: Model] = [:]
+  where Model: Identifiable, Model.ID == UUID {
+    var records: [UUID: Model] = [:]
     for record in inserted { records[record.id] = record }
     for record in updated { records[record.id] = record }
-    return records.values.sorted { String(describing: $0.id) < String(describing: $1.id) }
+    return records.valuesSortedByUUID()
   }
 
   private func map(_ account: Account, binding: FinanceKitAccountBinding) throws -> FinanceKitSourceAccount {

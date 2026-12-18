@@ -29,18 +29,13 @@ struct FirstRunIntroPage: View {
 
   private var text: some View {
     VStack(alignment: .leading, spacing: 14) {
-      HStack(spacing: 8) {
-        Image("SureLogo")
-          .resizable()
-          .scaledToFit()
-          .frame(width: 26, height: 26)
-          .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
-        Text(verbatim: "Sure")
-          .font(.headline)
-      }
-      .accessibilityElement(children: .ignore)
-      .accessibilityLabel(Text(verbatim: "Sure"))
-      .firstRunRise(risen, delay: 0, reduceMotion: reduceMotion)
+      Image("SureLogo")
+        .resizable()
+        .scaledToFit()
+        .frame(width: 32, height: 32)
+        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .accessibilityLabel(Text(verbatim: "Sure"))
+        .firstRunRise(risen, delay: 0, reduceMotion: reduceMotion)
 
       Text(copy.introTitle)
         .font(.largeTitle.weight(.medium))
@@ -49,12 +44,6 @@ struct FirstRunIntroPage: View {
         .shadow(color: .black.opacity(0.3), radius: 10, y: 2)
         .accessibilityAddTraits(.isHeader)
         .firstRunRise(risen, delay: 0.06, reduceMotion: reduceMotion)
-
-      Text(copy.introBody)
-        .font(.callout)
-        .foregroundStyle(.white.opacity(0.78))
-        .padding(.bottom, 10)
-        .firstRunRise(risen, delay: 0.12, reduceMotion: reduceMotion)
 
       Button(action: start) {
         HStack(spacing: 8) {
@@ -66,6 +55,7 @@ struct FirstRunIntroPage: View {
         .contentShape(Rectangle())
       }
       .buttonStyle(FirstRunPrimaryButtonStyle())
+      .padding(.top, 12)
       .frame(maxWidth: .infinity)
       .firstRunRise(risen, delay: 0.18, reduceMotion: reduceMotion)
     }

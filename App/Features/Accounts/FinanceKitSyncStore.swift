@@ -8,6 +8,19 @@ final class FinanceKitSyncStore {
     case unavailable, idle, enrolling, active, syncing, importing, repairRequired, failed(String)
   }
 
+  /// A healthy publisher can still have an unfinished upload.
+  enum SyncResult: Equatable, Sendable { case completed, importing(PendingImport), busy, incomplete }
+
+  /// The publisher drains its retained capture before collecting another one.
+  @MainActor @Observable
+  final class PendingImport: Equatable {
+    let connectionID: UUID
+    fileprivate(set) var completed = false
+
+    init(connectionID: UUID) { self.connectionID = connectionID }
+    nonisolated static func == (lhs: PendingImport, rhs: PendingImport) -> Bool { lhs === rhs }
+  }
+
   /// A tab switch or a quick app re-entry must not re-enter the runner. The
   /// process lock would serialise anyway, but losing that race is not a failure
   /// worth showing anyone.
@@ -43,6 +56,7 @@ final class FinanceKitSyncStore {
   }
   private(set) var health: FinanceKitConnectionRecord?
   private(set) var conflicts: [FinanceKitConflictRecord] = []
+  private let serverURL: @MainActor () -> URL?
   private let accountsDidChange: @MainActor () async -> Void
   private let client: FinanceKitControlPlaneClient
   private let publisher: any FinanceKitPublisherLifecycleHandling
@@ -52,19 +66,22 @@ final class FinanceKitSyncStore {
   private let makeID: @Sendable () -> UUID
   private let runSync: @Sendable (Set<FinanceKitBackgroundDataType>) async throws -> FinanceKitSyncOutcome
   private let now: @Sendable () -> Date
-  private var enrollmentInProgress = false
+  private var enrollment: Task<Void, Never>?
+  private var changingSession = false
+  private var pendingImport: PendingImport?
   private var pendingEnrollmentCleanup: UUID?
   private var localRepairRequired = false
   private var hasReportedPendingWithdrawal = false
   private var lastForegroundSyncAt: Date?
   private var isSyncing = false
   private var isUpdatingPublisher = false
-  var isBusy: Bool { enrollmentInProgress || isSyncing || isUpdatingPublisher }
+  var isBusy: Bool { changingSession || enrollment != nil || isSyncing || isUpdatingPublisher }
 
   init(client: FinanceKitControlPlaneClient, publisher: any FinanceKitPublisherLifecycleHandling,
        preferences: any FinanceKitSyncPreferences,
        diagnostics: (any DiagnosticsLogging)? = nil,
        syncTracking: FinanceKitSyncTracking = .init(),
+       serverURL: @escaping @MainActor () -> URL? = { nil },
        accountsDidChange: @escaping @MainActor () async -> Void = {},
        entitlementExpiration: @escaping @Sendable () async -> Date? = {
          await FinanceKitBackgroundEntitlementReader().expiration()
@@ -74,6 +91,7 @@ final class FinanceKitSyncStore {
          try await FinanceKitSyncRunner().run(changedTypes: $0)
        },
        now: @escaping @Sendable () -> Date = { .now }) {
+    self.serverURL = serverURL
     self.accountsDidChange = accountsDidChange
     self.preferences = preferences
     self.consentAcknowledged = preferences.consentAcknowledged ?? false
@@ -120,11 +138,28 @@ final class FinanceKitSyncStore {
   }
 
   func enroll(accounts: [LocalFinancialAccount]) async {
-    guard !isBusy, consentAcknowledged, !needsDisconnectRetry else { return }
-    enrollmentInProgress = true
-    defer { enrollmentInProgress = false }
+    guard !isBusy, consentAcknowledged, !needsDisconnectRetry, !Task.isCancelled else { return }
+    let task = Task { await performEnrollment(accounts: accounts) }
+    enrollment = task
+    defer { enrollment = nil }
+    await withTaskCancellationHandler { await task.value } onCancel: { task.cancel() }
+  }
+
+  /// Enrollment uses the active credentials for each request. Stop it before
+  /// the session can change, including a publisher install already in flight.
+  func prepareForSessionChange() async {
+    changingSession = true
+    enrollment?.cancel()
+    await enrollment?.value
+  }
+
+  func resumeSession() { changingSession = false }
+
+  private func performEnrollment(accounts: [LocalFinancialAccount]) async {
+    guard !Task.isCancelled else { return }
     state = .enrolling
     unavailableReason = nil
+    let originalServer = serverURL()
     var createdConnectionID: UUID?
     do {
       // Durable configuration is authoritative, even before the first view refresh.
@@ -133,7 +168,11 @@ final class FinanceKitSyncStore {
         return
       }
       if let pendingEnrollmentCleanup {
-        try await client.disconnect(connectionID: pendingEnrollmentCleanup)
+        try await client.disconnect(connectionID: pendingEnrollmentCleanup, serverURL: originalServer)
+        if let originalServer {
+          try await publisher.setPendingDisconnection(
+            .init(connectionID: pendingEnrollmentCleanup, serverURL: originalServer), pending: false)
+        }
         self.pendingEnrollmentCleanup = nil
       }
       let moment = now()
@@ -168,6 +207,7 @@ final class FinanceKitSyncStore {
         _ = try await client.map(connectionID: connection.connectionID, account: mapping)
       }
       let activation = try await client.activate(connectionID: connection.connectionID)
+      try Task.checkCancellation()
       try await publisher.install(configuration: activation.configuration(), credential: activation.publisherCredential)
       localRepairRequired = false
       await refreshStatus()
@@ -176,10 +216,17 @@ final class FinanceKitSyncStore {
       if let createdConnectionID {
         pendingEnrollmentCleanup = createdConnectionID
         do {
-          try await client.disconnect(connectionID: createdConnectionID)
+          // Finish rollback with the original credentials even if the enrollment
+          // task was cancelled. Session replacement waits for this task too.
+          try await Task { try await client.disconnect(connectionID: createdConnectionID, serverURL: originalServer) }.value
           pendingEnrollmentCleanup = nil
         } catch {
           reportFailure(.enrollmentCleanup, error: error)
+          if let originalServer {
+            let target = FinanceKitDisconnectTarget(connectionID: createdConnectionID, serverURL: originalServer)
+            do { try await Task { try await publisher.setPendingDisconnection(target, pending: true) }.value }
+            catch { reportFailure(.enrollmentCleanup, error: error) }
+          }
           state = .failed("Wallet sync setup couldn’t be removed from Sure. Try again to finish cleanup.")
           return
         }
@@ -191,8 +238,11 @@ final class FinanceKitSyncStore {
 
   /// Collects everything since the checkpoint and uploads it. An empty hint set
   /// is the supported "collect everything" request, not a workaround.
-  func sync() async {
-    guard !isBusy, consentAcknowledged, !needsDisconnectRetry, case .active = state else { return }
+  @discardableResult
+  func sync() async -> SyncResult {
+    guard !isBusy else { return .busy }
+    guard consentAcknowledged, !needsDisconnectRetry, case .active = state,
+          let connectionID = health?.connectionID else { return .incomplete }
     state = .syncing
     isSyncing = true
     defer { isSyncing = false }
@@ -209,8 +259,15 @@ final class FinanceKitSyncStore {
         clearStatus()
       case .uploaded, .noChanges:
         await refreshStatus()
+        guard state == .active, health?.connectionID == connectionID else { return .incomplete }
+        if pendingImport?.connectionID == connectionID {
+          pendingImport?.completed = true
+          pendingImport = nil
+        }
+        return .completed
       case .busy:
         state = .active
+        return .busy
       }
     } catch let error as FinanceKitBatchUploadError where error.kind == .rejected {
       batchRejection = FinanceKitBatchRejection(serverCode: error.code)
@@ -219,17 +276,24 @@ final class FinanceKitSyncStore {
       reportRepairRequired()
       state = .repairRequired
     } catch FinanceKitSyncError.importPending {
+      guard health?.connectionID == connectionID else { return .incomplete }
       state = .importing
+      if let pendingImport, pendingImport.connectionID == connectionID { return .importing(pendingImport) }
+      let receipt = PendingImport(connectionID: connectionID)
+      pendingImport = receipt
+      return .importing(receipt)
     } catch FinanceKitSyncError.streamFailed {
       reportFailure(.sync, error: FinanceKitSyncError.streamFailed)
       await refreshStatus()
     } catch FinanceKitProcessLockError.busy {
       // Another pass already holds the outbox; its result arrives on the next refresh.
       await refreshStatus()
+      return .busy
     } catch {
       reportFailure(.sync, error: error)
       state = .failed("Wallet sync couldn’t finish. Try again.")
     }
+    return .incomplete
   }
 
   private func syncWithCredentialRecovery() async throws -> FinanceKitSyncOutcome {
@@ -287,6 +351,7 @@ final class FinanceKitSyncStore {
       consentAcknowledged = true
       preferences.consentAcknowledged = true
     }
+    guard consentAcknowledged else { clearStatus(); return }
     guard !localRepairRequired, !(await publisher.requiresRepair()) else {
       let wasRepairRequired = state == .repairRequired
       if let rejection = await publisher.batchRejection() { batchRejection = rejection }
@@ -298,7 +363,9 @@ final class FinanceKitSyncStore {
     do {
       let value = try await client.health(connectionID: connectionID)
       let conflicts = try await client.conflicts(connectionID: connectionID).conflicts
-      guard await publisher.configuredConnectionID() == connectionID else { clearStatus(); return }
+      guard value.connectionID == connectionID,
+            await publisher.configuredConnectionID() == connectionID else { clearStatus(); return }
+      if pendingImport?.connectionID != connectionID { pendingImport = nil }
       let importedAccounts = value.lastImportedAt != nil && value.lastImportedAt != health?.lastImportedAt
       health = value
       self.conflicts = conflicts
@@ -316,6 +383,7 @@ final class FinanceKitSyncStore {
   }
 
   private func clearStatus() {
+    pendingImport = nil
     health = nil
     unavailableReason = nil
     batchValidationIssue = nil
@@ -327,7 +395,8 @@ final class FinanceKitSyncStore {
     state = .idle
   }
 
-  func resetForLogout() {
+  func resetForSessionChange() {
+    changingSession = false
     preferences.consentAcknowledged = nil
     preferences.consentWithdrawalPending = false
     consentAcknowledged = false
@@ -344,6 +413,7 @@ final class FinanceKitSyncStore {
     guard await publisher.configuredConnectionID() != nil else { clearStatus(); return }
     do {
       try await publisher.repair()
+      pendingImport = nil
       batchValidationIssue = nil
       batchRejection = nil
       localRepairRequired = false

@@ -15,5 +15,12 @@ jobs:
     steps:
       - name: Check the iOS and watchOS SDKs
         run: |
-          test "$(xcrun --sdk iphoneos --show-sdk-version)" = 27.2
-          test "$(xcrun --sdk watchos --show-sdk-version)" = 27.2
+          for sdk in iphoneos watchos; do
+            version="$(xcrun --sdk "$sdk" --show-sdk-version)"
+            echo "$sdk SDK $version"
+            if [[ "$version" =~ ^27\.([0-9]+)(\.[0-9]+)?$ ]] && (( 10#${BASH_REMATCH[1]} >= 2 )); then
+              continue
+            fi
+            echo "::error::$sdk SDK $version is unsupported on poppi. Use SDK 27.2 or a later 27.x release."
+            exit 1
+          done

@@ -7,7 +7,13 @@ import SureKit
 @Observable
 final class SureConnection {
   var serverURL: String {
-    didSet { if oldValue != serverURL { resetSecondFactor() } }
+    didSet {
+      guard oldValue != serverURL else { return }
+      // An incomplete edit is also a change of destination. Never carry a
+      // draft through an invalid address to a different server.
+      if let previous = Self.validatedURL(oldValue), previous == serverWebsiteURL { return }
+      suspendAuthentication()
+    }
   }
   var apiKey: String
   var email = "" {
@@ -26,6 +32,10 @@ final class SureConnection {
   var inviteCode = ""
   private(set) var requiresSecondFactor = false
   private(set) var secondFactorRejected = false
+  /// Only a new verified session advances setup. Cancellation can restore an old one.
+  private(set) var completedSignIns = 0
+  // A committed session can finish refreshing after the person leaves the form.
+  @ObservationIgnored private var signInRevision = 0
   /// Counts Log Outs that have finished, including their app data reset, even
   /// when part of the cleanup failed. First run is rebuilt from this, not from
   /// `isSignedOut`, which turns true before the reset has run.
@@ -35,7 +45,12 @@ final class SureConnection {
   init(initialState: SureConnectionInitialState, authentication: any ConnectionAuthenticating) {
     self.authentication = authentication
     serverURL = initialState.serverURL
-    apiKey = initialState.isExplicitlySignedOut ? "" : initialState.credentials.apiKey ?? ""
+    if !initialState.isExplicitlySignedOut, let stored = initialState.credentials.apiKeySession,
+       stored.serverURL == Self.validatedURL(initialState.serverURL) {
+      apiKey = stored.apiKey
+    } else {
+      apiKey = ""
+    }
   }
 
   var status: ConnectionStatus { authentication.status }
@@ -47,8 +62,15 @@ final class SureConnection {
   var allowsWalletPreview: Bool { authentication.allowsWalletPreview }
   var connectedSnapshotIdentity: String? { authentication.connectionID }
   var connectedServerURL: URL? { authentication.serverURL }
-  var serverWebsiteURL: URL? {
-    try? OAuthServerURL(serverURL.trimmingCharacters(in: .whitespacesAndNewlines)).url
+  private static func validatedURL(_ address: String) -> URL? {
+    try? OAuthServerURL(address.trimmingCharacters(in: .whitespacesAndNewlines)).url
+  }
+
+  var serverWebsiteURL: URL? { Self.validatedURL(serverURL) }
+  /// Sign-in keeps the validated port and base path visible, like the address field.
+  var signInAddress: String {
+    guard let address = serverWebsiteURL?.absoluteString else { return serverDisplayName }
+    return address.hasPrefix("https://") ? String(address.dropFirst(8)) : address
   }
   var serverDisplayName: String {
     guard let host = serverWebsiteURL?.host, !host.isEmpty else { return "Sure" }
@@ -163,12 +185,13 @@ final class SureConnection {
 
   func connectWithAPIKey() async { await signIn(.apiKey(normalizedAPIKey)) }
   func cancelAuthentication() {
+    signInRevision += 1
     authentication.cancel()
     secondFactorCode = ""
     secondFactorRejected = false
   }
   func cancelSecondFactor() {
-    authentication.cancel()
+    cancelAuthentication()
     resetSecondFactor()
     password = ""
   }
@@ -180,14 +203,14 @@ final class SureConnection {
   }
 
   func cancelSSOOnboarding() {
-    authentication.cancel()
+    cancelAuthentication()
     authentication.cancelOnboarding()
     password = ""
   }
 
   func suspendAuthentication() {
     resetSecondFactor()
-    authentication.cancel()
+    cancelAuthentication()
     apiKey = ""
     email = ""
     password = ""
@@ -211,12 +234,20 @@ final class SureConnection {
     case .password: break
     default: resetSecondFactor()
     }
+    let destination = serverWebsiteURL
+    let previousGeneration = sessionGeneration
+    let revision = signInRevision
     await authentication.signIn(method, serverURL: serverURL)
-    if status == .connected {
-      serverURL = connectedServerURL?.absoluteString ?? serverURL
+    guard revision == signInRevision, !Task.isCancelled else { return }
+    // Cancellation can restore a previous connected session. Only the
+    // submitted server can supply credentials for the current form.
+    if status == .connected, sessionGeneration != previousGeneration,
+       let destination, destination == serverWebsiteURL, destination == connectedServerURL {
+      serverURL = destination.absoluteString
       if case .apiKey(let key) = method { apiKey = key } else { apiKey = "" }
       password = ""
       clearAccountDrafts()
+      completedSignIns += 1
     }
   }
 

@@ -61,9 +61,7 @@ final class FinanceDataStore {
   }
   var recentActivityTransactions: [FinanceTransaction] {
     guard let window = try? TransactionDateWindow(inclusiveDayCount: 7, endingAt: now(), calendar: reporting.calendar) else { return [] }
-    return transactions.filter { window.contains($0.date) }.sorted {
-      $0.date == $1.date ? $0.id.uuidString < $1.id.uuidString : $0.date > $1.date
-    }
+    return transactions.filter { window.contains($0.date) }.sortedNewestFirst()
   }
   var lastUpdated: Date? {
     let dates = [balanceSheetResource.metadata, accountsResource.metadata, transactionsResource.metadata].compactMap { $0?.fetchedAt }

@@ -174,12 +174,21 @@ jobs:
 
       - name: Test Watch state
         run: |
-          simulator_id="$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries[] | select(.key | contains("watchOS")) | .value[]] | first | .udid')"
-          phone_simulator_id="$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries[] | select(.key | contains("iOS")) | .value[] | select(.name | startswith("iPhone") and . != "iPhone Duo")] | first | .udid')"
-          test -n "$simulator_id"
-          test -n "$phone_simulator_id"
-          pair_id="$(xcrun simctl list pairs -j | jq -r --arg watch "$simulator_id" '[.pairs | to_entries[] | select(.value.watch.udid == $watch)] | first | .key // empty')"
-          if [ -z "$pair_id" ]; then
+          pairs="$(xcrun simctl list pairs -j)"
+          simulator_id="$(jq -r '[.pairs[] | select(.state != "(unavailable)") | .watch.udid] | first // empty' <<< "$pairs")"
+          if [ -z "$simulator_id" ]; then
+            devices="$(xcrun simctl list devices available -j)"
+            simulator_id="$(jq -er --argjson pairs "$pairs" '
+              [$pairs.pairs[].watch.udid] as $paired
+              | [.devices | to_entries[] | select(.key | contains("watchOS")) | .value[]
+                  | select(.udid as $id | $paired | index($id) == null)]
+              | first | .udid
+            ' <<< "$devices")"
+            phone_simulator_id="$(jq -er '
+              [.devices | to_entries[] | select(.key | contains("iOS")) | .value[]
+                | select(.name | startswith("iPhone") and . != "iPhone Duo")]
+              | first | .udid
+            ' <<< "$devices")"
             xcrun simctl pair "$simulator_id" "$phone_simulator_id"
           fi
           xcodebuild \

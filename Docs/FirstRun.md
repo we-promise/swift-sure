@@ -1,22 +1,21 @@
 # First run
 
 On a fresh iPhone or iPad install with no configured Sure connection, the app
-opens full screen before the tabs. First run is the first two screens: it asks
-one question and hands the answer to setup, which does the rest
+opens full screen before the tabs. The first two screens introduce Sure and
+let the person choose a setup path
 ([SetupFlow.md](SetupFlow.md)). Both share one full-screen cover in
 `ContentView`.
 
 1. **Intro.** A calm lake photo with a tilted stack of glossy chart cards, one
-   headline ("See where your money went this month."), one button ("See my
-   spending"). Nothing is asked for here.
-2. **Where's your money?** Three rows, always in this order. A back button
-   returns to the intro.
+   headline ("See where your money went this month."), one button ("Get started").
+2. The “Get started” heading and three choices sit near the bottom.
+   The back button returns to the intro. The choices always follow this order.
 
 | Row | Tag | What it starts |
 | --- | --- | --- |
 | Apple Wallet only | Free, or "Soon" while held back | The system FinanceKit sheet, through `AppleCardConnectionStore.connect()`. Granting access starts setup's Wallet path. |
 | My Sure server | The price, a free trial, or "Included" | Setup's server path: subscribe, server address, sign in, Wallet, alerts, importing. |
-| Just looking | Demo | Setup's demo path on `https://demo.sure.am`, with sample data. |
+| Try the demo | None | Setup's demo path on `https://demo.sure.am`, with sample data. |
 
 Details that are easy to get wrong:
 
@@ -36,9 +35,9 @@ Details that are easy to get wrong:
   `BackendAccessGate`, which limits free backend traffic to the canonical HTTPS
   demo host.
 - **First run is complete only when setup ends.** `sureFirstRunCompleted` is
-  stored at "Open Sure" (or on leaving for the API key screen), so quitting
-  part-way brings first run back on the next launch. Backing out of setup's
-  first step returns to the choices.
+  stored when setup opens Home. If the person quits during setup, the app
+  resumes setup on the next launch. Closing the first setup step returns to
+  the choices.
 
 `FirstRunStore` owns the step, the three outcomes and the Wallet request.
 `ContentView.beginSetup(after:)` turns an outcome into a `SetupStore` for that
@@ -79,7 +78,16 @@ three largest categories) are drawn natively from `FirstRunShowcase` sample
 figures, the equivalent of marketing screenshots. They are labeled as an
 illustration for VoiceOver and never shown as account data.
 
-The intro reserves space for the logo, text and button. As the iPhone Duo
+The icon spells Sure, so it stands alone above the headline.
+The intro reserves space for the cards from the first frame.
+The spending card starts to appear after 450 milliseconds. The curve and
+comparison follow at 750 milliseconds. The three categories start to appear
+at 1.2, 1.4 and 1.6 seconds. A light tap marks the
+card and a softer tap marks each category on supported devices.
+With Reduce Motion, the intro shows all the cards immediately without
+motion or taps.
+
+On short displays, the cards leave more sky above them. As the iPhone Duo
 folds or unfolds, the visible cards scale to fit the remaining space.
 The calculation excludes the empty margins around the tilted cards.
 The illustration uses a fixed text size. If larger text needs more room, the page scrolls.

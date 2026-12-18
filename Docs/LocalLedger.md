@@ -24,6 +24,7 @@ reads from it instead of asking Wallet on every visit.
 - `WalletLedgerSourcing` reads Wallet in increments.
   `FinanceKitWalletLedgerSource` keeps one FinanceKit history token per account,
   so an account shared later starts from its full history.
+  It orders changes by UUID and copies each record into the result once.
 - `WalletLedgerImporter` copies changes into the ledger. It runs one pass at a
   time: two passes from the same checkpoint could let an older snapshot
   overwrite a newer one.

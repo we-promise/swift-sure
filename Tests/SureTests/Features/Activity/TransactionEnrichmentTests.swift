@@ -36,6 +36,78 @@ struct TransactionEnrichmentTests {
     #expect(store.merchants.isEmpty)
   }
 
+  @Test("Concurrent transaction groups share one category request")
+  func concurrentCategoryReads() async {
+    let client = EnrichmentClientFake()
+    client.categories = [TransactionCategory(id: BillFixture.id(50), name: "Rent")]
+    let (store, _) = makeStore(client)
+    let (starts, started) = AsyncStream<Void>.makeStream()
+    let (responses, release) = AsyncStream<Void>.makeStream()
+    let gate = Task { for await _ in responses {} }
+    client.beforeCategoryResponse = { await gate.value }
+
+    let groups = (0..<12).map { _ in
+      Task { @MainActor in
+        started.yield()
+        await store.loadCategories()
+        return store.categories
+      }
+    }
+    for await _ in starts.prefix(groups.count) {}
+    release.finish()
+    for group in groups {
+      #expect(await group.value == client.categories)
+    }
+    #expect(client.categoryReads == 1)
+  }
+
+  @Test("A failed category read allows a retry")
+  func retryCategories() async {
+    let client = EnrichmentClientFake()
+    let (store, _) = makeStore(client)
+    client.loadFailure = DataFailure.server
+    await store.loadCategories()
+    #expect(store.categories.isEmpty)
+    client.loadFailure = nil
+    client.categories = [TransactionCategory(id: BillFixture.id(50), name: "Rent")]
+    await store.loadCategories()
+    #expect(store.categories == client.categories)
+    #expect(client.categoryReads == 2)
+  }
+
+  @Test("A late list cannot remove a category that Sure just created")
+  func createDuringRead() async {
+    let client = EnrichmentClientFake()
+    client.categories = [TransactionCategory(id: BillFixture.id(50), name: "Rent")]
+    let (store, _) = makeStore(client)
+    client.beforeCategoryResponse = { [weak store] in
+      _ = try? await store?.createCategory(name: "Pets")
+    }
+    await store.loadCategories()
+    #expect(store.categories.map(\.name) == ["Pets", "Rent"])
+  }
+
+  @Test("A connection change discards a late category list and allows a new read")
+  func categoriesAfterConnectionChange() async {
+    let client = EnrichmentClientFake()
+    let (store, _) = makeStore(client)
+    let lifecycle = ApplicationConnectionLifecycle()
+    lifecycle.transactionEditing = store
+    client.merchants = [cafe]
+    await store.loadMerchants()
+    client.categories = [TransactionCategory(id: BillFixture.id(50), name: "Old")]
+    client.beforeCategoryResponse = { await lifecycle.didCommitConnectionChange() }
+    await store.loadCategories()
+    #expect(store.categories.isEmpty)
+    #expect(store.merchants.isEmpty)
+
+    client.beforeCategoryResponse = {}
+    client.categories = [TransactionCategory(id: BillFixture.id(51), name: "New")]
+    await store.loadCategories()
+    #expect(store.categories == client.categories)
+    #expect(client.categoryReads == 2)
+  }
+
   @Test("A new category joins the list; a taken name says so and adds nothing")
   func createCategory() async throws {
     let client = EnrichmentClientFake()

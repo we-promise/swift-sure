@@ -10,6 +10,17 @@ struct FirstRunShowcaseStage: View {
   @State private var entered = false
   @State private var floating = false
   @State private var drawn = false
+  @State private var visibleRows = 0
+
+  enum Reveal: Equatable {
+    case card, curve, categories(Int)
+
+    static func steps(count: Int, reduceMotion: Bool) -> [(wait: Duration, reveal: Reveal)] {
+      guard !reduceMotion else { return [] }
+      return [(.milliseconds(450), .card), (.milliseconds(300), .curve)]
+        + (0..<count).map { (.milliseconds($0 == 0 ? 450 : 200), .categories($0 + 1)) }
+    }
+  }
 
   static let canvas = CGSize(width: 402, height: 400)
   // The tilt leaves space above and below the cards on the design canvas.
@@ -18,7 +29,9 @@ struct FirstRunShowcaseStage: View {
 
   var body: some View {
     GeometryReader { proxy in
-      let scale = min(proxy.size.width / Self.canvas.width, proxy.size.height / Self.visibleHeight, 1.4)
+      // Reserve sky on short displays and share spare height above and below the stack.
+      let inset = min(36, proxy.size.height * 0.12)
+      let scale = min(proxy.size.width / Self.canvas.width, (proxy.size.height - inset) / Self.visibleHeight, 1.4)
       ZStack {
         RadialGradient(
           colors: [Color(red: 0.65, green: 0.96, blue: 0.77).opacity(0.9), .clear],
@@ -39,13 +52,13 @@ struct FirstRunShowcaseStage: View {
           .rotation3DEffect(.degrees(entered ? 22 : 50), axis: (x: 1, y: 0, z: 0), anchor: UnitPoint(x: 0.5, y: 0.75), perspective: 0.4)
           .scaleEffect(entered ? 1 : 0.85)
           .offset(y: entered ? 0 : 60)
-          .opacity(entered ? 1 : 0)
           .rotationEffect(.degrees(floating ? -1 : 0))
           .offset(y: floating ? -6 : 0)
       }
       .frame(width: Self.canvas.width, height: Self.canvas.height)
       .scaleEffect(scale)
       .frame(height: Self.visibleHeight * scale)
+      .opacity(entered ? 1 : 0)
       .accessibilityHidden(true)
       // Keep VoiceOver focus on the cards, excluding the oversized glow.
       .overlay {
@@ -53,23 +66,43 @@ struct FirstRunShowcaseStage: View {
           .frame(width: Self.canvas.width * scale)
           .accessibilityElement()
           .accessibilityLabel(Text(String(localized: "first_run.accessibility.artwork", table: "FirstRun")))
+          .accessibilityHidden(!entered)
       }
-      .frame(width: proxy.size.width, height: proxy.size.height, alignment: .top)
+      .padding(.top, inset)
+      .frame(width: proxy.size.width, height: proxy.size.height)
     }
     .dynamicTypeSize(.large)
     .allowsHitTesting(false)
-    .onAppear(perform: animateIn)
+    .sensoryFeedback(.impact(weight: .light, intensity: 0.6), trigger: entered) { _, shown in
+      shown && !reduceMotion
+    }
+    .sensoryFeedback(.impact(weight: .light, intensity: 0.35), trigger: visibleRows) { old, new in
+      new > old && !reduceMotion
+    }
+    .task(id: reduceMotion) { await animateIn() }
   }
 
-  private func animateIn() {
-    guard !reduceMotion else {
+  private func animateIn() async {
+    let steps = Reveal.steps(count: showcase.categories.count, reduceMotion: reduceMotion)
+    guard !steps.isEmpty, !entered else {
       entered = true
       drawn = true
+      visibleRows = showcase.categories.count
+      floating = false
       return
     }
-    withAnimation(.spring(duration: 1.7, bounce: 0)) { entered = true }
-    withAnimation(.easeOut(duration: 1.6).delay(0.35)) { drawn = true }
-    withAnimation(.easeInOut(duration: 3.5).repeatForever(autoreverses: true).delay(1.7)) { floating = true }
+    for step in steps {
+      do { try await Task.sleep(for: step.wait) } catch { return }
+      switch step.reveal {
+      case .card:
+        withAnimation(.spring(duration: 0.65, bounce: 0.12)) { entered = true }
+      case .curve:
+        withAnimation(.easeOut(duration: 0.6)) { drawn = true }
+      case .categories(let count):
+        withAnimation(.spring(duration: 0.4, bounce: 0.12)) { visibleRows = count }
+      }
+    }
+    withAnimation(.easeInOut(duration: 3.5).repeatForever(autoreverses: true)) { floating = true }
   }
 
   private var cards: some View {
@@ -96,24 +129,26 @@ struct FirstRunShowcaseStage: View {
           Text(String(localized: "first_run.showcase.where_it_went", table: "FirstRun"))
             .font(.system(size: 11))
             .foregroundStyle(FirstRunPalette.chartLabel)
-          ForEach(showcase.categories) { category in
-            categoryBar(category)
+          ForEach(Array(showcase.categories.enumerated()), id: \.element.id) { index, category in
+            categoryBar(category, visible: index < visibleRows)
           }
         }
       }
       .frame(width: 200)
-      .scaleEffect(1.04)
+      .scaleEffect(visibleRows > 0 ? 1.04 : 0.9)
+      .opacity(visibleRows > 0 ? 1 : 0)
       .offset(x: 18, y: 204)
 
       // Sits on the chart's empty lower corner, clear of the category amounts.
       deltaPill(showcase.curve.delta)
+        .opacity(drawn ? 1 : 0)
         .offset(x: 186, y: 168)
     }
     .foregroundStyle(FirstRunPalette.chartInk)
     .frame(width: Self.canvas.width, height: Self.canvas.height, alignment: .topLeading)
   }
 
-  private func categoryBar(_ category: FirstRunShowcase.Category) -> some View {
+  private func categoryBar(_ category: FirstRunShowcase.Category, visible: Bool) -> some View {
     let tint = FirstRunPalette.color(category.tint)
     return VStack(spacing: 4) {
       HStack(spacing: 6) {
@@ -128,11 +163,12 @@ struct FirstRunShowcaseStage: View {
         .overlay(alignment: .leading) {
           Rectangle()
             .fill(tint)
-            .scaleEffect(x: showcase.share(of: category) * (drawn ? 1 : 0), anchor: .leading)
+            .scaleEffect(x: showcase.share(of: category) * (visible ? 1 : 0), anchor: .leading)
         }
         .clipShape(Capsule())
         .frame(height: 5)
     }
+    .opacity(visible ? 1 : 0)
   }
 
   private func header(_ title: Text, trailing: Text) -> some View {

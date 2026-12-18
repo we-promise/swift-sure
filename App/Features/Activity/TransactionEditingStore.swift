@@ -17,6 +17,8 @@ final class TransactionEditingStore {
   private let client: any TransactionEditingClient
   private let accountsProvider: () -> [FinanceAccount]
   private let didChange: (TransactionChange) -> Void
+  @ObservationIgnored private var categoryLoad: Task<Void, Never>?
+  @ObservationIgnored private var generation = 0
 
   init(
     client: any TransactionEditingClient,
@@ -33,24 +35,53 @@ final class TransactionEditingStore {
     accountsProvider().sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
   }
 
-  /// A failure leaves the list as it was and is tried again on the next ask.
+  func reset() {
+    generation &+= 1
+    categoryLoad?.cancel()
+    categoryLoad = nil
+    categories = []
+    merchants = []
+  }
+
+  /// Each visible day asks for categories. One day scrolling away must not
+  /// cancel the request for the other days.
   func loadCategories() async {
-    guard let loaded = try? await client.fetchCategories() else { return }
-    categories = loaded.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+    guard !Task.isCancelled else { return }
+    if let categoryLoad { return await categoryLoad.value }
+    let request = generation
+    let load = Task {
+      defer { if request == generation { categoryLoad = nil } }
+      guard !Task.isCancelled else { return }
+      let existing = Set(categories.map(\.id))
+      guard var loaded = try? await client.fetchCategories(), request == generation else { return }
+      // A create can finish before the older list arrives.
+      let added = categories.filter { !existing.contains($0.id) }
+      if !added.isEmpty {
+        let addedIDs = Set(added.map(\.id))
+        loaded.removeAll { addedIDs.contains($0.id) }
+        loaded += added
+      }
+      categories = loaded.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+    }
+    categoryLoad = load
+    await load.value
   }
 
   /// A failure leaves the list as it was and is tried again on the next ask.
   func loadMerchants() async {
-    guard let loaded = try? await client.fetchMerchants() else { return }
+    let request = generation
+    guard let loaded = try? await client.fetchMerchants(), request == generation else { return }
     merchants = loaded.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
   }
 
   // Every write throws a `TransactionEditingFailure`.
   /// Adds a category and puts it in the list.
   func createCategory(name: String) async throws -> TransactionCategory {
+    let request = generation
     let category: TransactionCategory
     do {
       category = try await client.createCategory(name: name)
+      guard request == generation else { throw CancellationError() }
     } catch {
       throw TransactionEditingFailure.naming(error)
     }
