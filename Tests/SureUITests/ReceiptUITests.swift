@@ -26,10 +26,12 @@ final class ReceiptUITests: XCTestCase {
     XCTAssertTrue(setting.waitForExistence(timeout: 5))
     XCTAssertEqual(setting.value as? String, "Home")
     setting.tap()
-    let option = app.buttons[destination].firstMatch
-    XCTAssertTrue(option.waitForExistence(timeout: 5))
+    // The tab bar also exposes Plan. Only the menu contains the launch choices.
+    let option = app.collectionViews.buttons[destination]
+    XCTAssertTrue(option.wait(for: \.isHittable, toEqual: true, timeout: 5))
     option.tap()
-    XCTAssertEqual(setting.value as? String, destination)
+    expectation(for: NSPredicate(format: "value == %@", destination), evaluatedWith: setting)
+    waitForExpectations(timeout: 5)
     XCTAssertTrue(app.navigationBars["Settings"].exists)
     app.terminate()
     app.launchEnvironment["RESET_LAUNCH_DESTINATION"] = nil
