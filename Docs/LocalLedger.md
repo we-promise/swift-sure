@@ -10,6 +10,9 @@ starts without a server must be able to move to one later.
 That needs a place on the device to keep financial records. The local ledger is
 that place. It belongs to the device, not to a Sure session.
 
+The [receipt inbox](Architecture.md#receipt-inbox) stores local documents separately.
+A receipt link changes only its filing status. It never writes to the Wallet ledger.
+
 ## What exists
 
 The ledger stores Wallet transactions. An on-device account's transaction list

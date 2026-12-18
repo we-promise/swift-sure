@@ -4,6 +4,7 @@ import SureKit
 struct ApplicationView: View {
   @Environment(\.scenePhase) private var scenePhase
   @State private var firstRun: FirstRunStore?
+  @State private var selection: AppSection
   @State private var isPrerelease = false
   private let assembly: ApplicationAssembly
 
@@ -12,7 +13,11 @@ struct ApplicationView: View {
     configureNotifications: (NotificationManager, BackendAccessGate) -> Void
   ) {
     self.assembly = assembly
-    _firstRun = State(initialValue: assembly.makeFirstRun())
+    let firstRun = assembly.makeFirstRun()
+    _firstRun = State(initialValue: firstRun)
+    // Start on the chosen tab before any screen loads data or records a view.
+    let inSetup = firstRun != nil || SetupResume.path() != nil
+    _selection = State(initialValue: inSetup ? .home : assembly.launchDestination.tab)
     configureNotifications(assembly.notifications, assembly.connection.accessGate)
   }
 
@@ -22,6 +27,8 @@ struct ApplicationView: View {
     let finance = assembly.finance
 
     ContentView(
+      selection: $selection,
+      opensCameraOnLaunch: assembly.launchDestination == .camera,
       subscriptionAccess: services.subscriptionAccess,
       connection: connection,
       analytics: assembly.analytics,
@@ -54,6 +61,14 @@ struct ApplicationView: View {
       connectionTroubleshooting: assembly.connectionTroubleshooting,
       transactionTotal: { try? await TransactionsAPIClient(transport: services.transport).totalCount() }
     )
+    .environment(\.receiptStore, assembly.receipts)
+    .environment(\.receiptActivity, connection.connectedSnapshotIdentity.map { identity in
+      ReceiptActivity(connectionID: identity) {
+        let history = await finance.transactionHistoryStoreFactory.client.latestDownloadedTransactions(accountID: nil)
+        guard connection.connectedSnapshotIdentity == identity else { return [] }
+        return history?.transactions ?? finance.financeData.transactions
+      }
+    })
     .environment(\.showsDeveloperSettings, isPrerelease)
     .environment(\.connectionTroubleshooting, assembly.connectionTroubleshooting)
     .task { isPrerelease = await PrereleaseBuild.detect() }

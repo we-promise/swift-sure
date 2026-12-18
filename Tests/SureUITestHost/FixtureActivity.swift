@@ -16,6 +16,37 @@ enum FixtureActivity {
     make(9, "Blue Bottle Coffee", "Food & Drink", "cup.and.saucer", day: 8, cents: 925)
   ]
 
+  private static let checking = UUID(uuidString: "00000000-0000-0000-0000-000000000002")!
+  private static let card = UUID(uuidString: "00000000-0000-0000-0000-000000000003")!
+  static let accountKinds: [UUID: AccountKind] = [checking: .cash, card: .credit]
+  static let filedPurchase = make(29, "Target", "Shopping", "cart", day: 14, cents: 3_267,
+    detail: TransactionDetail(source: .sure, accountName: "Sure Checking"))
+
+  /// Include one linked purchase, three fuel charges and eighteen identical coffee totals.
+  static let receiptExpenses: [FinanceTransaction] = {
+    func purchase(_ transaction: FinanceTransaction, credit: Bool) -> FinanceTransaction {
+      var charge = transaction
+      charge.detail.source = .sure
+      charge.detail.accountName = credit ? "Visa Platinum" : "Sure Checking"
+      charge.accountID = credit ? card : checking
+      return charge
+    }
+
+    let original = transactions.filter { $0.kind == .expense }.map { charge in
+      purchase(charge, credit: ["Netflix", "Philz Coffee", "Pharmacy"].contains(charge.merchant))
+    }
+    let coffee = (1...17).map { index in
+      let charge = make(9 + index, "Blue Bottle Coffee", "Food & Drink", "cup.and.saucer",
+                        day: 15 - index / 2, cents: 650)
+      return purchase(charge, credit: !index.isMultiple(of: 2))
+    }
+    let fuel = [
+      purchase(make(27, "Shell", "Transport", "fuelpump", day: 13, cents: 4_780), credit: true),
+      purchase(make(28, "Shell", "Transport", "fuelpump", day: 11, cents: 4_780), credit: false)
+    ]
+    return original + coffee + fuel + [filedPurchase]
+  }()
+
   // swiftlint:disable:next function_parameter_count
   private static func make(
     _ number: Int, _ merchant: String, _ category: String, _ symbol: String,
@@ -27,7 +58,7 @@ enum FixtureActivity {
       // swiftlint:disable:next force_try
       date: try! LocalDate(year: 2024, month: 2, day: day),
       amount: Money(minorUnits: Int64(cents), currency: CurrencyCode("USD")!), kind: kind,
-      accountID: UUID(uuidString: "00000000-0000-0000-0000-000000000002")!, detail: detail
+      accountID: checking, detail: detail
     )
   }
 }

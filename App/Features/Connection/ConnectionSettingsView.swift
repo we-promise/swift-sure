@@ -1,8 +1,7 @@
 import SwiftUI
 
-/// Settings, in the app's own look: a short list of what can be set, each
-/// opening its own page. Sure (the server, the subscription, the account),
-/// then the app (appearance, privacy, and the developer tools that only
+/// Settings groups the server, subscription and account first,
+/// then the app (appearance, launch, privacy and the developer tools that only
 /// prerelease builds show), then Log Out. More pushes it; sign-in's gear
 /// shows it in a sheet with Done. Wallet sync is with the accounts it sends,
 /// in Accounts.
@@ -90,6 +89,7 @@ struct ConnectionSettingsView: View {
         DestinationRow(title: "Appearance", detail: "Hide amounts and the app icon", systemImage: "eye")
       }
       .accessibilityLabel("Appearance")
+      LaunchDestinationPicker()
       if services.analytics != nil || services.diagnostics != nil {
         NavigationLink {
           PrivacySettingsView(analytics: services.analytics, diagnostics: services.diagnostics)

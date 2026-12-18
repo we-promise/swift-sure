@@ -82,6 +82,7 @@
             "Manrope.ttf"
           ],
           "ATSApplicationFontsPath" : ".",
+          "NSCameraUsageDescription" : "Scan paper receipts to save them in the receipt inbox on this device.",
           "NSFinancialDataUsageDescription" : "Sure uses financial data from Wallet for the on-device account preview and, only when you separately enable it, to sync selected accounts and transactions to your Sure family.",
           "LSApplicationCategoryType" : "public.app-category.finance",
           "UILaunchScreen" : {
@@ -303,6 +304,7 @@
           "path": "App",
           "excludes": [
             "Application/AppDefinition.swift",
+            "Application/ScanReceiptIntent.swift",
             "Info.plist"
           ]
         },
@@ -332,6 +334,7 @@
           "SWIFT_VERSION": "5.0",
           "TARGETED_DEVICE_FAMILY": "1,2",
           "INFOPLIST_KEY_UILaunchScreen_Generation": "YES",
+          "INFOPLIST_KEY_NSCameraUsageDescription": "Scan paper receipts for the receipt inbox.",
           "INFOPLIST_KEY_UIAppFonts": "Manrope.ttf"
         }
       },

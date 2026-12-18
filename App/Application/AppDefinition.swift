@@ -1,3 +1,4 @@
+import AppIntents
 import SwiftUI
 
 @main
@@ -6,6 +7,8 @@ struct AppDefinition: App {
 
   init() {
     SureTheme.applyBarFonts()
+    let launch = root.receiptScanLaunch
+    AppDependencyManager.shared.add(dependency: launch)
   }
 
   @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
@@ -20,6 +23,7 @@ struct AppDefinition: App {
           appDelegate.notificationEventHandler = notifications
           appDelegate.canReceiveBackendNotifications = { gate.isAllowed }
         }
+        .environment(\.receiptScanLaunch, root.receiptScanLaunch)
       }
     }
   }
@@ -28,5 +32,6 @@ struct AppDefinition: App {
 @MainActor
 private final class ApplicationRoot {
   // Resolve on the first window launch and reuse the same connection in later windows.
+  let receiptScanLaunch = ReceiptScanLaunch()
   lazy var assembly = ApplicationAssembly()
 }

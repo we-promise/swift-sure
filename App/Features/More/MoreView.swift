@@ -6,6 +6,7 @@ struct MoreView: View {
   @Environment(\.settingsServices) private var settingsServices
   @Environment(\.showSignIn) private var showSignIn
   @Environment(\.syncStatus) private var syncStatus
+  @Environment(\.receiptStore) private var receipts
   var connection: SureConnection
   var hasSyncAccess: Bool
   var accounts: AccountsView
@@ -20,6 +21,14 @@ struct MoreView: View {
               accounts
             } label: {
               DestinationRow(title: "Accounts", detail: "Balances and Apple Wallet", systemImage: "building.columns")
+            }
+            if let receipts {
+              NavigationLink {
+                ReceiptsView(store: receipts)
+              } label: {
+                DestinationRow(title: "Receipts", detail: "Scans, photos and PDFs", systemImage: "tray", badge: receipts.reviewCount)
+                  .accessibilityValue(receipts.reviewCount > 0 ? Text("\(receipts.reviewCount) to review") : Text(""))
+              }
             }
             NavigationLink {
               BillsView(hasSyncAccess: hasSyncAccess)

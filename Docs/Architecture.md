@@ -2,13 +2,117 @@
 
 ## Where the data comes from
 
-The app has three data paths. This document covers the first.
+The app reads server data, imports Wallet records, and stores local receipts.
 
 | Path | What it is | Document |
 | --- | --- | --- |
 | Sure server | Accounts, transactions, budgets, insights and chat read from a connected Sure server and cached on the device. | This one |
 | Wallet on the device | Wallet accounts and transactions read through FinanceKit and kept in the local ledger. Free, and independent of any Sure session. | [LocalLedger.md](LocalLedger.md) |
 | Wallet to Sure | The device publisher that uploads Wallet records to a connected Sure server, with separate consent. | [FinanceKitSyncArchitecture.md](FinanceKitSyncArchitecture.md) |
+| Receipts | The device keeps the original files and any local links. | [Receipt inbox](#receipt-inbox) |
+
+## Launch screen
+
+In More → Settings → App, select Open on launch.
+Choose Home, Camera, Activity, Plan, Chat, or More.
+Sure starts on Home by default. Camera opens the receipt scanner over Home.
+Sure keeps the Camera choice for people who turned on Open camera on launch.
+
+The choice takes effect on the next fresh launch.
+When you return to an open app, Sure keeps your place.
+First run, setup, and sign-in take priority.
+
+## Receipt inbox
+
+Open More → Money → Receipts. Use the camera to scan paper receipts.
+Use Import receipt to choose an image or PDF from Photos or Files.
+Activity offers both actions under Add. New transaction still requires a writable Sure account.
+
+To start in the scanner, choose Camera as the [launch screen](#launch-screen).
+You can also run Scan Receipt from Shortcuts or assign it to the Action Button.
+The shortcut opens the scanner without changing the launch screen.
+
+Each scan goes to the inbox. The confirmation shows the merchant and total when available.
+Tap Scan another for a separate receipt.
+Done and Cancel return to Home after launch or a shortcut.
+If you start a scan from Activity or Receipts, Sure returns to that screen.
+If the camera is unavailable, choose a photo or a file.
+
+The scanner groups the pages of one scan into a single PDF.
+Each receipt can contain up to ten pages and 10 MiB.
+Sure rejects unreadable documents, locked PDFs, and exact duplicates.
+
+The app keeps documents in Application Support under `am.sure.receipts/v1`.
+Each folder contains an original and a small record of its capture time, format, and filing status.
+The app protects both files with complete file protection.
+The app keeps these documents across logout and server changes. Device backups can include them.
+Hide amounts covers each receipt image and any suggested amounts.
+
+More opens All. All and Filed show the most recently saved receipt first.
+Review and Unmatched show the oldest first. Each filter keeps its own sort order while the screen stays open.
+Use Search for the merchant, amount or date. Use the calendar for a year or month.
+Search, date filters and sorting use the date you saved the receipt.
+Amounts sort by their printed value without currency conversion.
+Receipts with missing fields come last when you sort by those fields.
+
+Sure compares open receipts with downloaded expenses when the app starts, after a capture and when downloaded transactions change.
+Only receipts with suggestions count toward the badge on More.
+The Activity row opens Review. Each receipt counts once, even if several charges match.
+All shows Review for one suggestion and the match count for several.
+Review shows the suggested account or the match count.
+Unmatched shows how many days passed since you saved each receipt.
+Filed shows the transaction date and account for a linked receipt.
+If the transaction is unavailable, Filed shows Linked. If you filed the receipt without a transaction, Filed shows No link.
+
+Sure keeps recognized text in memory while it compares expenses.
+When you file a receipt or dismiss suggestions, the protected record can also keep the printed merchant and total.
+Each field comes from the document itself. The record contains no copy of the bank transaction.
+Vision reads the first and last pages on the device.
+On supported devices, Apple Foundation Models can identify the merchant and total in that text.
+For a long receipt, the model reads the start and end of the text.
+Sure uses only fields that also appear in the text from Vision.
+If the model cannot supply those fields, Sure uses the text from Vision alone.
+A clear printed total takes priority over subtotals and individual prices.
+The receipt detail shows which tools read the receipt.
+If Vision finds no text, the original stays available for manual matching.
+
+A suggestion requires the merchant and amount of a posted expense.
+Review receipt shows the printed merchant and total when available.
+Each transaction shows the amount from the account.
+For one suggestion, tap Confirm match to link the receipt.
+For several suggestions, select a transaction first.
+Sure shows up to three charges closest to the date you saved the receipt.
+That date controls the order only. Sure never selects one of several suggestions for you.
+
+Use See all to compare every suggestion. Use Find another transaction to browse all downloaded expenses.
+The list groups charges by transaction date. The account icon shows the account type when Sure knows it.
+Filter by account or search by merchant, account, date or amount.
+The receipt stays visible above the list. Choose a transaction to return to the receipt before you confirm the match.
+
+The receipt menu offers dismissal, filing without a link, and deletion.
+Dismiss suggestion moves the receipt to Unmatched. Sure asks before you dismiss several suggestions at once.
+Sure remembers dismissed charges by their connection and transaction hashes. A different charge can still match.
+
+Each link stores a hash of the connection and transaction identifiers on the device.
+A new connection cannot reuse the link. Returning a receipt to the inbox removes its link.
+Sure never uploads a receipt or changes a transaction through this feature. Wallet transactions remain read-only.
+
+### Test a real receipt in Sure Preview
+
+Run the Sure UI Host scheme with the launch arguments `-SURE_SCENARIO receipts-live`.
+The preview uses the device camera and the same reader as Sure.
+It saves new scans and imports under `preview.receipts/v1` in its own Application Support folder.
+The preview keeps those files across launches. Device backups can include them.
+The sample receipts reset on each launch. Only sample transactions can match.
+
+To try a single match, scan a test receipt with Whole Foods and a total of $84.12.
+To compare several charges, use Blue Bottle Coffee and $6.50.
+Open More → Receipts and select the new receipt.
+A receipt without a matching sample expense stays in Unmatched.
+
+For automated UI tests, use the original `receipts-library` scenario.
+It uses a simulated camera and keeps all receipts in memory.
+The [sample screenshots](Images/receipts.png) show the inbox, the three closest matches and all 18 possible charges for one receipt.
 
 ## Sure server data
 

@@ -46,16 +46,18 @@ struct ConfirmSheet: View {
 struct SheetButtonStyle: ButtonStyle {
   var fill: Color
   var ink: Color
+  var disabledColors: (fill: Color, ink: Color)?
   @Environment(\.isEnabled) private var isEnabled
 
   func makeBody(configuration: Configuration) -> some View {
-    configuration.label
+    let disabled = isEnabled ? nil : disabledColors
+    return configuration.label
       .font(SureTheme.bodyStrong)
-      .foregroundStyle(ink)
+      .foregroundStyle(disabled?.ink ?? ink)
       .frame(maxWidth: .infinity, minHeight: 52)
-      .background(fill, in: .rect(cornerRadius: 16))
+      .background(disabled?.fill ?? fill, in: .rect(cornerRadius: 16))
       .contentShape(.rect(cornerRadius: 16))
-      .opacity(isEnabled ? (configuration.isPressed ? 0.7 : 1) : 0.4)
+      .opacity(isEnabled ? (configuration.isPressed ? 0.7 : 1) : (disabled == nil ? 0.4 : 1))
   }
 }
 
