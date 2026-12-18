@@ -73,6 +73,24 @@ struct FinanceKitSyncStoreTests {
     #expect(!second.consentAcknowledged)
   }
 
+  @Test("A publisher left by interrupted replacement cannot grant consent to the new session")
+  func interruptedSessionChange() async throws {
+    let domain = "wallet-replacement-\(UUID().uuidString)"
+    let defaults = try #require(UserDefaults(suiteName: domain))
+    defer { defaults.removePersistentDomain(forName: domain) }
+    let original = UserDefaultsFinanceKitSyncPreferences(defaults: defaults) { "original" }
+    original.consentAcknowledged = true
+    let replacement = UserDefaultsFinanceKitSyncPreferences(defaults: defaults) { "replacement" }
+    let publisher = FinanceKitPublisherStub(connectionID: Self.connection)
+    let transport = HTTPDataTransportStub(Self.refreshResponses)
+    let model = store(transport: transport, publisher: publisher, preferences: replacement)
+    await model.refresh()
+    #expect(!model.consentAcknowledged)
+    #expect(await model.sync() == .incomplete)
+    await model.enroll(accounts: [Self.account])
+    #expect(await transport.requests().isEmpty)
+  }
+
   @Test("Enrollment cannot bypass the persisted consent choice")
   func enrollmentRequiresConsent() async {
     let transport = HTTPDataTransportStub([])
@@ -163,6 +181,10 @@ struct FinanceKitSyncStoreTests {
       return
     }
     await store.refresh()
+    #expect(!receipt.completed)
+    let pending = FinanceKitSyncStore.SyncResult.importing(receipt)
+    #expect(pending.forSetup(currentState: .active) == pending)
+    #expect(pending.forSetup(currentState: .repairRequired) == .incomplete)
     #expect(!receipt.completed)
     if action == "replacement" {
       let lifecycle = ApplicationConnectionLifecycle()
@@ -445,10 +467,14 @@ struct FinanceKitSyncStoreTests {
       .failure(URLError(.notConnectedToInternet)), .failure(URLError(.notConnectedToInternet)),
       .failure(URLError(.notConnectedToInternet))
     ])
-    let store = store(transport: transport, publisher: FinanceKitPublisherStub(connectionID: nil))
+    let publisher = FinanceKitPublisherStub(connectionID: nil)
+    let store = store(transport: transport, publisher: publisher)
     await store.enroll(accounts: [Self.account])
     await store.enroll(accounts: [Self.account])
     #expect(await transport.requests().map(\.httpMethod) == ["GET", "POST", "PUT", "DELETE", "DELETE"])
+    store.resetForSessionChange()
+    #expect(await publisher.pendingTarget == FinanceKitDisconnectTarget(
+      connectionID: Self.connection, serverURL: URL(string: "https://sure.example")!))
   }
 
   @Test("Wallet setup cleanup and health failures report their own safe categories")
@@ -671,6 +697,7 @@ struct FinanceKitSyncStoreTests {
     FinanceKitSyncStore(client: FinanceKitControlPlaneClient(transport: SureAPITransport(
       baseURL: URL(string: "https://sure.example")!, dataTransport: transport, authorizer: UnauthenticatedRequestAuthorizer())),
       publisher: publisher, preferences: preferences ?? TestSyncPreferences(true), diagnostics: diagnostics,
+      serverURL: { URL(string: "https://sure.example") },
       entitlementExpiration: { Date.distantFuture }, runSync: { _ in .noChanges })
   }
 
@@ -746,6 +773,10 @@ private actor FinanceKitPublisherStub: FinanceKitPublisherLifecycleHandling {
   }
   func resumeIfConfigured() async { }
   func suspend() async { }
+  private(set) var pendingTarget: FinanceKitDisconnectTarget?
+  func setPendingDisconnection(_ target: FinanceKitDisconnectTarget, pending: Bool) async throws {
+    pendingTarget = pending ? target : nil
+  }
   private var disconnectFailures = 0
   func setDisconnectFailures(_ count: Int) { disconnectFailures = count }
   func disconnect() async throws {

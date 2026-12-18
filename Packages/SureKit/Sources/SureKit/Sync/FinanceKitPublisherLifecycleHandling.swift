@@ -15,10 +15,14 @@ public protocol FinanceKitPublisherLifecycleHandling: Sendable {
   func suspend() async
   func hasPendingConsentWithdrawal() async -> Bool
   func stopKeepingHistory() async throws
+  func setPendingDisconnection(_ target: FinanceKitDisconnectTarget, pending: Bool) async throws
   func disconnect() async throws
 }
 
 extension FinanceKitPublisherLifecycleHandling {
+  public func setPendingDisconnection(_ target: FinanceKitDisconnectTarget, pending: Bool) async throws {
+    throw FinanceKitSyncError.invalidState
+  }
   public func hasPendingConsentWithdrawal() async -> Bool { false }
   public func stopKeepingHistory() async throws { try await disconnect() }
   public func requiresRepair() async -> Bool { false }

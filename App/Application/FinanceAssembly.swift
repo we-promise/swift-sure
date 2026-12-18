@@ -138,9 +138,17 @@ struct FinanceAssembly {
     self.financeData = financeData
     self.appleCardConnection = appleCardConnection
     self.financeKitPublisher = financeKitPublisher
+    let syncPreferences = UserDefaultsFinanceKitSyncPreferences(defaults: .standard) { [weak connection] in
+      connection?.connectedSnapshotIdentity
+    }
+    // A previous process may have saved new credentials before publisher cleanup.
+    if syncPreferences.hasUnmatchedConsent {
+      do { try financeKitPublisher.blockBackgroundDelivery() }
+      catch { diagnostics.log(.cleanupFailed(.walletBackgroundDelivery)) }
+    }
     self.financeKitSync = FinanceKitSyncStore(client: controlPlane, publisher: financeKitPublisher,
-      preferences: UserDefaultsFinanceKitSyncPreferences(defaults: .standard),
-      diagnostics: diagnostics, syncTracking: syncTracking,
+      preferences: syncPreferences, diagnostics: diagnostics, syncTracking: syncTracking,
+      serverURL: { [weak connection] in connection?.connectedServerURL },
       accountsDidChange: { await financeData.refreshAccounts() })
     self.spendingComparison = spendingComparison
     self.transactionHistoryStoreFactory = transactionHistoryStoreFactory

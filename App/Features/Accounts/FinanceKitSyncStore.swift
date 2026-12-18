@@ -56,6 +56,7 @@ final class FinanceKitSyncStore {
   }
   private(set) var health: FinanceKitConnectionRecord?
   private(set) var conflicts: [FinanceKitConflictRecord] = []
+  private let serverURL: @MainActor () -> URL?
   private let accountsDidChange: @MainActor () async -> Void
   private let client: FinanceKitControlPlaneClient
   private let publisher: any FinanceKitPublisherLifecycleHandling
@@ -80,6 +81,7 @@ final class FinanceKitSyncStore {
        preferences: any FinanceKitSyncPreferences,
        diagnostics: (any DiagnosticsLogging)? = nil,
        syncTracking: FinanceKitSyncTracking = .init(),
+       serverURL: @escaping @MainActor () -> URL? = { nil },
        accountsDidChange: @escaping @MainActor () async -> Void = {},
        entitlementExpiration: @escaping @Sendable () async -> Date? = {
          await FinanceKitBackgroundEntitlementReader().expiration()
@@ -89,6 +91,7 @@ final class FinanceKitSyncStore {
          try await FinanceKitSyncRunner().run(changedTypes: $0)
        },
        now: @escaping @Sendable () -> Date = { .now }) {
+    self.serverURL = serverURL
     self.accountsDidChange = accountsDidChange
     self.preferences = preferences
     self.consentAcknowledged = preferences.consentAcknowledged ?? false
@@ -156,6 +159,7 @@ final class FinanceKitSyncStore {
     guard !Task.isCancelled else { return }
     state = .enrolling
     unavailableReason = nil
+    let originalServer = serverURL()
     var createdConnectionID: UUID?
     do {
       // Durable configuration is authoritative, even before the first view refresh.
@@ -164,7 +168,11 @@ final class FinanceKitSyncStore {
         return
       }
       if let pendingEnrollmentCleanup {
-        try await client.disconnect(connectionID: pendingEnrollmentCleanup)
+        try await client.disconnect(connectionID: pendingEnrollmentCleanup, serverURL: originalServer)
+        if let originalServer {
+          try await publisher.setPendingDisconnection(
+            .init(connectionID: pendingEnrollmentCleanup, serverURL: originalServer), pending: false)
+        }
         self.pendingEnrollmentCleanup = nil
       }
       let moment = now()
@@ -210,10 +218,15 @@ final class FinanceKitSyncStore {
         do {
           // Finish rollback with the original credentials even if the enrollment
           // task was cancelled. Session replacement waits for this task too.
-          try await Task { try await client.disconnect(connectionID: createdConnectionID) }.value
+          try await Task { try await client.disconnect(connectionID: createdConnectionID, serverURL: originalServer) }.value
           pendingEnrollmentCleanup = nil
         } catch {
           reportFailure(.enrollmentCleanup, error: error)
+          if let originalServer {
+            let target = FinanceKitDisconnectTarget(connectionID: createdConnectionID, serverURL: originalServer)
+            do { try await Task { try await publisher.setPendingDisconnection(target, pending: true) }.value }
+            catch { reportFailure(.enrollmentCleanup, error: error) }
+          }
           state = .failed("Wallet sync setup couldn’t be removed from Sure. Try again to finish cleanup.")
           return
         }
@@ -338,6 +351,7 @@ final class FinanceKitSyncStore {
       consentAcknowledged = true
       preferences.consentAcknowledged = true
     }
+    guard consentAcknowledged else { clearStatus(); return }
     guard !localRepairRequired, !(await publisher.requiresRepair()) else {
       let wasRepairRequired = state == .repairRequired
       if let rejection = await publisher.batchRejection() { batchRejection = rejection }

@@ -46,6 +46,10 @@ does not include these experimental endpoints.
 13. Make sure that Sure receives only the accounts from the original selection.
 14. Delay enrollment during a retry. Open Home and switch to another test family on the same server.
 15. Make sure that the second family receives no account details or consent from the first family.
+16. Repeat the switch. Stop the app after it saves the new credentials and before it clears the previous publisher.
+17. Relaunch the app. Make sure that the new family needs fresh consent.
+18. During a pending import, have the test server request repair.
+19. Make sure that setup directs the person to Accounts and hides the retry button.
 
 ## Device checks
 

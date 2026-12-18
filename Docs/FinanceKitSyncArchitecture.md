@@ -255,6 +255,11 @@ If an account disappears or the session changes, setup blocks the upload.
 Before logout or credential replacement, the app blocks new enrollments and cancels the current one.
 It waits for enrollment to stop before it changes the credentials.
 If the replacement fails, the original session keeps its consent. A new session requires new consent.
+The app compares the saved consent owner with the current connection ID at launch.
+An old device flag or a publisher without that match cannot grant consent.
+On a mismatch, the app blocks background delivery and skips publisher health requests.
+If rollback fails before publisher installation, the app saves the connection ID and original server URL in the disconnect queue.
+A successful enrollment cleanup removes that target. Session replacement retains unresolved targets for the next disconnect attempt.
 Enrollment reuses the configured publisher. The sync service still owns the checkpoint and pending batches.
 Setup uses the upload result to distinguish a busy publisher from a batch that Sure still needs to import.
 A successful health read alone cannot complete the Wallet row.

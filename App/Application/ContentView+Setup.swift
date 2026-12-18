@@ -90,7 +90,8 @@ extension ContentView {
         var walletPending = false
         var notes: [SetupImportItem.Kind: String] = [:]
         if path == .server, totals.selection != nil {
-          switch totals.walletResult {
+          let result = totals.walletResult.forSetup(currentState: sync.state)
+          switch result {
           case .completed: break
           case .importing(let receipt):
             if !receipt.completed || selectedAccounts() == nil {
@@ -104,7 +105,7 @@ extension ContentView {
             failed.insert(.wallet)
             notes[.wallet] = Self.walletNote(sync)
           }
-          canRetryWallet = (totals.walletResult == .busy || totals.walletResult == .incomplete)
+          canRetryWallet = (result == .busy || result == .incomplete)
             && selectedAccounts() != nil && !sync.isBusy && sync.state != .repairRequired && sync.state != .unavailable
         }
         let problem = finance.accountsError ?? finance.budgetError ?? finance.balanceSheetError
@@ -155,6 +156,16 @@ extension ContentView {
     #else
     false
     #endif
+  }
+}
+
+extension FinanceKitSyncStore.SyncResult {
+  @MainActor
+  func forSetup(currentState: FinanceKitSyncStore.State) -> Self {
+    if case .importing(let receipt) = self, !receipt.completed, currentState == .repairRequired {
+      return .incomplete
+    }
+    return self
   }
 }
 
