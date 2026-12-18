@@ -62,7 +62,7 @@ struct SetupView: View {
       SetupNotificationsStep(store: store)
     case .importing:
       SetupImportView(
-        items: store.items, demo: store.path == .demo,
+        readItems: { store.items }, demo: store.path == .demo,
         problem: importProblem,
         retry: store.retryImport,
         retryWallet: retryWallet,

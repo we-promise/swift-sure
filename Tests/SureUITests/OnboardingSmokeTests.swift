@@ -38,7 +38,10 @@ final class OnboardingSmokeTests: XCTestCase {
     tap("Sync Apple Wallet", in: app)
     XCTAssertTrue(app.staticTexts["Stay informed"].waitForExistence(timeout: 5))
     tap("Turn on alerts", in: app)
-    XCTAssertTrue(app.staticTexts["You’re all set."].waitForExistence(timeout: 15))
+    let progress = app.descendants(matching: .any)["Import progress"].firstMatch
+    XCTAssertTrue(app.staticTexts["You’re all set."].waitForExistence(timeout: 15),
+      "Import stopped at \(progress.value as? String ?? "unknown progress")")
+    XCTAssertEqual(progress.value as? String, 1.0.formatted(.percent.precision(.fractionLength(0))))
     tap("Open Sure", in: app)
     XCTAssertTrue(app.staticTexts["Sample data"].waitForExistence(timeout: 6))
     tap("Replay welcome", in: app)

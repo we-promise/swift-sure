@@ -6,7 +6,9 @@ import SwiftUI
 /// sees it happen.
 struct SetupImportView: View {
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
-  var items: [SetupImportItem]
+  /// The animation outlives the view value that started it. Read the store after each pause.
+  var readItems: () -> [SetupImportItem]
+  private var items: [SetupImportItem] { readItems() }
   var demo = false
   var sky: SureSky = .lagoon
   /// Nothing came in: why, shown under the headline, with another go.
@@ -29,8 +31,6 @@ struct SetupImportView: View {
   @State private var ticks = 0
   @State private var celebrates = false
   @State private var showsOpenButton = false
-  /// The latest `items`, where the running performance can read them.
-  @State private var live: [SetupImportItem] = []
 
   var body: some View {
     GeometryReader { proxy in
@@ -46,7 +46,6 @@ struct SetupImportView: View {
     .sensoryFeedback(.impact(weight: .light, intensity: 0.5), trigger: ticks)
     .sensoryFeedback(.impact(weight: .medium), trigger: landed.count) { _, count in count > 0 }
     .sensoryFeedback(.success, trigger: celebrates) { _, celebrates in celebrates && !hasFailures && !hasPending }
-    .onChange(of: items, initial: true) { _, items in live = items }
     // A failed run that is tried again plays again from zero.
     .task(id: problem == nil) { await play() }
   }
@@ -190,7 +189,7 @@ struct SetupImportView: View {
     (try? await Task.sleep(for: .seconds(seconds))) != nil
   }
 
-  private func item(_ kind: SetupImportItem.Kind) -> SetupImportItem? { live.first { $0.kind == kind } }
+  private func item(_ kind: SetupImportItem.Kind) -> SetupImportItem? { items.first { $0.kind == kind } }
 
   private var landing: Animation {
     reduceMotion ? .easeOut(duration: 0.2) : .spring(duration: 0.4, bounce: 0.35)
@@ -206,6 +205,7 @@ struct SetupImportView: View {
 
   private var fraction: Double {
     guard problem == nil else { return 0 }
+    let items = readItems()
     guard !items.isEmpty else { return 1 }
     let confirmed = items.count { landed.contains($0.kind) && $0.isSettled }
     return min(1, (Double(confirmed) + turnProgress) / Double(items.count))

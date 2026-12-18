@@ -134,8 +134,9 @@ for Mailussi and reused. The credit is in `SureSkyRenderer` and
   counts this month's budget categories and says so.
 - **Importing plays from zero.** `SetupImportView` runs a performance over the
   real import: each row waits its turn, spins until its records are in, counts
-  up with light taps and lands with a tick. Only a complete import gets a
-  success tap. A partial import keeps the successful rows and identifies
+  up with light taps and lands with a tick.
+  While a row waits for data, the animation reads its status directly from the setup store.
+  Only a complete import gets a success tap. A partial import keeps the successful rows and identifies
   the failure. The Sure logo stays in place. If any part fails, the ring turns red
   and VoiceOver reports “Incomplete.” Under Reduce Motion numbers appear without counting.
 - **A failed demo or Wallet import can go back** to the choice.

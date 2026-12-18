@@ -119,16 +119,16 @@ struct UITestApp: App {
         SetupCanvas(sky: ["forest": SureSky.forest, "mint": .mint, "lagoon": .lagoon, "dusk": .dusk][
           String(scenario.dropFirst("setup-sky-".count))] ?? .forest)
       } else if scenario == "setup-import-failed" {
-        SetupImportView(items: [.init(kind: .accounts, state: .failed)],
+        SetupImportView(readItems: { [.init(kind: .accounts, state: .failed)] },
           problem: "The server didn’t respond.", proceed: {})
       } else if scenario == "setup-import-wallet-pending" {
-        SetupImportView(items: [
+        SetupImportView(readItems: { [
           .init(kind: .accounts, state: .done(count: 1)),
           .init(kind: .wallet, state: .pending, note: "Sure is still importing your Wallet data.")
-        ], proceed: {})
+        ] }, proceed: {})
       } else if scenario.hasPrefix("setup-import") {
         SetupImportView(
-          items: scenario.hasPrefix("setup-import-done")
+          readItems: { scenario.hasPrefix("setup-import-done")
             ? [SetupImportItem(kind: .accounts, state: .done(count: 4)),
                SetupImportItem(kind: .transactions, state: .done(count: 1_280)),
                SetupImportItem(kind: .budgets, state: .done(count: 9)),
@@ -139,7 +139,7 @@ struct UITestApp: App {
             : [SetupImportItem(kind: .accounts, state: .done(count: 4)),
                SetupImportItem(kind: .transactions, state: .working),
                SetupImportItem(kind: .budgets, state: .waiting),
-               SetupImportItem(kind: .wallet, state: .waiting)],
+               SetupImportItem(kind: .wallet, state: .waiting)] },
           proceed: {}
         )
         .frame(height: scenario.hasSuffix("-short") ? 360 : nil)
