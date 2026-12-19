@@ -184,17 +184,24 @@ final class HomeAndPlanUITests: XCTestCase {
     for _ in 0..<4 where !explore.isHittable { app.swipeUp() }
     explore.tap()
 
-    // On a phone the month fits at 1× without subcategories; zooming in
-    // makes room for them.
-    XCTAssertTrue(app.buttons["Groceries, Spending, $312.40"].waitForExistence(timeout: 5))
+    // A wide Home chart can already contain the same nodes as the cover.
+    let explorer = app.scrollViews["cash-flow-explorer"]
+    XCTAssertTrue(explorer.waitForExistence(timeout: 5))
+    XCTAssertTrue(explorer.buttons["Groceries, Spending, $312.40"].exists)
     XCTAssertFalse(app.buttons["Fit to screen"].isEnabled)
-    app.scrollViews.firstMatch.pinch(withScale: 4, velocity: 2)
+    let rent = explorer.buttons["Rent, Spending, $1,200.00"]
+    let fitsAtStart = rent.isHittable
+    explorer.pinch(withScale: 4, velocity: 2)
     XCTAssertTrue(app.buttons["Fit to screen"].isEnabled)
-    let rent = app.buttons["Rent, Spending, $1,200.00"]
     XCTAssertTrue(rent.waitForExistence(timeout: 5))
-    // Zooming keeps the pinch point in place; Rent may be off to one side.
-    for _ in 0..<4 where rent.frame.midY < app.buttons["Done"].frame.maxY { app.swipeDown() }
-    for _ in 0..<4 where rent.frame.midX > app.frame.maxX - 40 { app.swipeLeft() }
+    if fitsAtStart {
+      // On the Duo, reset the zoom to bring the entire graph back into view.
+      app.buttons["Fit to screen"].tap()
+      XCTAssertFalse(app.buttons["Fit to screen"].isEnabled)
+    } else {
+      for _ in 0..<4 where rent.frame.midY < app.buttons["Done"].frame.maxY { explorer.swipeDown() }
+      for _ in 0..<4 where rent.frame.midX > app.frame.maxX - 40 { explorer.swipeLeft() }
+    }
     rent.tap()
     XCTAssertTrue(app.staticTexts["85.7% of Housing"].waitForExistence(timeout: 5))
 
