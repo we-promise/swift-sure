@@ -3,9 +3,11 @@ import SwiftUI
 /// One transaction: a tile in its category's tint, who it was with, the
 /// category, and the amount. Money coming in is green with a plus sign.
 struct TransactionRow: View {
+  static let minimumHeight: CGFloat = 68
   var transaction: FinanceTransaction
   /// For lists that are not already split by day.
   var showsDate = false
+  @Environment(\.dynamicTypeSize) private var typeSize
 
   var body: some View {
     let tint = Tint(name: transaction.category)
@@ -19,11 +21,11 @@ struct TransactionRow: View {
           Text(transaction.merchant)
             .font(SureTheme.body)
             .foregroundStyle(SureTheme.text)
-            .lineLimit(1)
+            .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
           Text(detail)
             .font(SureTheme.small)
             .foregroundStyle(SureTheme.muted)
-            .lineLimit(1)
+            .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
         }
       } amount: {
         Text(transaction.displayAmount)
@@ -34,7 +36,7 @@ struct TransactionRow: View {
     }
     .padding(.horizontal, 16)
     .padding(.vertical, 10)
-    .frame(minHeight: 68)
+    .frame(minHeight: Self.minimumHeight)
     .contentShape(.rect)
     .accessibilityElement(children: .combine)
   }

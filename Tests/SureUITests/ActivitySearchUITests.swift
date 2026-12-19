@@ -48,7 +48,11 @@ final class ActivitySearchUITests: XCTestCase {
     XCTAssertTrue(row.waitForExistence(timeout: 10))
     row.tap()
 
-    XCTAssertTrue(app.navigationBars["Transaction"].waitForExistence(timeout: 5))
+    if row.exists && row.isSelected {
+      XCTAssertLessThan(row.frame.maxX, app.staticTexts["With Sam"].frame.minX)
+    } else {
+      XCTAssertTrue(app.navigationBars["Transaction"].waitForExistence(timeout: 5))
+    }
     XCTAssertTrue(app.staticTexts["Date, Thursday, February 15, 2024"].exists)
     XCTAssertTrue(app.staticTexts["Account, Sure Checking"].exists)
     XCTAssertTrue(app.staticTexts["Tags, Work"].exists)
@@ -59,6 +63,26 @@ final class ActivitySearchUITests: XCTestCase {
     app.buttons["Blue Bottle Coffee, Food & Drink · Feb 8, -$9.25"].tap()
     XCTAssertTrue(app.staticTexts["Date, Thursday, February 8, 2024"].waitForExistence(timeout: 5))
     XCTAssertFalse(app.staticTexts["With Sam"].exists)
+  }
+
+  @MainActor
+  func testSelectionSurvivesNarrowingAndWideningActivity() throws {
+    continueAfterFailure = false
+    let app = XCUIApplication()
+    app.launchEnvironment["SURE_SCENARIO"] = "activity-resize"
+    app.launch()
+    try XCTSkipUnless(min(app.frame.width, app.frame.height) >= 600)
+    let groceries = app.buttons["Whole Foods, Groceries, -$84.12"]
+    XCTAssertTrue(groceries.waitForExistence(timeout: 10))
+    groceries.tap()
+    XCTAssertTrue(groceries.isSelected)
+    let resize = app.buttons["Resize activity"]
+    resize.tap()
+    XCTAssertTrue(app.navigationBars["Transaction"].waitForExistence(timeout: 5))
+    XCTAssertTrue(app.staticTexts["Whole Foods"].exists)
+    resize.tap()
+    XCTAssertTrue(groceries.waitForExistence(timeout: 5))
+    XCTAssertTrue(groceries.isSelected)
   }
 
   @MainActor

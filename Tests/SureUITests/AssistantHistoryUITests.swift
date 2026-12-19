@@ -23,7 +23,11 @@ final class AssistantHistoryUITests: XCTestCase {
     XCTAssertTrue(answer.waitForNonExistence(timeout: 5))
     XCTAssertTrue(question.waitForExistence(timeout: 5))
 
-    app.buttons["Chats"].tap()
+    if app.buttons["Chats"].exists {
+      app.buttons["Chats"].tap()
+    } else {
+      XCTAssertTrue(app.staticTexts["Chats"].exists)
+    }
     let rows = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "assistant-history-"))
     let server = rows.matching(NSPredicate(format: "label CONTAINS %@", "Budget planning")).firstMatch
     XCTAssertTrue(server.waitForExistence(timeout: 5))

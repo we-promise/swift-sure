@@ -38,28 +38,48 @@ struct AssistantView: View {
 
   var body: some View {
     NavigationStack(path: $path) {
-      AssistantConversationView(store: store, connection: connection, title: openTitle, reload: reload)
+      AdaptivePage { columns in
+        HStack(spacing: 0) {
+          if columns.isSplit {
+            history(embedded: true)
+              .frame(width: columns.sidebarWidth)
+            Divider()
+          }
+          AssistantConversationView(store: store, connection: connection, title: openTitle, reload: reload)
+        }
+        .frame(maxWidth: columns.isSplit ? columns.pageWidth : .infinity)
         .toolbar {
-          ToolbarItem(placement: .navigation) {
-            Button("Chats", systemImage: "list.bullet") { path = [.chats] }
+          if !columns.isSplit {
+            ToolbarItem(placement: .navigation) {
+              Button("Chats", systemImage: "list.bullet") { path = [.chats] }
+            }
           }
           ToolbarItem(placement: .primaryAction) {
             Button("New chat", systemImage: "square.and.pencil", action: startNewChat)
               .disabled(isBusy || !store.hasOpenChat)
           }
         }
-        .navigationDestination(for: AssistantRoute.self) { _ in
-          AssistantChatListView(store: store) { sureChat in
-            openedSureChat = sureChat
-            path = []
-          }
+      }
+      .navigationDestination(for: AssistantRoute.self) { _ in
+        AdaptivePage { columns in
+          history(embedded: false)
+            .onChange(of: columns.isSplit, initial: true) { _, split in
+              if split { path = [] }
+            }
         }
-        // So the list is ready, and an open chat has its title.
-        .task { await store.refreshHistory() }
+      }
+      .task { await store.refreshHistory() }
     }
     .onAppear(perform: openOnTheRightChat)
     .onChange(of: scenePhase) { _, phase in
       if phase == .active { openOnTheRightChat() }
+    }
+  }
+
+  private func history(embedded: Bool) -> some View {
+    AssistantChatListView(store: store, embedded: embedded) { sureChat in
+      openedSureChat = sureChat
+      path = []
     }
   }
 

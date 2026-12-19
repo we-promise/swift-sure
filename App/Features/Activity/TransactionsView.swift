@@ -4,6 +4,9 @@ struct TransactionsView: View {
   @State private var store: TransactionHistoryStore
   @State private var searchText = ""
   @State private var filter: TransactionFilter = .all
+  @State private var selectedID: UUID?
+  @State private var pushedID: UUID?
+  @State private var visibleDay: LocalDate?
   @State private var isAdding = false
   @Environment(\.transactionEditing) private var editing
   /// The account this history belongs to, shown above the list with its balance.
@@ -30,21 +33,59 @@ struct TransactionsView: View {
   }
 
   var body: some View {
-    ScrollView {
-      LazyVStack(alignment: .leading, spacing: SureTheme.gap) {
-        if isRoot {
-          PageTitle(verbatim: store.scope.navigationTitle)
+    let matches = filteredTransactions
+    AdaptivePage { columns in
+      let selected = columns.isSplit ? matches.first(where: { $0.id == selectedID }) ?? matches.first : nil
+      let loading = store.state == .idle || store.state == .loading
+      let split = columns.isSplit && (loading || selected != nil)
+      VStack(alignment: .leading, spacing: SureTheme.gap) {
+        if columns.isSplit {
+          HStack(alignment: .firstTextBaseline) {
+            if isRoot {
+              PageTitle(verbatim: store.scope.navigationTitle)
+              Spacer()
+            }
+            heading(count: matches.count)
+          }
+          .padding(.horizontal, SureTheme.margin)
         }
-        if let account { balanceCard(account) }
-        heading
-        content
+        HStack(alignment: .top, spacing: SureTheme.gap) {
+          history(matches, selected: selected, wide: columns.isSplit)
+            .frame(width: split ? columns.summaryWidth : nil)
+          if let selected {
+            TransactionDetailView(transaction: selected, siblings: store.transactions, embedded: true)
+              .id(selected.id)
+          } else if split {
+            VStack(spacing: SureTheme.gap) {
+              LoadingLines(count: 3, label: "Loading transaction…").cardSurface()
+              LoadingLines(count: 7, label: "Loading details…").cardSurface()
+            }
+          }
+        }
+        .padding(.horizontal, SureTheme.margin)
       }
-      .frame(maxWidth: 640, alignment: .leading)
-      .frame(maxWidth: .infinity)
-      .padding(.horizontal, SureTheme.margin)
-      .padding(.bottom, SureTheme.gap)
+      .frame(maxWidth: columns.pageWidth)
+      .onChange(of: columns.isSplit) { _, wide in
+        if !wide, let selectedID, matches.contains(where: { $0.id == selectedID }) {
+          pushedID = selectedID
+          self.selectedID = nil
+        }
+      }
     }
-    .screenBackground()
+    .navigationDestination(item: $pushedID) { id in
+      if let transaction = store.transactions.first(where: { $0.id == id }) {
+        // Only the top of the navigation stack receives new geometry while folded.
+        AdaptivePage { columns in
+          TransactionDetailView(transaction: transaction, siblings: store.transactions)
+            .onChange(of: columns.isSplit, initial: true) { _, wide in
+              if wide {
+                selectedID = id
+                pushedID = nil
+              }
+            }
+        }
+      }
+    }
     .modifier(TransactionsTitle(title: store.scope.navigationTitle, isRoot: isRoot))
     .toolbar {
       if editing != nil, store.isSureBacked {
@@ -83,6 +124,25 @@ struct TransactionsView: View {
     }
   }
 
+  private func history(_ matches: [FinanceTransaction], selected: FinanceTransaction?, wide: Bool) -> some View {
+    ScrollView {
+      LazyVStack(alignment: .leading, spacing: SureTheme.gap) {
+        if isRoot && !wide {
+          PageTitle(verbatim: store.scope.navigationTitle)
+        }
+        if let account { balanceCard(account) }
+        if !wide { heading(count: matches.count) }
+        content(matches, selected: selected)
+      }
+      .scrollTargetLayout()
+      .frame(maxWidth: 640, alignment: .leading)
+      .frame(maxWidth: .infinity)
+      .padding(.bottom, SureTheme.gap)
+    }
+    .scrollPosition(id: $visibleDay)
+    .screenBackground()
+  }
+
   private func balanceCard(_ account: AccountsListing.Row) -> some View {
     VStack(alignment: .leading, spacing: 4) {
       Text(account.institution.isEmpty ? String(localized: "Balance") : account.institution)
@@ -101,7 +161,7 @@ struct TransactionsView: View {
     .accessibilityElement(children: .combine)
   }
 
-  private var heading: some View {
+  private func heading(count: Int) -> some View {
     HStack(alignment: .firstTextBaseline) {
       // The Activity tab is already named; a second heading says it twice.
       if !isRoot {
@@ -111,12 +171,12 @@ struct TransactionsView: View {
           .accessibilityAddTraits(.isHeader)
         Spacer()
       }
-      Text(store.state == .loaded ? "\(store.scope.periodLabel) · \(filteredTransactions.count)" : store.scope.periodLabel)
+      Text(store.state == .loaded ? "\(store.scope.periodLabel) · \(count)" : store.scope.periodLabel)
         .font(SureTheme.small)
         .monospacedDigit()
         .foregroundStyle(SureTheme.muted)
         .accessibilityLabel(store.state == .loaded
-          ? "\(store.scope.periodLabel), \(transactionCountLabel)"
+          ? "\(store.scope.periodLabel), \(transactionCountLabel(count))"
           : store.scope.periodLabel)
     }
     .padding(.horizontal, 4)
@@ -124,31 +184,37 @@ struct TransactionsView: View {
   }
 
   @ViewBuilder
-  private var content: some View {
+  private func content(_ matches: [FinanceTransaction], selected: FinanceTransaction?) -> some View {
     switch store.state {
     case .idle, .loading:
-      LoadingLines(count: 6, label: "Loading transactions…", style: .rows)
-        .cardSurface()
+      LoadingRowGroup(count: 7, label: "Loading transactions…")
     case .failed(let message):
       Notice(message, retry: { await store.load() })
     case .loaded where store.transactions.isEmpty:
       note(store.scope.emptyDescription)
-    case .loaded where filteredTransactions.isEmpty:
+    case .loaded where matches.isEmpty:
       if searchText.isEmpty {
         note("\(filter.emptyTitle). Try a different filter for \(store.scope.periodLabel.lowercased()).")
       } else {
         note("Nothing matches “\(searchText)”.")
       }
     case .loaded:
-      ForEach(TransactionDayGroup.groups(from: filteredTransactions)) { day in
+      ForEach(TransactionDayGroup.groups(from: matches)) { day in
         VStack(alignment: .leading, spacing: 8) {
           Text(FinanceFormatters.dayHeading(day.date))
             .font(SureTheme.small)
             .foregroundStyle(SureTheme.muted)
-            .padding(.horizontal, 4)
+            .padding(.horizontal, selected == nil ? 4 : SureTheme.margin)
+            .padding(.top, selected == nil ? 0 : SureTheme.cardPadding)
             .accessibilityAddTraits(.isHeader)
-          TransactionRows(transactions: day.transactions, siblings: store.transactions)
+          TransactionRows(
+            transactions: day.transactions, siblings: store.transactions, selectedID: selected?.id,
+            select: { id in
+              if selected == nil { pushedID = id } else { selectedID = id }
+            }
+          )
         }
+        .background(selected == nil ? Color.clear : SureTheme.surface, in: .rect(cornerRadius: SureTheme.cardRadius))
       }
     }
   }
@@ -161,8 +227,7 @@ struct TransactionsView: View {
       .cardSurface()
   }
 
-  private var transactionCountLabel: String {
-    let count = filteredTransactions.count
+  private func transactionCountLabel(_ count: Int) -> String {
     return count == 1 ? "1 transaction" : "\(count) transactions"
   }
 }

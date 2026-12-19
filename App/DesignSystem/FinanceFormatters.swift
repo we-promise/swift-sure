@@ -63,12 +63,12 @@ enum FinanceFormatters {
       .formatted(.dateTime.month(.abbreviated).day())
   }
 
-  static func monthAndYear(_ localDate: LocalDate, calendar: Calendar) -> String {
+  static func monthAndYear(_ localDate: LocalDate, calendar: Calendar, abbreviated: Bool = false) -> String {
     let style = Date.FormatStyle(
       calendar: calendar,
       timeZone: calendar.timeZone
     )
-      .month(.wide)
+      .month(abbreviated ? .abbreviated : .wide)
       .year()
     return displayDate(localDate, calendar: calendar).formatted(style)
   }

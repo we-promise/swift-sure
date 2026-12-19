@@ -16,7 +16,10 @@ struct FixtureRemoteAssistant: RemoteAssistantClient {
     ])
   }
 
-  func createChat(title: String) async throws -> UUID { conversation.id }
+  // A new chat must not overwrite the saved conversation in a visible sidebar.
+  func createChat(title: String) async throws -> UUID {
+    UUID(uuidString: "00000000-0000-4000-8000-000000000702")!
+  }
   func sendMessage(_ content: String, chatID: UUID) async throws -> String { "Sure fixture response" }
   func renameChat(id: UUID, title: String) async throws {}
   func deleteChat(id: UUID) async throws {}
