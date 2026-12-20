@@ -78,7 +78,7 @@ struct SetupServerStep: View {
 
     return Binding(get: displayedAddress, set: { draft in
       // Ending editing can send the displayed text again after Connect adds HTTPS.
-      guard draft != displayedAddress() else { return }
+      guard !draft.utf8.elementsEqual(displayedAddress().utf8) else { return }
       connection.serverURL = draft
       onChange()
     })

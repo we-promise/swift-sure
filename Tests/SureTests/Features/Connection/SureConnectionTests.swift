@@ -28,6 +28,23 @@ struct SureConnectionTests {
     #expect(connection.canSignInWithPasskey == expected.hasPrefix("https://"))
   }
 
+  @Test(arguments: ["", "https://"])
+  func changingPathEncodingSelectsANewServer(prefix: String) {
+    let connection = makeHarness(context: nil).connection
+    connection.serverURL = "https://sure.example/caf\u{e9}"
+    connection.password = "sample"
+    connection.apiKey = "sample"
+    var changes = 0
+    let field = SetupServerStep.addressField(connection) { changes += 1 }
+
+    field.wrappedValue = prefix + "sure.example/cafe\u{301}"
+    #expect(changes == 1)
+    #expect(connection.password.isEmpty)
+    #expect(connection.apiKey.isEmpty)
+    connection.serverURL = SetupServerStep.address(connection.serverURL)
+    #expect(connection.serverWebsiteURL?.absoluteString == "https://sure.example/cafe%CC%81")
+  }
+
   @Test("Password MFA prompts for a code and commits only after verification")
   func passwordSecondFactor() async throws {
     let mobile = MobileSSOAuthenticationFake(error: MobileSSOError.mfaRequired)

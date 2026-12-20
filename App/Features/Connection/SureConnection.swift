@@ -8,7 +8,8 @@ import SureKit
 final class SureConnection {
   var serverURL: String {
     didSet {
-      guard oldValue != serverURL else { return }
+      // Canonically equivalent Unicode can encode different URL paths.
+      guard !oldValue.utf8.elementsEqual(serverURL.utf8) else { return }
       // An incomplete edit is also a change of destination. Never carry a
       // draft through an invalid address to a different server.
       if let previous = Self.validatedURL(oldValue), previous == serverWebsiteURL { return }

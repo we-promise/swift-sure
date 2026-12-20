@@ -27,6 +27,7 @@ My Sure server:
    same details. Connect and the keyboard’s Continue key add HTTPS to an address
    without a scheme. The field hides the HTTPS prefix. When editing ends,
    the app keeps the full address that the probe received.
+   Only an exact byte match counts as unchanged text.
    A redirect loop on the provider listing leaves the
    answer to the home page, and the last HTTP status a try saw is kept
    through the fallback and the retry. A check that ends after the address
