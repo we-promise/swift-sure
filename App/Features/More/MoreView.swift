@@ -11,6 +11,8 @@ struct MoreView: View {
   var accounts: AccountsView
 
   @State private var selection: Destination?
+  // Reset nested navigation only when the user switches sidebar destinations.
+  @State private var sidebarRoot: Destination?
 
   private enum Destination: Hashable {
     case accounts, bills, investments, rules, sync, tags, transfers, imports, exports, settings
@@ -26,15 +28,17 @@ struct MoreView: View {
           Divider()
         }
         NavigationStack {
-          if columns.isSplit {
-            destination(selection ?? .accounts)
-          } else {
-            menu(split: false)
-              .titleInPage("More")
-              .navigationDestination(item: $selection) { destination($0) }
-          }
+          menu(split: false)
+            .titleInPage("More")
+            .navigationDestination(item: $selection) { route in
+              destination(route)
+                .navigationBarBackButtonHidden(columns.isSplit)
+            }
         }
-        .id(columns.isSplit ? selection ?? .accounts : nil)
+        .id(sidebarRoot)
+        .onChange(of: columns.isSplit, initial: true) { _, wide in
+          if wide && selection == nil { selection = .accounts }
+        }
       }
       .frame(maxWidth: columns.isSplit ? columns.pageWidth : .infinity)
     }
@@ -70,7 +74,10 @@ struct MoreView: View {
     _ route: Destination, split: Bool, @ViewBuilder label: () -> Label
   ) -> some View {
     let selected = split && (selection ?? .accounts) == route
-    return Button { selection = route } label: {
+    return Button {
+      if split && selection != route { sidebarRoot = route }
+      selection = route
+    } label: {
       label().background(selected ? SureTheme.track : Color.clear)
     }
     .accessibilityAddTraits(selected ? .isSelected : [])

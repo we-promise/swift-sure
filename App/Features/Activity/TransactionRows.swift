@@ -9,7 +9,7 @@ struct TransactionRows: View {
   var showsDate = false
   var flexibleInsets = false
   var selectedID: UUID?
-  var select: ((UUID) -> Void)?
+  var select: ((FinanceTransaction) -> Void)?
   @Environment(\.transactionEditing) private var editing
   /// The transaction a new category is being named for.
   @State private var categorizing: FinanceTransaction?
@@ -20,7 +20,7 @@ struct TransactionRows: View {
         if index > 0 { RowRule(inset: .tile) }
         Group {
           if let select {
-            Button { select(transaction.id) } label: {
+            Button { select(transaction) } label: {
               TransactionRow(transaction: transaction, showsDate: showsDate)
             }
             .background(selectedID == transaction.id ? SureTheme.track : Color.clear)

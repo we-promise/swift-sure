@@ -38,5 +38,12 @@ final class AssistantHistoryUITests: XCTestCase {
     let saved = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Saved Sure budget response")).firstMatch
     XCTAssertTrue(saved.waitForExistence(timeout: 5))
     XCTAssertTrue(newChat.isEnabled)
+
+    if app.buttons["Chats"].exists { app.buttons["Chats"].tap() }
+    let created = rows.matching(NSPredicate(format: "label CONTAINS %@", "Which subscriptions")).firstMatch
+    XCTAssertTrue(created.waitForExistence(timeout: 5))
+    created.tap()
+    XCTAssertTrue(answer.waitForExistence(timeout: 5))
+    XCTAssertTrue(app.staticTexts["Which subscriptions am I paying for?"].exists)
   }
 }

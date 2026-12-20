@@ -19,6 +19,14 @@ final class SpendingComparisonStore {
     guard activeAccess == accessIdentity, let loaded, loaded.month == selectedMonth else { return nil }
     return loaded
   }
+  var showsChart: Bool {
+    switch state {
+    case .loaded: true
+    case .idle, .loading: lastLoaded != nil
+    default: false
+    }
+  }
+
   private var loaded: SpendingComparison?
   private(set) var months: [SpendingMonth] = []
   private(set) var selectedMonth: SpendingMonth?

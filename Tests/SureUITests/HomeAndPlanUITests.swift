@@ -209,6 +209,20 @@ final class HomeAndPlanUITests: XCTestCase {
     XCTAssertTrue(explore.waitForExistence(timeout: 5))
   }
 
+  func testMorePreservesNestedAccountHistoryOnResize() throws {
+    let app = launch("more-resize")
+    try XCTSkipUnless(min(app.frame.width, app.frame.height) >= 600)
+    let account = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Sure Checking")).firstMatch
+    XCTAssertTrue(account.waitForExistence(timeout: 10))
+    account.tap()
+    let history = app.navigationBars["Sure Checking"]
+    XCTAssertTrue(history.waitForExistence(timeout: 5))
+    for _ in 0..<2 {
+      app.buttons["Resize more"].tap()
+      XCTAssertTrue(history.exists)
+    }
+  }
+
   func testMoreShowsEmptyAccounts() {
     let app = launch("more-empty")
     let accounts = app.buttons["Accounts, Balances and Apple Wallet"]

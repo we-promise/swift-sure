@@ -19,7 +19,7 @@ struct UITestApp: App {
   private let telemetryBuildDetails: TelemetryBuildDetails
   private let bankConnections: BankConnectionsStore?
   @AppStorage(PrivacyMode.storageKey) private var hidesAmounts = false
-  @State private var compactActivity = false
+  @State private var compactFixture = false
   @State private var showsSyncDetails = false
 
   init() {
@@ -106,10 +106,17 @@ struct UITestApp: App {
             Text("Chat fixture")
           }
         }
-        .frame(width: compactActivity ? 390 : nil)
+        .frame(width: compactFixture || scenario == "activity-move" ? 390 : nil)
         .overlay(alignment: .bottomLeading) {
           if scenario == "activity-resize" {
-            Button("Resize activity") { compactActivity.toggle() }
+            Button("Resize activity") { compactFixture.toggle() }
+          } else if scenario == "activity-move" {
+            Button("Move beyond window") {
+              var row = FixtureActivity.transactions[0]
+              guard let date = try? LocalDate(year: 2020, month: 1, day: 1) else { return }
+              row.date = date
+              factory.apply(.saved(row))
+            }
           }
         }
       } else if scenario == "first-run" {
@@ -180,6 +187,12 @@ struct UITestApp: App {
           }
           Tab("More", systemImage: "ellipsis", value: AppSection.more) {
             MoreView(connection: sureConnection, hasSyncAccess: connection.isConfigured, accounts: accounts)
+          }
+        }
+        .frame(width: compactFixture ? 390 : nil)
+        .overlay(alignment: .bottomLeading) {
+          if scenario == "more-resize" {
+            Button("Resize more") { compactFixture.toggle() }
           }
         }
         .environment(\.hidesAmounts, hidesAmounts)

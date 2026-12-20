@@ -114,7 +114,8 @@ struct OverviewView: View {
     let waitingForMonth = loading || (data.isLoadingReportingPeriod && data.currentSummary == nil)
     if columns.isSplit {
       let sparse = !loading && data.transactionsResource.hasValue && recent.count <= 6
-      DashboardPair(summaryWidth: columns.summaryWidth, sparse: sparse) {
+      DashboardPair(summaryWidth: columns.summaryWidth, sparse: sparse,
+        chartVisible: !loading && spendingComparison.showsChart) {
         balances(loading: loading)
         VStack(spacing: SureTheme.gap) {
           if sparse {
@@ -269,6 +270,7 @@ struct OverviewView: View {
 private struct DashboardPair: Layout {
   let summaryWidth: CGFloat
   let sparse: Bool
+  let chartVisible: Bool
 
   func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
     let width = proposal.width ?? summaryWidth * 2 + SureTheme.gap
@@ -277,7 +279,8 @@ private struct DashboardPair: Layout {
     let list = ProposedViewSize(width: max(0, width - summaryWidth - SureTheme.gap),
       height: sparse ? nil : ideal + TransactionRow.minimumHeight)
     let rows = subviews[1].sizeThatFits(list).height
-    return CGSize(width: width, height: max(ideal - SpendingComparisonChart.heightAllowance, rows))
+    let allowance = chartVisible ? SpendingComparisonChart.heightAllowance : 0
+    return CGSize(width: width, height: max(ideal - allowance, rows))
   }
 
   func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {

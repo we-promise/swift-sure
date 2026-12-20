@@ -5,7 +5,15 @@ struct TransactionsView: View {
   @State private var searchText = ""
   @State private var filter: TransactionFilter = .all
   @State private var selectedID: UUID?
-  @State private var pushedID: UUID?
+  @State private var pushed: Detail?
+
+  // A successful edit can move the row outside the downloaded date range.
+  private struct Detail: Hashable {
+    let snapshot: FinanceTransaction
+
+    static func == (lhs: Self, rhs: Self) -> Bool { lhs.snapshot.id == rhs.snapshot.id }
+    func hash(into hasher: inout Hasher) { hasher.combine(snapshot.id) }
+  }
   @State private var visibleDay: LocalDate?
   @State private var isAdding = false
   @Environment(\.transactionEditing) private var editing
@@ -65,25 +73,28 @@ struct TransactionsView: View {
         .padding(.horizontal, SureTheme.margin)
       }
       .frame(maxWidth: columns.pageWidth)
+      .onChange(of: selected?.id, initial: true) { _, displayedID in
+        if columns.isSplit { selectedID = displayedID }
+      }
       .onChange(of: columns.isSplit) { _, wide in
-        if !wide, let selectedID, matches.contains(where: { $0.id == selectedID }) {
-          pushedID = selectedID
-          self.selectedID = nil
+        if !wide, let row = matches.first(where: { $0.id == selectedID }) {
+          pushed = Detail(snapshot: row)
+          selectedID = nil
         }
       }
     }
-    .navigationDestination(item: $pushedID) { id in
-      if let transaction = store.transactions.first(where: { $0.id == id }) {
-        // Only the top of the navigation stack receives new geometry while folded.
-        AdaptivePage { columns in
-          TransactionDetailView(transaction: transaction, siblings: store.transactions)
-            .onChange(of: columns.isSplit, initial: true) { _, wide in
-              if wide {
-                selectedID = id
-                pushedID = nil
-              }
+    .navigationDestination(item: $pushed) { detail in
+      let id = detail.snapshot.id
+      let transaction = store.transactions.first(where: { $0.id == id }) ?? detail.snapshot
+      // Only the top of the navigation stack receives new geometry while folded.
+      AdaptivePage { columns in
+        TransactionDetailView(transaction: transaction, siblings: store.transactions)
+          .onChange(of: columns.isSplit, initial: true) { _, wide in
+            if wide {
+              selectedID = id
+              pushed = nil
             }
-        }
+          }
       }
     }
     .modifier(TransactionsTitle(title: store.scope.navigationTitle, isRoot: isRoot))
@@ -209,8 +220,8 @@ struct TransactionsView: View {
             .accessibilityAddTraits(.isHeader)
           TransactionRows(
             transactions: day.transactions, siblings: store.transactions, selectedID: selected?.id,
-            select: { id in
-              if selected == nil { pushedID = id } else { selectedID = id }
+            select: { row in
+              if selected == nil { pushed = Detail(snapshot: row) } else { selectedID = row.id }
             }
           )
         }

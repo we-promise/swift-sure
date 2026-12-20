@@ -86,6 +86,47 @@ final class ActivitySearchUITests: XCTestCase {
   }
 
   @MainActor
+  func testActivityTransfersAutomaticAndFilteredSelection() throws {
+    continueAfterFailure = false
+    let app = XCUIApplication()
+    app.launchEnvironment["SURE_SCENARIO"] = "activity-resize"
+    app.launch()
+    try XCTSkipUnless(min(app.frame.width, app.frame.height) >= 600)
+    let resize = app.buttons["Resize activity"]
+    XCTAssertTrue(app.staticTexts["With Sam"].waitForExistence(timeout: 10))
+    resize.tap()
+    XCTAssertTrue(app.navigationBars["Transaction"].waitForExistence(timeout: 5))
+    XCTAssertTrue(app.staticTexts["With Sam"].exists)
+    resize.tap()
+    let groceries = app.buttons["Whole Foods, Groceries, -$84.12"]
+    XCTAssertTrue(groceries.waitForExistence(timeout: 5))
+    groceries.tap()
+    app.buttons["Filter"].firstMatch.tap()
+    app.buttons["Income"].tap()
+    XCTAssertTrue(groceries.waitForNonExistence(timeout: 5))
+    resize.tap()
+    XCTAssertTrue(app.navigationBars["Transaction"].waitForExistence(timeout: 5))
+    XCTAssertTrue(app.staticTexts["Payroll"].exists)
+  }
+
+  @MainActor
+  func testPushedTransactionSurvivesLeavingTheDownloadedWindow() {
+    continueAfterFailure = false
+    let app = XCUIApplication()
+    app.launchEnvironment["SURE_SCENARIO"] = "activity-move"
+    app.launch()
+    let row = app.buttons["Blue Bottle Coffee, Food & Drink, -$6.50"]
+    XCTAssertTrue(row.waitForExistence(timeout: 10))
+    row.tap()
+    XCTAssertTrue(app.staticTexts["With Sam"].waitForExistence(timeout: 5))
+    app.buttons["Move beyond window"].tap()
+    XCTAssertTrue(app.staticTexts["With Sam"].exists)
+    app.navigationBars["Transaction"].buttons.firstMatch.tap()
+    XCTAssertTrue(app.staticTexts["Whole Foods"].waitForExistence(timeout: 5))
+    XCTAssertFalse(row.exists)
+  }
+
+  @MainActor
   private func launchActivity() -> XCUIApplication {
     let app = XCUIApplication()
     app.launchEnvironment["SURE_SCENARIO"] = "activity"
