@@ -20,6 +20,7 @@ struct ConnectionSettingsView: View {
         sure
         app
         if connection.canLogOut { logOut }
+        SettingsNote("Version \(ConnectionTroubleshooting.Build.current().version)")
       }
       .frame(maxWidth: 640, alignment: .leading)
       .frame(maxWidth: .infinity)
