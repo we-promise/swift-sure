@@ -6,6 +6,28 @@ import SureKit
 @MainActor
 @Suite("Sure connection")
 struct SureConnectionTests {
+  @Test(arguments: [
+    ("sure.example", "https://sure.example"),
+    ("sure.example:8443", "https://sure.example:8443"),
+    ("https://sure.example:8443/base/", "https://sure.example:8443/base/"),
+    ("sure.example/base", "https://sure.example/base"),
+    ("http://sure.example:8080/", "http://sure.example:8080/"),
+    ("192.0.2.1:8443", "https://192.0.2.1:8443")
+  ])
+  func endingServerEditingPreservesSubmittedAddress(input: String, expected: String) {
+    let connection = makeHarness(context: nil).connection
+    var changes = 0
+    let field = SetupServerStep.addressField(connection) { changes += 1 }
+    field.wrappedValue = input
+    connection.serverURL = SetupServerStep.address(connection.serverURL)
+    let edits = changes
+    let displayed = field.wrappedValue
+    field.wrappedValue = displayed
+    #expect(connection.serverURL == expected)
+    #expect(changes == edits)
+    #expect(connection.canSignInWithPasskey == expected.hasPrefix("https://"))
+  }
+
   @Test("Password MFA prompts for a code and commits only after verification")
   func passwordSecondFactor() async throws {
     let mobile = MobileSSOAuthenticationFake(error: MobileSSOError.mfaRequired)

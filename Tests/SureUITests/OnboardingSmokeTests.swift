@@ -48,6 +48,42 @@ final class OnboardingSmokeTests: XCTestCase {
     XCTAssertTrue(app.buttons["Get started"].waitForExistence(timeout: 6))
   }
 
+  func testConnectKeepsServerPort() {
+    signInWithPort(usingKeyboard: false)
+  }
+
+  func testKeyboardContinueKeepsServerPort() {
+    signInWithPort(usingKeyboard: true)
+  }
+
+  private func signInWithPort(usingKeyboard: Bool) {
+    let app = start()
+    tap("My Sure server", in: app)
+    tap("Start 7 days free", in: app)
+    let address = app.textFields.firstMatch
+    XCTAssertTrue(address.waitForExistence(timeout: 6))
+    address.tap()
+    address.typeText(":8443")
+    if usingKeyboard {
+      address.typeText("\n")
+    } else {
+      tap("Connect", in: app)
+    }
+    XCTAssertTrue(app.buttons["More options"].waitForExistence(timeout: 6))
+    XCTAssertTrue(app.staticTexts["Server address: sure.example.com:8443"].exists)
+    let email = app.textFields["Email"]
+    email.tap()
+    email.typeText("alex@example.com")
+    let password = app.secureTextFields["Password"]
+    password.tap()
+    password.typeText("sample")
+    XCTAssertTrue(app.buttons["Sign in"].isEnabled)
+    tap("More options", in: app)
+    XCTAssertTrue(app.buttons["Use a passkey"].waitForExistence(timeout: 5))
+    XCTAssertTrue(app.buttons["Use a passkey"].isEnabled)
+    XCTAssertTrue(app.buttons["Use an API key"].isEnabled)
+  }
+
   func testChangingServerClearsPasswordAndAPIKey() {
     let app = start()
     tap("My Sure server", in: app)
