@@ -46,17 +46,21 @@ final class ActivitySearchUITests: XCTestCase {
     let app = launchActivity()
     let row = app.buttons["Blue Bottle Coffee, Food & Drink, -$6.50"]
     XCTAssertTrue(row.waitForExistence(timeout: 10))
+    // The first row is already selected in split view. A compact push removes it.
+    let embedded = row.isSelected
     row.tap()
 
-    if row.exists && row.isSelected {
-      XCTAssertLessThan(row.frame.maxX, app.staticTexts["With Sam"].frame.minX)
+    let notes = app.staticTexts["With Sam"]
+    XCTAssertTrue(notes.waitForExistence(timeout: 5))
+    if embedded {
+      XCTAssertTrue(row.isSelected)
+      XCTAssertLessThan(row.frame.maxX, notes.frame.minX)
     } else {
       XCTAssertTrue(app.navigationBars["Transaction"].waitForExistence(timeout: 5))
     }
     XCTAssertTrue(app.staticTexts["Date, Thursday, February 15, 2024"].exists)
     XCTAssertTrue(app.staticTexts["Account, Sure Checking"].exists)
     XCTAssertTrue(app.staticTexts["Tags, Work"].exists)
-    XCTAssertTrue(app.staticTexts["With Sam"].exists)
 
     // The other visit to the same place opens its own detail.
     XCTAssertTrue(app.staticTexts["Also at Blue Bottle Coffee"].exists)
