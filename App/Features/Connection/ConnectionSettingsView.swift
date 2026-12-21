@@ -11,6 +11,7 @@ struct ConnectionSettingsView: View {
   @Environment(\.accountManagement) private var accountManagement
   @Environment(\.showsDeveloperSettings) private var showsDeveloperSettings
 
+  private let appBuild = ConnectionTroubleshooting.Build.current()
   private var connection: SureConnection { services.connection }
   private var subscriptionAccess: SubscriptionAccessStore { services.subscriptionAccess }
 
@@ -20,6 +21,7 @@ struct ConnectionSettingsView: View {
         sure
         app
         if connection.canLogOut { logOut }
+        SettingsNote("Version \(appBuild.version) (\(appBuild.build))")
       }
       .frame(maxWidth: 640, alignment: .leading)
       .frame(maxWidth: .infinity)

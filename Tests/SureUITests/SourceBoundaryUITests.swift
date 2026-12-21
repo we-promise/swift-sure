@@ -199,6 +199,7 @@ final class SourceBoundaryUITests: XCTestCase {
   func testSettingsRemainAvailableWithoutSubscription() throws {
     let app = launch("settings-locked")
     XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 10))
+    XCTAssertTrue(app.staticTexts["Version 0000.00 (0)"].exists)
     XCTAssertFalse(app.buttons["Subscribe"].exists)
     XCTAssertTrue(app.buttons["Subscription"].exists)
     XCTAssertTrue(app.buttons["Appearance"].exists)
