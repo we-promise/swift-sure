@@ -1,6 +1,9 @@
 import SwiftUI
 
 struct ContentView: View {
+  @Environment(\.receiptStore) private var receipts
+  @Binding var selection: AppSection
+  var opensCameraOnLaunch: Bool
   var subscriptionAccess: SubscriptionAccessStore
   var connection: SureConnection
   var analytics: AnalyticsStore
@@ -38,7 +41,6 @@ struct ContentView: View {
   /// Every transaction on the server, not only the recent ones the app loads.
   var transactionTotal: () async -> Int? = { nil }
 
-  @State private var selection: AppSection = .home
   @State private var connectionPresentation: ConnectionPresentation?
   @State private var setup: SetupStore?
   @AppStorage(WalletAccessCheck.storageKey) private var walletWasWorking = false
@@ -77,6 +79,12 @@ struct ContentView: View {
     .onChange(of: firstRun?.outcome) { _, outcome in beginSetup(after: outcome) }
     .onChange(of: setup?.path) { _, path in SetupResume.remember(path) }
     .onAppear(perform: resumeSetup)
+    .modifier(ReceiptScanPresentation(selection: $selection, automatic: opensCameraOnLaunch) {
+      // A restored setup can precede the first render of its cover.
+      coverIsUp || SetupResume.path() != nil || connectionPresentation != nil
+        || showsSyncDetails || connection.pendingSSOOnboarding != nil
+        || connection.status == .connecting || connection.status == .requiresSecondFactor
+    })
     .environment(\.hidesAmounts, hidesAmounts)
   }
 
@@ -161,6 +169,8 @@ struct ContentView: View {
   // coming. Accounts has no tab; Home and More both lead to it.
   private var appTabs: some View {
     tabs.environment(\.accountNames, accountNames)
+      .environment(\.receiptAccountKinds, Dictionary(financeData.accounts.map { ($0.id, $0.kind) },
+                                                    uniquingKeysWith: { first, _ in first }))
       // Transactions are changed, and bills kept, on a Sure server only.
       .environment(\.transactionEditing, connection.connectedServerURL == nil ? nil : transactionEditing)
       .environment(\.billsStore, connection.connectedServerURL == nil ? nil : bills)
@@ -248,7 +258,9 @@ struct ContentView: View {
           .id(connection.sessionGeneration)
           .modifier(syncStatus)
       }
+      .badge(receipts?.reviewCount ?? 0)
     }
+    .modifier(ReceiptMatching(recent: financeData.transactions))
     .tabViewStyle(.sidebarAdaptable)
     .modifier(TabBarMinimizeModifier())
     .sheet(isPresented: $showsSyncDetails) {

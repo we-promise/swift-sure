@@ -2,6 +2,8 @@ import SwiftUI
 
 /// Everything known about one transaction, and the others like it.
 struct TransactionDetailView: View {
+  @Environment(\.receiptStore) private var receipts
+  @Environment(\.receiptActivity) private var activity
   @Environment(\.accountNames) private var accountNames
   @Environment(\.transactionEditing) private var editing
   @Environment(\.dismiss) private var dismiss
@@ -35,6 +37,13 @@ struct TransactionDetailView: View {
       VStack(alignment: .leading, spacing: SureTheme.gap) {
         summary
         facts
+        if let receipts, let key = activity?.link(for: transaction) {
+          let linked = receipts.receipts.filter { $0.filing == key }
+          if !linked.isEmpty {
+            SectionHeading("Receipts")
+            ReceiptRows(store: receipts, rows: linked.map { ReceiptInbox.Row($0, review: receipts.review) })
+          }
+        }
         if let categoryError { Notice(categoryError) }
         if let notes = transaction.detail.notes {
           VStack(alignment: .leading, spacing: 8) {
@@ -91,6 +100,9 @@ struct TransactionDetailView: View {
       if let editor, let tags = editor.tagsStore {
         TransactionTagsSheet(editing: editor, tags: tags, transaction: transaction) { changed = $0 }
       }
+    }
+    .task {
+      if activity?.link(for: transaction) != nil { await receipts?.load() }
     }
     .task {
       if let editor, editor.categories.isEmpty { await editor.loadCategories() }

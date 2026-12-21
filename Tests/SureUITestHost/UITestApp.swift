@@ -2,8 +2,8 @@ import SwiftUI
 import Observation
 import SureKit
 
-/// This separate executable uses production views with memory-only fixtures.
-/// It has no production composition root, entitlements, SDK startup, or services.
+/// UI tests use in-memory fixtures. The receipts-live preview opts into the
+/// device scanner and a protected local library, with no real server or SDKs.
 @main
 struct UITestApp: App {
   private let scenario: String
@@ -18,6 +18,13 @@ struct UITestApp: App {
   private let sureConnection: SureConnection
   private let telemetryBuildDetails: TelemetryBuildDetails
   private let bankConnections: BankConnectionsStore?
+  private let receiptStore: ReceiptStore?
+  private let receiptEditing: TransactionEditingStore?
+  private let receiptLaunch = ReceiptScanLaunch()
+  private let launchDestination: LaunchDestination
+  private let receiptCamera: ReceiptCamera
+  private let receiptPreferences: UserDefaults
+  @State private var receiptTab = AppSection.more
   @AppStorage(PrivacyMode.storageKey) private var hidesAmounts = false
   @State private var compactFixture = false
   @State private var showsSyncDetails = false
@@ -30,6 +37,32 @@ struct UITestApp: App {
       ?? UserDefaults.standard.string(forKey: "SURE_SCENARIO")
       ?? (Bundle.main.object(forInfoDictionaryKey: "SureFixtureScenario") as? String) ?? "onboarding"
     self.scenario = scenario
+    let live = scenario == "receipts-live"
+    let captures = live ? ReceiptFiles(directory: URL.applicationSupportDirectory.appending(path: "preview.receipts")) : nil
+    let receipts = scenario.hasPrefix("receipts") ? FixtureReceipts(
+      date: FixtureClient.date, large: live || scenario == "receipts-library", captures: captures
+    ) : nil
+    receiptStore = receipts.map {
+      ReceiptStore(storage: $0, reader: $0, now: { live ? .now : FixtureClient.date })
+    }
+    let preferences = UserDefaults(suiteName: "am.sure.uitest-host.\(scenario)") ?? .standard
+    receiptPreferences = preferences
+    if ProcessInfo.processInfo.environment["RESET_LAUNCH_DESTINATION"] == "1" {
+      preferences.removeObject(forKey: LaunchDestination.storageKey)
+      preferences.removeObject(forKey: LaunchDestination.legacyCameraKey)
+    }
+    launchDestination = LaunchDestination.load(from: preferences)
+    if scenario == "receipts-launch" { _receiptTab = State(initialValue: launchDestination.tab) }
+    if scenario == "receipts-shortcut" { receiptLaunch.requestScan() }
+    if let receipts, !live {
+      receiptCamera = ReceiptCamera(authorize: { scenario != "receipts-unavailable" }) { finish in
+        AnyView(FixtureReceiptCamera(library: receipts, finish: finish))
+      }
+    } else {
+      receiptCamera = .live
+    }
+    receiptEditing = ["receipts", "receipts-launch", "receipts-library", "receipts-live"].contains(scenario)
+      ? TransactionEditingStore(client: FixtureReceiptEditing(), accounts: { [] }, didChange: { _ in }) : nil
     let connection = FixtureConnection(preview: scenario == "onboarding" || scenario == "plan-setup")
     let client = FixtureClient(failFirst: scenario == "failure", syncedWallet: scenario == "wallet-synced")
     let wallet = AppleCardConnectionStore(connector: FixtureWallet(isAvailable: scenario != "more-empty"))
@@ -38,8 +71,8 @@ struct UITestApp: App {
     client.insightDismissalFailure = scenario.contains("failure")
     client.holdsInsightDismissal = scenario.contains("pending")
     client.showInsights = scenario.hasPrefix("insight-dismissal")
-    client.showsActivity = scenario.hasPrefix("activity")
-    client.showsFinances = scenario.hasPrefix("home") || scenario == "plan" || scenario.hasPrefix("more")
+    client.showsActivity = scenario.hasPrefix("activity") || receiptStore != nil
+    client.showsFinances = scenario.hasPrefix("home") || scenario == "plan" || scenario.hasPrefix("more") || scenario == "receipts-launch"
     if scenario == "smoke" {
       client.showsFinances = true
       client.showsActivity = true
@@ -168,11 +201,11 @@ struct UITestApp: App {
           }
           Tab("Chat", systemImage: "bubble.left.and.bubble.right") { Text("Chat fixture") }
         }
-      } else if scenario.hasPrefix("home") || scenario == "plan" || scenario.hasPrefix("more") {
+      } else if scenario.hasPrefix("home") || scenario == "plan" || scenario.hasPrefix("more") || receiptStore != nil {
         let accounts = AccountsView(data: finance,
           hasSyncAccess: connection.isConfigured, appleCardConnection: wallet,
           transactionHistoryStoreFactory: factory, localTransactionHistoryStoreFactory: factory)
-        TabView(selection: .constant(scenario == "plan" ? AppSection.plan : scenario.hasPrefix("more") ? .more : .home)) {
+        TabView(selection: receiptStore != nil ? $receiptTab : .constant(scenario == "plan" ? AppSection.plan : scenario.hasPrefix("more") ? .more : .home)) {
           Tab("Home", systemImage: "house", value: AppSection.home) {
             OverviewView(data: finance, hasSyncAccess: connection.isConfigured, spendingComparison: comparison,
               refreshWalletAccess: {}, notificationManager: FixtureInsightNotifications(),
@@ -180,22 +213,48 @@ struct UITestApp: App {
               .syncStatusAccessory(finance.syncStatus, hiddenKind: .constant(nil),
                 retry: { await finance.refresh() }, showDetails: { showsSyncDetails = true })
           }
+          if receiptStore != nil {
+            Tab("Activity", image: "TabActivity", value: AppSection.activity) {
+              ActivityView(storeFactory: factory, accounts: accounts)
+            }
+          }
           Tab("Plan", systemImage: "calendar", value: AppSection.plan) {
             PlanView(data: finance, hasSyncAccess: connection.isConfigured)
               .syncStatusAccessory(finance.syncStatus, hiddenKind: .constant(nil),
                 retry: { await finance.refresh() }, showDetails: { showsSyncDetails = true })
           }
-          Tab("More", systemImage: "ellipsis", value: AppSection.more) {
+          if receiptStore != nil {
+            Tab("Chat", image: "TabChat", value: AppSection.chat) { Text("Chat fixture") }
+          }
+          Tab("More", image: "TabMore", value: AppSection.more) {
             MoreView(connection: sureConnection, hasSyncAccess: connection.isConfigured, accounts: accounts)
           }
+          .badge(receiptStore?.reviewCount ?? 0)
         }
+        .modifier(ReceiptMatching(recent: finance.transactions))
+        .modifier(ReceiptScanPresentation(
+          selection: $receiptTab, automatic: launchDestination == .camera, blocked: { false }
+        ))
+        .environment(\.settingsServices, receiptStore == nil ? nil : SettingsServices(
+          subscriptionAccess: subscriptionAccess, connection: sureConnection,
+          analytics: analytics, telemetryBuildDetails: telemetryBuildDetails, diagnostics: FixtureDiagnostics()
+        ))
+        .environment(\.receiptScanLaunch, receiptStore == nil ? nil : receiptLaunch)
+        .environment(\.receiptCamera, receiptCamera)
+        .defaultAppStorage(receiptStore == nil ? .standard : receiptPreferences)
+        .environment(\.receiptStore, receiptStore)
+        .environment(\.transactionEditing, receiptEditing)
+        .environment(\.receiptAccountKinds, FixtureActivity.accountKinds)
+        .environment(\.receiptActivity, receiptEditing == nil ? nil : ReceiptActivity(connectionID: "fixture") {
+          ["receipts-library", "receipts-live"].contains(scenario) ? FixtureActivity.receiptExpenses : FixtureActivity.transactions
+        })
         .frame(width: compactFixture ? 390 : nil)
         .overlay(alignment: .bottomLeading) {
           if scenario == "more-resize" {
             Button("Resize more") { compactFixture.toggle() }
           }
         }
-        .environment(\.hidesAmounts, hidesAmounts)
+        .environment(\.hidesAmounts, receiptStore == nil ? hidesAmounts : scenario == "receipts-private")
         .sheet(isPresented: $showsSyncDetails) {
           SyncStatusSheet(status: finance.syncStatus, retry: { await finance.refresh() }, fix: { _ in })
         }

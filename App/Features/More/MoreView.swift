@@ -6,6 +6,7 @@ struct MoreView: View {
   @Environment(\.settingsServices) private var settingsServices
   @Environment(\.showSignIn) private var showSignIn
   @Environment(\.syncStatus) private var syncStatus
+  @Environment(\.receiptStore) private var receipts
   var connection: SureConnection
   var hasSyncAccess: Bool
   var accounts: AccountsView
@@ -15,7 +16,7 @@ struct MoreView: View {
   @State private var sidebarRoot: Destination?
 
   private enum Destination: Hashable {
-    case accounts, bills, investments, rules, sync, tags, transfers, imports, exports, settings
+    case accounts, receipts, bills, investments, rules, sync, tags, transfers, imports, exports, settings
   }
 
   var body: some View {
@@ -51,6 +52,8 @@ struct MoreView: View {
       if let settingsServices { ConnectionSettingsView(services: settingsServices) }
     case .accounts:
       accounts
+    case .receipts:
+      if let receipts { ReceiptsView(store: receipts) }
     case .bills:
       BillsView(hasSyncAccess: hasSyncAccess)
     case .investments:
@@ -97,6 +100,13 @@ struct MoreView: View {
         MoreSection(title: "Money") {
           link(.accounts, split: split) {
             DestinationRow(title: "Accounts", detail: "Balances and Apple Wallet", systemImage: "building.columns", sidebar: split)
+          }
+          if let receipts {
+            link(.receipts, split: split) {
+              DestinationRow(title: "Receipts", detail: "Scans, photos and PDFs", systemImage: "tray",
+                badge: receipts.reviewCount, sidebar: split)
+                .accessibilityValue(receipts.reviewCount > 0 ? Text("\(receipts.reviewCount) to review") : Text(""))
+            }
           }
           link(.bills, split: split) {
             DestinationRow(title: "Bills", detail: "What is due and what repeats", systemImage: "calendar", sidebar: split)

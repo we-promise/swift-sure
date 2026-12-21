@@ -28,6 +28,9 @@ build jobs on GitHub-hosted runners pin Xcode 26.2.
 | Watch unit tests | Runs the `Sure Watch` scheme's tests on a paired Watch simulator. |
 | Build | Unsigned builds for iPhone and iPad, and Apple Watch. |
 
+The UI job allows 45 minutes for setup, compilation, tests and screenshot export.
+If cancellation interrupts Xcode before it writes `SureUI.xcresult/Info.plist`, the job skips the export.
+
 The UI host’s `assistant-history` scenario opens on a new chat; saved chats
 are reached through **Chats**. The `more` scenario covers **More → Accounts**,
 separately from Home’s financial-summary checks. Keyboard coverage retains

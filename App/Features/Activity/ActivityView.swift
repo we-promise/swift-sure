@@ -5,6 +5,7 @@ struct ActivityView: View {
   /// Nil while neither a Sure server nor Apple Wallet has anything to list.
   var storeFactory: TransactionHistoryStoreFactory?
   var accounts: AccountsView
+  @Environment(\.receiptStore) private var receipts
   @State private var store: TransactionHistoryStore?
 
   var body: some View {
@@ -12,7 +13,7 @@ struct ActivityView: View {
       if let store {
         TransactionsView(store: store, isRoot: true)
       } else {
-        nothingConnected
+        nothingConnected.activityAddMenu(store: receipts, newTransaction: nil)
       }
     }
     .onAppear {
