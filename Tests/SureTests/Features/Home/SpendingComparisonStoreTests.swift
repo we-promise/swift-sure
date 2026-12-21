@@ -18,6 +18,7 @@ struct SpendingComparisonStoreTests {
     let store = makeStore()
     await store.refresh()
     #expect(store.state == .unavailable)
+    #expect(!store.showsChart)
   }
 
   @Test("An unconfigured connection does not request data")
@@ -73,6 +74,7 @@ struct SpendingComparisonStoreTests {
       await client.complete(month, result: .failure(error))
       await task.value
       #expect(store.state == .failed)
+      #expect(!store.showsChart)
     }
   }
 
@@ -103,10 +105,12 @@ struct SpendingComparisonStoreTests {
     _ = await events.next()
     #expect(store.state == .loading)
     #expect(store.lastLoaded == loaded)
+    #expect(store.showsChart)
     second.cancel()
     await client.complete(month, result: .failure(CancellationError()))
     await second.value
     #expect(store.state == .loaded(loaded))
+    #expect(store.showsChart)
   }
 
   @Test("A response for the wrong month is rejected")

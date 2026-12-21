@@ -7,6 +7,7 @@ struct TransactionDetailView: View {
   @Environment(\.accountNames) private var accountNames
   @Environment(\.transactionEditing) private var editing
   @Environment(\.dismiss) private var dismiss
+  private let embedded: Bool
   /// The transaction as the list had it when the row was opened.
   private var original: FinanceTransaction
   /// The list the transaction was opened from, to find others like it.
@@ -19,12 +20,13 @@ struct TransactionDetailView: View {
   @State private var isPickingMerchant = false
   @State private var isPickingTags = false
 
-  init(transaction: FinanceTransaction, siblings: [FinanceTransaction]) {
+  init(transaction: FinanceTransaction, siblings: [FinanceTransaction], embedded: Bool = false) {
+    self.embedded = embedded
     original = transaction
     self.siblings = siblings
   }
 
-  private var transaction: FinanceTransaction { changed ?? original }
+  private var transaction: FinanceTransaction { embedded ? original : (changed ?? original) }
 
   /// Nil when this transaction cannot be changed from here.
   private var editor: TransactionEditingStore? { transaction.isEditable ? editing : nil }
@@ -63,12 +65,11 @@ struct TransactionDetailView: View {
       }
       .frame(maxWidth: 640, alignment: .leading)
       .frame(maxWidth: .infinity)
-      .padding(.horizontal, SureTheme.margin)
+      .padding(.horizontal, embedded ? 0 : SureTheme.margin)
       .padding(.bottom, SureTheme.gap)
     }
     .screenBackground()
-    .navigationTitle("Transaction")
-    .navigationBarTitleDisplayMode(.inline)
+    .modifier(TransactionDetailTitle(embedded: embedded))
     .toolbar {
       if editor != nil {
         ToolbarItem(placement: .primaryAction) {
@@ -81,7 +82,8 @@ struct TransactionDetailView: View {
         TransactionEditorView(store: editor, target: .existing(transaction)) { outcome in
           switch outcome {
           case .saved(let saved): changed = saved
-          case .deleted: dismiss()
+          case .deleted:
+            if !embedded { dismiss() }
           }
         }
       }
@@ -212,6 +214,8 @@ struct TransactionDetailView: View {
         .font(SureTheme.bodyStrong)
         .foregroundStyle(SureTheme.text)
         .multilineTextAlignment(.trailing)
+        .lineLimit(nil)
+        .fixedSize(horizontal: false, vertical: true)
         .textSelection(.enabled)
       if isMenu {
         Image(systemName: "chevron.up.chevron.down")
@@ -230,4 +234,19 @@ extension EnvironmentValues {
   /// Every account the app knows by identifier, for a transaction that
   /// carries only its account's identifier.
   @Entry var accountNames: [UUID: String] = [:]
+}
+
+private struct TransactionDetailTitle: ViewModifier {
+  let embedded: Bool
+
+  func body(content: Content) -> some View {
+    if embedded {
+      content
+    } else {
+      content.navigationTitle("Transaction")
+        #if os(iOS)
+        .navigationBarTitleDisplayMode(.inline)
+        #endif
+    }
+  }
 }

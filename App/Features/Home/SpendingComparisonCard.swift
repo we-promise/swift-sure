@@ -18,11 +18,14 @@ struct SpendingComparisonCard: View {
             set: { month in Task { await store.select(month) } }
           )) {
             ForEach(store.months, id: \.self) { month in
-              Text(FinanceFormatters.monthAndYear(month.start, calendar: Calendar(identifier: .gregorian)))
+              Text(FinanceFormatters.monthAndYear(month.start, calendar: Calendar(identifier: .gregorian), abbreviated: true))
                 .tag(month)
             }
           }
           .pickerStyle(.menu)
+          .font(SureTheme.smallStrong)
+          .lineLimit(1)
+          .minimumScaleFactor(0.8)
           .labelsHidden()
           .tint(SureTheme.text)
           // The menu brings its own padding; this lines its text up with the card.
@@ -37,7 +40,7 @@ struct SpendingComparisonCard: View {
           SpendingComparisonChart(comparison: last, isWallet: store.source == .wallet)
             .id(last.month)
         } else {
-          LoadingLines(count: 4, label: "Loading spending comparison…")
+          LoadingLines(count: 4, label: "Loading spending comparison…", style: .chart)
         }
       case .unavailable:
         note(store.source == .wallet
@@ -63,7 +66,7 @@ struct SpendingComparisonCard: View {
           .foregroundStyle(SureTheme.muted)
       }
     }
-    .frame(maxWidth: .infinity, alignment: .leading)
+    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     .cardSurface()
     .task(id: store.accessIdentity) { await store.refreshIfNeeded() }
     // A load that was dropped leaves the store idle with nobody asking.

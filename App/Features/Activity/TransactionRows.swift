@@ -7,6 +7,9 @@ struct TransactionRows: View {
   /// like its transaction.
   var siblings: [FinanceTransaction]
   var showsDate = false
+  var flexibleInsets = false
+  var selectedID: UUID?
+  var select: ((FinanceTransaction) -> Void)?
   @Environment(\.transactionEditing) private var editing
   /// The transaction a new category is being named for.
   @State private var categorizing: FinanceTransaction?
@@ -15,10 +18,30 @@ struct TransactionRows: View {
     VStack(spacing: 0) {
       ForEach(Array(transactions.enumerated()), id: \.element.id) { index, transaction in
         if index > 0 { RowRule(inset: .tile) }
-        NavigationLink {
-          TransactionDetailView(transaction: transaction, siblings: siblings)
-        } label: {
-          TransactionRow(transaction: transaction, showsDate: showsDate)
+        Group {
+          if let select {
+            Button { select(transaction) } label: {
+              TransactionRow(transaction: transaction, showsDate: showsDate)
+            }
+            .background(selectedID == transaction.id ? SureTheme.track : Color.clear)
+            .accessibilityAddTraits(selectedID == transaction.id ? .isSelected : [])
+          } else {
+            NavigationLink {
+              TransactionDetailView(transaction: transaction, siblings: siblings)
+            } label: {
+              if flexibleInsets {
+                VStack(spacing: 0) {
+                  Spacer(minLength: 0).frame(idealHeight: 0, maxHeight: 8)
+                  TransactionRow(transaction: transaction, showsDate: showsDate)
+                    .fixedSize(horizontal: false, vertical: true)
+                  Spacer(minLength: 0).frame(idealHeight: 0, maxHeight: 8)
+                }
+                .contentShape(.rect)
+              } else {
+                TransactionRow(transaction: transaction, showsDate: showsDate)
+              }
+            }
+          }
         }
         .buttonStyle(RowButtonStyle())
         .accessibilityHint("Shows this transaction")

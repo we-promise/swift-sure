@@ -33,17 +33,18 @@ struct PlanView: View {
   }
 
   private var budget: some View {
-    ScrollView {
-      VStack(alignment: .leading, spacing: SureTheme.gap) {
-        PageTitle("Plan")
-        content
+    AdaptivePage { columns in
+      ScrollView {
+        VStack(alignment: .leading, spacing: SureTheme.gap) {
+          PageTitle("Plan")
+          content(columns)
+        }
+        .frame(maxWidth: columns.pageWidth - 2 * SureTheme.margin, alignment: .leading)
+        .frame(maxWidth: .infinity)
+        .padding(.horizontal, SureTheme.margin)
+        .padding(.bottom, SureTheme.gap)
       }
-      .frame(maxWidth: 640, alignment: .leading)
-      .frame(maxWidth: .infinity)
-      .padding(.horizontal, SureTheme.margin)
-      .padding(.bottom, SureTheme.gap)
     }
-    .screenBackground()
     .titleInPage("Plan")
     .refreshable {
       await data.refresh()
@@ -52,11 +53,12 @@ struct PlanView: View {
   }
 
   @ViewBuilder
-  private var content: some View {
+  private func content(_ columns: PageColumns) -> some View {
     switch data.state {
     case .idle, .loading:
-      LoadingLines(count: 4, label: "Loading budget…")
-        .cardSurface()
+      loading(columns)
+    case .loaded where data.budgetsResource.isLoading && !data.budgetsResource.hasValue:
+      loading(columns)
     case .needsConnection:
       // Shown by `PlanSetupView`; kept so the switch stays exhaustive.
       EmptyView()
@@ -72,18 +74,32 @@ struct PlanView: View {
           .frame(maxWidth: .infinity, alignment: .leading)
           .cardSurface()
       } else {
-        BudgetSummaryCard(totals: BudgetTotals(categories: data.budgets))
-        if let figures = overview?.overview {
-          BudgetOverviewCard(overview: figures)
+        columns.sections {
+          BudgetSummaryCard(totals: BudgetTotals(categories: data.budgets))
+          if let figures = overview?.overview {
+            BudgetOverviewCard(overview: figures)
+          }
+        } rows: {
+          categories(split: columns.isSplit)
         }
-        categories
       }
     }
   }
 
-  private var categories: some View {
+  private func loading(_ columns: PageColumns) -> some View {
+    columns.sections {
+      LoadingLines(count: 4, label: "Loading budget…").cardSurface()
+      if overview != nil { LoadingLines(count: 6, label: "Loading month…").cardSurface() }
+    } rows: {
+      LoadingRowGroup(count: 6, label: "Loading categories…")
+    }
+  }
+
+  private func categories(split: Bool) -> some View {
     VStack(alignment: .leading, spacing: 8) {
       SectionHeading("By category")
+        .padding(.horizontal, split ? SureTheme.margin : 0)
+        .padding(.top, split ? 8 : 0)
       VStack(spacing: 18) {
         ForEach(data.budgets) { category in
           BudgetCategoryRow(category: category)
@@ -91,5 +107,6 @@ struct PlanView: View {
       }
       .cardSurface()
     }
+    .background(split ? SureTheme.surface : Color.clear, in: .rect(cornerRadius: SureTheme.cardRadius))
   }
 }

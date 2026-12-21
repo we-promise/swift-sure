@@ -2,6 +2,7 @@ import Charts
 import SwiftUI
 
 struct SpendingComparisonChart: View {
+  static let heightAllowance: CGFloat = 48
   var comparison: SpendingComparison
   var isWallet = false
   @State private var selectedDay: Int?
@@ -160,7 +161,7 @@ struct SpendingComparisonChart: View {
       }
     }
     .chartXSelection(value: $selectedDay)
-    .frame(height: 170)
+    .frame(minHeight: 170 - Self.heightAllowance, idealHeight: 170, maxHeight: .infinity)
     .accessibilityLabel("Cumulative spending comparison")
     .accessibilityHint("Daily totals for the selected and previous months")
   }

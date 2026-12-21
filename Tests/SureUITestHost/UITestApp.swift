@@ -25,6 +25,8 @@ struct UITestApp: App {
   private let receiptCamera: ReceiptCamera
   private let receiptPreferences: UserDefaults
   @State private var receiptTab = AppSection.more
+  @AppStorage(PrivacyMode.storageKey) private var hidesAmounts = false
+  @State private var compactFixture = false
   @State private var showsSyncDetails = false
 
   init() {
@@ -63,12 +65,14 @@ struct UITestApp: App {
       ? TransactionEditingStore(client: FixtureReceiptEditing(), accounts: { [] }, didChange: { _ in }) : nil
     let connection = FixtureConnection(preview: scenario == "onboarding" || scenario == "plan-setup")
     let client = FixtureClient(failFirst: scenario == "failure", syncedWallet: scenario == "wallet-synced")
-    let wallet = AppleCardConnectionStore(connector: FixtureWallet())
+    let wallet = AppleCardConnectionStore(connector: FixtureWallet(isAvailable: scenario != "more-empty"))
+    client.layoutScenario = scenario
+    client.holdReads = UserDefaults.standard.bool(forKey: "SURE_HOLD_READS")
     client.insightDismissalFailure = scenario.contains("failure")
     client.holdsInsightDismissal = scenario.contains("pending")
     client.showInsights = scenario.hasPrefix("insight-dismissal")
-    client.showsActivity = scenario == "activity" || receiptStore != nil
-    client.showsFinances = scenario.hasPrefix("home") || scenario == "plan" || scenario == "more" || scenario == "receipts-launch"
+    client.showsActivity = scenario.hasPrefix("activity") || receiptStore != nil
+    client.showsFinances = scenario.hasPrefix("home") || scenario == "plan" || scenario.hasPrefix("more") || scenario == "receipts-launch"
     if scenario == "smoke" {
       client.showsFinances = true
       client.showsActivity = true
@@ -124,7 +128,7 @@ struct UITestApp: App {
         FixtureMerchantLogos()
       } else if scenario == "assistant-history" {
         FixtureAssistantTabs(connection: sureConnection)
-      } else if scenario == "activity" {
+      } else if scenario.hasPrefix("activity") {
         TabView {
           Tab("Activity", systemImage: "arrow.left.arrow.right") {
             ActivityView(storeFactory: factory, accounts: AccountsView(data: finance,
@@ -133,6 +137,19 @@ struct UITestApp: App {
           }
           Tab("Chat", systemImage: "bubble.left.and.bubble.right") {
             Text("Chat fixture")
+          }
+        }
+        .frame(width: compactFixture || scenario == "activity-move" ? 390 : nil)
+        .overlay(alignment: .bottomLeading) {
+          if scenario == "activity-resize" {
+            Button("Resize activity") { compactFixture.toggle() }
+          } else if scenario == "activity-move" {
+            Button("Move beyond window") {
+              var row = FixtureActivity.transactions[0]
+              guard let date = try? LocalDate(year: 2020, month: 1, day: 1) else { return }
+              row.date = date
+              factory.apply(.saved(row))
+            }
           }
         }
       } else if scenario == "first-run" {
@@ -184,11 +201,11 @@ struct UITestApp: App {
           }
           Tab("Chat", systemImage: "bubble.left.and.bubble.right") { Text("Chat fixture") }
         }
-      } else if scenario.hasPrefix("home") || scenario == "plan" || scenario == "more" || receiptStore != nil {
+      } else if scenario.hasPrefix("home") || scenario == "plan" || scenario.hasPrefix("more") || receiptStore != nil {
         let accounts = AccountsView(data: finance,
           hasSyncAccess: connection.isConfigured, appleCardConnection: wallet,
           transactionHistoryStoreFactory: factory, localTransactionHistoryStoreFactory: factory)
-        TabView(selection: receiptStore != nil ? $receiptTab : .constant(scenario == "plan" ? AppSection.plan : scenario == "more" ? .more : .home)) {
+        TabView(selection: receiptStore != nil ? $receiptTab : .constant(scenario == "plan" ? AppSection.plan : scenario.hasPrefix("more") ? .more : .home)) {
           Tab("Home", systemImage: "house", value: AppSection.home) {
             OverviewView(data: finance, hasSyncAccess: connection.isConfigured, spendingComparison: comparison,
               refreshWalletAccess: {}, notificationManager: FixtureInsightNotifications(),
@@ -225,13 +242,19 @@ struct UITestApp: App {
         .environment(\.receiptScanLaunch, receiptStore == nil ? nil : receiptLaunch)
         .environment(\.receiptCamera, receiptCamera)
         .defaultAppStorage(receiptStore == nil ? .standard : receiptPreferences)
-        .environment(\.hidesAmounts, scenario == "receipts-private")
         .environment(\.receiptStore, receiptStore)
         .environment(\.transactionEditing, receiptEditing)
         .environment(\.receiptAccountKinds, FixtureActivity.accountKinds)
         .environment(\.receiptActivity, receiptEditing == nil ? nil : ReceiptActivity(connectionID: "fixture") {
           ["receipts-library", "receipts-live"].contains(scenario) ? FixtureActivity.receiptExpenses : FixtureActivity.transactions
         })
+        .frame(width: compactFixture ? 390 : nil)
+        .overlay(alignment: .bottomLeading) {
+          if scenario == "more-resize" {
+            Button("Resize more") { compactFixture.toggle() }
+          }
+        }
+        .environment(\.hidesAmounts, receiptStore == nil ? hidesAmounts : scenario == "receipts-private")
         .sheet(isPresented: $showsSyncDetails) {
           SyncStatusSheet(status: finance.syncStatus, retry: { await finance.refresh() }, fix: { _ in })
         }
@@ -478,7 +501,7 @@ private final class FixtureConnection: ConnectionStateProviding {
 }
 
 private struct FixtureWallet: AppleCardConnecting {
-  var isAvailable: Bool { true }
+  var isAvailable = true
   func authorizationStatus() async throws -> AppleCardAuthorization { .authorized }
   func requestAuthorization() async throws -> AppleCardAuthorization { .authorized }
   func fetchAccounts() async throws -> [LocalFinancialAccount] {
@@ -498,7 +521,17 @@ private final class FixtureClient: FinanceDataClient, TransactionHistoryClient, 
   var isOffline = false
   /// The accounts `FixtureBankConnections` feeds, plus one entered by hand.
   var showsLinkedAccounts = false
+  var layoutScenario = ""
+  var holdReads = false
+  private func waitForRead() async throws {
+    guard holdReads else { return }
+    for await _ in AsyncStream<Void>(bufferingPolicy: .unbounded, { _ in }) {}
+    try Task.checkCancellation()
+  }
+
   func fetchAccounts() async throws -> [FinanceAccount] {
+    try await waitForRead()
+    if layoutScenario == "more-empty" { return [] }
     if isOffline { throw DataFailure.offline }
     if showsLinkedAccounts { return FixtureBankConnections.accounts }
     if syncedWallet {
@@ -521,21 +554,36 @@ private final class FixtureClient: FinanceDataClient, TransactionHistoryClient, 
     return ReadMetadata(fetchedAt: Self.date, source: .cache)
   }
   func fetchBalanceSheet() async throws -> BalanceSheetRecord {
+    try await waitForRead()
     guard showsFinances, !unavailableBalance else { throw DataFailure.unavailable }
     if isOffline { throw DataFailure.offline }
     return FixtureFinances.balanceSheet
   }
   func fetchTransactions(in dateWindow: TransactionDateWindow) async throws -> [FinanceTransaction] {
-    showsFinances ? FixtureActivity.transactions.filter { dateWindow.contains($0.date) } : []
+    try await waitForRead()
+    guard showsFinances, layoutScenario != "home-empty" else { return [] }
+    if layoutScenario == "home-full" || layoutScenario == "home-wrapped" {
+      return FixtureActivity.purchases(wrapped: layoutScenario == "home-wrapped")
+    }
+    if layoutScenario == "home-short" { return Array(FixtureActivity.transactions.prefix(4)) }
+    let purchases = layoutScenario == "home-large" ? [FixtureActivity.largePurchase] : []
+    return purchases + FixtureActivity.transactions.filter { dateWindow.contains($0.date) }
   }
   nonisolated func fetchSummary(for month: SpendingMonth) async throws -> CashFlow {
     try await FixtureFinances.summary(for: month, comparison: fetchComparison(for: month))
   }
   var showsActivity = false
   func fetchTransactions(_ request: TransactionHistoryRequest) async throws -> [FinanceTransaction] {
-    showsActivity ? FixtureActivity.transactions : []
+    try await waitForRead()
+    if layoutScenario == "home-full" || layoutScenario == "home-wrapped" {
+      return FixtureActivity.purchases(wrapped: layoutScenario == "home-wrapped")
+    }
+    return showsActivity ? FixtureActivity.transactions : []
   }
-  func fetchBudgetCategories() async throws -> [BudgetCategory] { showsFinances ? FixtureFinances.budget : [] }
+  func fetchBudgetCategories() async throws -> [BudgetCategory] {
+    try await waitForRead()
+    return showsFinances ? FixtureFinances.budget : []
+  }
   var showInsights = false
   var insightDismissalFailure = false
   var holdsInsightDismissal = false
@@ -550,13 +598,23 @@ private final class FixtureClient: FinanceDataClient, TransactionHistoryClient, 
   }
   var acknowledgedInsights: Set<UUID> = []
   func fetchInsights() async throws -> [BackendInsight] {
-    guard showInsights else { return [] }
-    return [
+    try await waitForRead()
+    guard showInsights, layoutScenario != "home-empty" else { return [] }
+    var items = [
       BackendInsight(id: "00000000-0000-4000-8000-000000000601", type: "idle_cash",
         title: "Put idle cash to work", body: "Review your cash allocation.", priority: "medium", status: "active"),
       BackendInsight(id: "00000000-0000-4000-8000-000000000602", type: "budget_on_track",
         title: "Your budget is on track", body: "Spending is within your plan.", priority: "low", status: "active")
-    ].filter { !acknowledgedInsights.contains(UUID(uuidString: $0.id)!) }
+    ]
+    if layoutScenario == "home-one" { items.removeLast() }
+    if layoutScenario == "home-five" {
+      for index in 3...5 {
+        items.append(BackendInsight(id: "00000000-0000-4000-8000-00000000060\(index)", type: "idle_cash",
+          title: "Savings reminder \(index)", body: "Review your accounts before the end of the month.",
+          priority: "low", status: "active"))
+      }
+    }
+    return items.filter { !acknowledgedInsights.contains(UUID(uuidString: $0.id)!) }
   }
   func acknowledgeInsight(id: UUID, requiredServerURL: URL?) async throws {
     if holdsInsightDismissal {

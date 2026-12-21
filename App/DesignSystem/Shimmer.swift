@@ -24,6 +24,7 @@ private struct ShimmerModifier: ViewModifier {
           }
           .mask(content)
           .allowsHitTesting(false)
+          .accessibilityHidden(true)
         }
         .onAppear {
           withAnimation(.linear(duration: 1.3).repeatForever(autoreverses: false)) { phase = 1 }
