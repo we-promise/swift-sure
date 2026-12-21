@@ -2,12 +2,113 @@ import XCTest
 
 @MainActor
 final class HomeAndPlanUITests: XCTestCase {
-  private func launch(_ scenario: String) -> XCUIApplication {
+  private func launch(_ scenario: String, holdReads: Bool = false) -> XCUIApplication {
     continueAfterFailure = false
     let app = XCUIApplication()
     app.launchEnvironment["SURE_SCENARIO"] = scenario
+    if holdReads { app.launchArguments = ["-SURE_HOLD_READS", "YES"] }
     app.launch()
     return app
+  }
+
+  func testLoadingKeepsTheColumnsOfEachPage() {
+    for (scenario, left, right) in [
+      ("home", "Loading your finances…", "Loading transactions…"),
+      ("activity", "Loading transactions…", "Loading transaction…"),
+      ("plan", "Loading budget…", "Loading categories…")
+    ] {
+      let app = launch(scenario, holdReads: true)
+      let first = app.descendants(matching: .any)[left].firstMatch
+      let second = app.descendants(matching: .any)[right].firstMatch
+      XCTAssertTrue(first.waitForExistence(timeout: 10))
+      if min(app.frame.width, app.frame.height) >= 600 {
+        XCTAssertTrue(second.waitForExistence(timeout: 5))
+        XCTAssertLessThan(first.frame.maxX, second.frame.minX)
+      } else if scenario == "activity" {
+        XCTAssertFalse(second.exists)
+      }
+      app.terminate()
+    }
+  }
+
+  func testHomeFitsWholeRowsAndKeepsEveryTransactionReachable() throws {
+    var counts: [Int] = []
+    for scenario in ["home-full", "home-wrapped"] {
+      let app = launch(scenario)
+      let prefix = scenario == "home-full" ? "Market " : "Household Appliance"
+      let rows = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", prefix))
+      XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 10))
+      let count = rows.count
+      if min(app.frame.width, app.frame.height) < 600 {
+        XCTAssertEqual(count, 5)
+      } else {
+        XCTAssertTrue((6...10).contains(count))
+        let last = rows.element(boundBy: count - 1)
+        XCTAssertGreaterThanOrEqual(last.frame.height, 68)
+        XCTAssertLessThanOrEqual(last.frame.maxY, app.staticTexts["Insights"].frame.minY)
+        counts.append(count)
+      }
+      app.buttons["See all"].tap()
+      XCTAssertTrue(app.staticTexts["Transactions"].waitForExistence(timeout: 5))
+      XCTAssertTrue(rows.element(boundBy: 11).waitForExistence(timeout: 5))
+      app.terminate()
+    }
+    if counts.count == 2 { XCTAssertLessThan(counts[1], counts[0]) }
+  }
+
+  func testDashboardAdaptsToInsightAndTransactionCounts() throws {
+    for scenario in ["home-five", "home-one", "home-short", "home-empty"] {
+      let app = launch(scenario)
+      try XCTSkipUnless(min(app.frame.width, app.frame.height) >= 600)
+      let insights = app.staticTexts["Insights"]
+      XCTAssertTrue(insights.waitForExistence(timeout: 10))
+      for _ in 0..<3 where !insights.isHittable { app.swipeUp() }
+      let month = app.buttons["Previous month"]
+      XCTAssertTrue(month.exists)
+      if scenario == "home-empty" || scenario == "home-short" {
+        XCTAssertLessThan(month.frame.maxY, insights.frame.minY)
+        XCTAssertLessThan(app.staticTexts["Spending"].frame.maxX, insights.frame.minX)
+      } else {
+        XCTAssertLessThan(month.frame.maxX, insights.frame.minX)
+        XCTAssertEqual(month.frame.midY, insights.frame.midY, accuracy: 5)
+      }
+      let next = app.buttons["Next insight"]
+      if scenario == "home-five" {
+        let height = app.staticTexts["Cash flow"].frame.minY - insights.frame.minY
+        for _ in 1..<5 { next.tap() }
+        XCTAssertTrue(app.staticTexts["Savings reminder 5"].exists)
+        XCTAssertFalse(next.isEnabled)
+        XCTAssertEqual(app.staticTexts["Cash flow"].frame.minY - insights.frame.minY, height, accuracy: 5)
+        app.buttons["Previous insight"].tap()
+        XCTAssertTrue(app.staticTexts["Savings reminder 4"].exists)
+      } else if scenario != "home-short" {
+        XCTAssertFalse(next.exists)
+        XCTAssertTrue(app.staticTexts[scenario == "home-one" ? "Put idle cash to work" : "Nothing to flag right now."].exists)
+      }
+      app.terminate()
+    }
+  }
+
+  func testLargePurchaseWithAccessibilityTextAndPrivacy() {
+    let app = XCUIApplication()
+    app.launchEnvironment["SURE_SCENARIO"] = "home-large"
+    app.launchArguments = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityM"]
+    app.launch()
+    let purchase = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "International Household")).firstMatch
+    XCTAssertTrue(purchase.waitForExistence(timeout: 10))
+    XCTAssertTrue(purchase.label.contains("123,456,789.01"))
+    let viewport = app.scrollViews.firstMatch.frame
+    XCTAssertGreaterThanOrEqual(purchase.frame.minX, viewport.minX)
+    XCTAssertLessThanOrEqual(purchase.frame.maxX, viewport.maxX)
+    XCTAssertFalse(app.buttons["Next insight"].exists)
+    let hide = app.buttons["Hide amounts"]
+    let show = app.buttons["Show amounts"]
+    if show.exists { show.tap() }
+    hide.tap()
+    XCTAssertTrue(show.waitForExistence(timeout: 5))
+    XCTAssertTrue(purchase.label.contains("123,456,789.01"))
+    show.tap()
+    XCTAssertTrue(hide.waitForExistence(timeout: 5))
   }
 
   func testDownloadedNetWorthShowsItsAgeAndOpensDownloadDetails() {
@@ -83,22 +184,51 @@ final class HomeAndPlanUITests: XCTestCase {
     for _ in 0..<4 where !explore.isHittable { app.swipeUp() }
     explore.tap()
 
-    // On a phone the month fits at 1× without subcategories; zooming in
-    // makes room for them.
-    XCTAssertTrue(app.buttons["Groceries, Spending, $312.40"].waitForExistence(timeout: 5))
+    // A wide Home chart can already contain the same nodes as the cover.
+    let explorer = app.scrollViews["cash-flow-explorer"]
+    XCTAssertTrue(explorer.waitForExistence(timeout: 5))
+    XCTAssertTrue(explorer.buttons["Groceries, Spending, $312.40"].exists)
     XCTAssertFalse(app.buttons["Fit to screen"].isEnabled)
-    app.scrollViews.firstMatch.pinch(withScale: 4, velocity: 2)
+    let rent = explorer.buttons["Rent, Spending, $1,200.00"]
+    let fitsAtStart = rent.isHittable
+    explorer.pinch(withScale: 4, velocity: 2)
     XCTAssertTrue(app.buttons["Fit to screen"].isEnabled)
-    let rent = app.buttons["Rent, Spending, $1,200.00"]
     XCTAssertTrue(rent.waitForExistence(timeout: 5))
-    // Zooming keeps the pinch point in place; Rent may be off to one side.
-    for _ in 0..<4 where rent.frame.midY < app.buttons["Done"].frame.maxY { app.swipeDown() }
-    for _ in 0..<4 where rent.frame.midX > app.frame.maxX - 40 { app.swipeLeft() }
+    if fitsAtStart {
+      // On the Duo, reset the zoom to bring the entire graph back into view.
+      app.buttons["Fit to screen"].tap()
+      XCTAssertFalse(app.buttons["Fit to screen"].isEnabled)
+    } else {
+      for _ in 0..<4 where rent.frame.midY < app.buttons["Done"].frame.maxY { explorer.swipeDown() }
+      for _ in 0..<4 where rent.frame.midX > app.frame.maxX - 40 { explorer.swipeLeft() }
+    }
     rent.tap()
     XCTAssertTrue(app.staticTexts["85.7% of Housing"].waitForExistence(timeout: 5))
 
     app.buttons["Done"].tap()
     XCTAssertTrue(explore.waitForExistence(timeout: 5))
+  }
+
+  func testMorePreservesNestedAccountHistoryOnResize() throws {
+    let app = launch("more-resize")
+    try XCTSkipUnless(min(app.frame.width, app.frame.height) >= 600)
+    let account = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Sure Checking")).firstMatch
+    XCTAssertTrue(account.waitForExistence(timeout: 10))
+    account.tap()
+    let history = app.navigationBars["Sure Checking"]
+    XCTAssertTrue(history.waitForExistence(timeout: 5))
+    for _ in 0..<2 {
+      app.buttons["Resize more"].tap()
+      XCTAssertTrue(history.exists)
+    }
+  }
+
+  func testMoreShowsEmptyAccounts() {
+    let app = launch("more-empty")
+    let accounts = app.buttons["Accounts, Balances and Apple Wallet"]
+    XCTAssertTrue(accounts.waitForExistence(timeout: 10))
+    accounts.tap()
+    XCTAssertTrue(app.staticTexts["No accounts yet."].waitForExistence(timeout: 5))
   }
 
   func testMoreOpensAccounts() {

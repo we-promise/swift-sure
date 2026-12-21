@@ -121,6 +121,7 @@ struct CashFlowChart: View {
           .padding(pads)
       }
     }
+    .accessibilityIdentifier("cash-flow-explorer")
     .scrollPosition($scrollPosition)
     .defaultScrollAnchor(.topLeading)
     .scrollIndicators(.hidden)

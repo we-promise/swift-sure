@@ -35,14 +35,17 @@ struct MonthSummaryCard: View {
 
       if let summary = data.currentSummary {
         let leftOver = summary.netSavings.amount >= 0
-        VStack(spacing: 10) {
+        VStack(spacing: 0) {
           FigureRow(
             label: "Income",
             value: "+" + FinanceFormatters.currency(summary.income),
             valueColor: SureTheme.positive
           )
+          gap
           FigureRow(label: "Spent", value: FinanceFormatters.currency(summary.spending))
+          gap
           RowRule()
+          gap
           FigureRow(
             label: leftOver ? "Left over" : "Overspent by",
             value: FinanceFormatters.currency(
@@ -51,6 +54,7 @@ struct MonthSummaryCard: View {
             valueColor: leftOver ? SureTheme.text : SureTheme.negative
           )
           if let savingsRate = summary.savingsRate {
+            gap
             FigureRow(
               label: "Savings rate",
               value: savingsRate.formatted(.percent.precision(.fractionLength(0)))
@@ -63,7 +67,11 @@ struct MonthSummaryCard: View {
           .foregroundStyle(SureTheme.muted)
       }
     }
-    .frame(maxWidth: .infinity, alignment: .leading)
+    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     .cardSurface()
+  }
+
+  private var gap: some View {
+    Spacer(minLength: 10).frame(maxHeight: 18)
   }
 }

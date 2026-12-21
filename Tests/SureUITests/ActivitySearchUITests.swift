@@ -46,19 +46,88 @@ final class ActivitySearchUITests: XCTestCase {
     let app = launchActivity()
     let row = app.buttons["Blue Bottle Coffee, Food & Drink, -$6.50"]
     XCTAssertTrue(row.waitForExistence(timeout: 10))
+    // The first row is already selected in split view. A compact push removes it.
+    let embedded = row.isSelected
     row.tap()
 
-    XCTAssertTrue(app.navigationBars["Transaction"].waitForExistence(timeout: 5))
+    let notes = app.staticTexts["With Sam"]
+    XCTAssertTrue(notes.waitForExistence(timeout: 5))
+    if embedded {
+      XCTAssertTrue(row.isSelected)
+      XCTAssertLessThan(row.frame.maxX, notes.frame.minX)
+    } else {
+      XCTAssertTrue(app.navigationBars["Transaction"].waitForExistence(timeout: 5))
+    }
     XCTAssertTrue(app.staticTexts["Date, Thursday, February 15, 2024"].exists)
     XCTAssertTrue(app.staticTexts["Account, Sure Checking"].exists)
     XCTAssertTrue(app.staticTexts["Tags, Work"].exists)
-    XCTAssertTrue(app.staticTexts["With Sam"].exists)
 
     // The other visit to the same place opens its own detail.
     XCTAssertTrue(app.staticTexts["Also at Blue Bottle Coffee"].exists)
     app.buttons["Blue Bottle Coffee, Food & Drink · Feb 8, -$9.25"].tap()
     XCTAssertTrue(app.staticTexts["Date, Thursday, February 8, 2024"].waitForExistence(timeout: 5))
     XCTAssertFalse(app.staticTexts["With Sam"].exists)
+  }
+
+  @MainActor
+  func testSelectionSurvivesNarrowingAndWideningActivity() throws {
+    continueAfterFailure = false
+    let app = XCUIApplication()
+    app.launchEnvironment["SURE_SCENARIO"] = "activity-resize"
+    app.launch()
+    try XCTSkipUnless(min(app.frame.width, app.frame.height) >= 600)
+    let groceries = app.buttons["Whole Foods, Groceries, -$84.12"]
+    XCTAssertTrue(groceries.waitForExistence(timeout: 10))
+    groceries.tap()
+    XCTAssertTrue(groceries.isSelected)
+    let resize = app.buttons["Resize activity"]
+    resize.tap()
+    XCTAssertTrue(app.navigationBars["Transaction"].waitForExistence(timeout: 5))
+    XCTAssertTrue(app.staticTexts["Whole Foods"].exists)
+    resize.tap()
+    XCTAssertTrue(groceries.waitForExistence(timeout: 5))
+    XCTAssertTrue(groceries.isSelected)
+  }
+
+  @MainActor
+  func testActivityTransfersAutomaticAndFilteredSelection() throws {
+    continueAfterFailure = false
+    let app = XCUIApplication()
+    app.launchEnvironment["SURE_SCENARIO"] = "activity-resize"
+    app.launch()
+    try XCTSkipUnless(min(app.frame.width, app.frame.height) >= 600)
+    let resize = app.buttons["Resize activity"]
+    XCTAssertTrue(app.staticTexts["With Sam"].waitForExistence(timeout: 10))
+    resize.tap()
+    XCTAssertTrue(app.navigationBars["Transaction"].waitForExistence(timeout: 5))
+    XCTAssertTrue(app.staticTexts["With Sam"].exists)
+    resize.tap()
+    let groceries = app.buttons["Whole Foods, Groceries, -$84.12"]
+    XCTAssertTrue(groceries.waitForExistence(timeout: 5))
+    groceries.tap()
+    app.buttons["Filter"].firstMatch.tap()
+    app.buttons["Income"].tap()
+    XCTAssertTrue(groceries.waitForNonExistence(timeout: 5))
+    resize.tap()
+    XCTAssertTrue(app.navigationBars["Transaction"].waitForExistence(timeout: 5))
+    XCTAssertTrue(app.staticTexts["Payroll"].exists)
+  }
+
+  @MainActor
+  func testPushedTransactionSurvivesLeavingTheDownloadedWindow() {
+    continueAfterFailure = false
+    let app = XCUIApplication()
+    app.launchEnvironment["SURE_SCENARIO"] = "activity-move"
+    app.launch()
+    let row = app.buttons["Blue Bottle Coffee, Food & Drink, -$6.50"]
+    XCTAssertTrue(row.waitForExistence(timeout: 10))
+    row.tap()
+    XCTAssertTrue(app.staticTexts["With Sam"].waitForExistence(timeout: 5))
+    app.buttons["Move beyond window"].tap()
+    XCTAssertTrue(app.staticTexts["With Sam"].exists)
+    app.navigationBars["Transaction"].buttons.firstMatch.tap()
+    XCTAssertTrue(app.staticTexts["Whole Foods"].waitForExistence(timeout: 5))
+    XCTAssertFalse(row.exists)
   }
 
   @MainActor

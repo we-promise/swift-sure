@@ -5,14 +5,29 @@ import SwiftUI
 /// the open chat and goes back.
 struct AssistantChatListView: View {
   var store: AssistantStore
+  var embedded = false
   /// Called once a chat is picked, with the Sure chat when it is one of Sure's.
   var open: (AssistantConversation?) -> Void
   @State private var renaming: Entry?
   @State private var deleting: Entry?
 
   var body: some View {
+    if embedded {
+      history
+    } else {
+      history
+        .navigationTitle("Chats")
+        #if os(iOS)
+        .navigationBarTitleDisplayMode(.inline)
+        #endif
+        .task { await store.refreshHistory() }
+    }
+  }
+
+  private var history: some View {
     ScrollView {
       LazyVStack(alignment: .leading, spacing: 10) {
+        if embedded { SectionHeading("Chats") }
         chats
       }
       .frame(maxWidth: 640, alignment: .leading)
@@ -21,10 +36,7 @@ struct AssistantChatListView: View {
       .padding(.vertical, 12)
     }
     .screenBackground()
-    .navigationTitle("Chats")
-    .navigationBarTitleDisplayMode(.inline)
     .refreshable { await store.refreshHistory() }
-    .task { await store.refreshHistory() }
     .sheet(item: $renaming) { entry in
       AssistantRenameSheet(current: entry.conversation.title) { title in
         Task { await store.rename(entry.id, isLocal: entry.isLocal, to: title) }

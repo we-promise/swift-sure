@@ -4,6 +4,7 @@ import SwiftUI
 /// against its limit.
 struct BudgetCategoryRow: View {
   var category: BudgetCategory
+  @Environment(\.dynamicTypeSize) private var typeSize
 
   var body: some View {
     let tint = Tint(name: category.name)
@@ -18,7 +19,7 @@ struct BudgetCategoryRow: View {
           Text(category.name)
             .font(SureTheme.body)
             .foregroundStyle(SureTheme.text)
-            .lineLimit(1)
+            .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
         } amount: {
           Text(FinanceFormatters.currency(category.spent))
             .font(SureTheme.bodyStrong)

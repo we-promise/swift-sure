@@ -20,6 +20,7 @@ Rules for anyone changing the code, people and agents alike, are in
 | --- | --- |
 | [FirstRun.md](FirstRun.md) | The intro and "Where's your money?" choice, the launch arguments that replay them, and the switch holding back Wallet without a server. |
 | [SetupFlow.md](SetupFlow.md) | The full-screen setup from that choice to "Open Sure": screens, look, behaviour, what is left. |
+| [DuoLayouts.md](DuoLayouts.md) | Portrait and landscape screenshots of all five tabs with seed data. |
 | [SpendingComparison.md](SpendingComparison.md) | The spending comparison card on Home, from Sure's `cash_flow` or from Wallet on the device. |
 | [InsightAcknowledgment.md](InsightAcknowledgment.md) | Dismissing an AI insight, which is a write to Sure. |
 | [ReverseProxies.md](ReverseProxies.md) | For self-hosters: running Sure behind a sign-in gateway such as Authelia, which paths the app needs, and how the app reports a gateway in the way. |

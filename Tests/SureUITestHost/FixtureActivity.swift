@@ -16,6 +16,16 @@ enum FixtureActivity {
     make(9, "Blue Bottle Coffee", "Food & Drink", "cup.and.saucer", day: 8, cents: 925)
   ]
 
+  static func purchases(wrapped: Bool) -> [FinanceTransaction] {
+    (1...12).map { index in
+      let merchant = wrapped ? "Household Appliance Repair and Maintenance" : "Market"
+      return make(index, "\(merchant) \(index)", "Home", "house", day: 15, cents: 1200 + index)
+    }
+  }
+
+  static let largePurchase = make(10, "International Household Appliance Repair and Maintenance",
+    "Home improvement", "house", day: 15, cents: 12_345_678_901)
+
   // swiftlint:disable:next function_parameter_count
   private static func make(
     _ number: Int, _ merchant: String, _ category: String, _ symbol: String,

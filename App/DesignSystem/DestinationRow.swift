@@ -5,6 +5,7 @@ struct DestinationRow: View {
   var title: LocalizedStringKey
   var detail: LocalizedStringKey
   var systemImage: String
+  var sidebar = false
 
   var body: some View {
     HStack(spacing: 12) {
@@ -17,19 +18,22 @@ struct DestinationRow: View {
         Text(title)
           .font(SureTheme.body)
           .foregroundStyle(SureTheme.text)
-        Text(detail)
-          .font(SureTheme.small)
-          .foregroundStyle(SureTheme.muted)
-          .lineLimit(2)
-          .multilineTextAlignment(.leading)
+        if !sidebar {
+          Text(detail)
+            .font(SureTheme.small)
+            .foregroundStyle(SureTheme.muted)
+            .lineLimit(2)
+            .multilineTextAlignment(.leading)
+        }
       }
       Spacer(minLength: 8)
-      DisclosureChevron()
+      if !sidebar { DisclosureChevron() }
     }
     .padding(.horizontal, 16)
     .padding(.vertical, 10)
-    .frame(minHeight: 68)
+    .frame(minHeight: sidebar ? 60 : 68)
     .contentShape(.rect)
     .accessibilityElement(children: .combine)
+    .accessibilityLabel(Text("\(Text(title)), \(Text(detail))"), isEnabled: sidebar)
   }
 }

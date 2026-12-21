@@ -37,12 +37,16 @@ final class AssistantKeyboardUITests: XCTestCase {
     XCTAssertEqual(composer.value as? String, "An unsent follow-up")
 
     // Back at the list, the chat that was just had is there to reopen.
-    app.buttons["Chats"].tap()
+    if app.buttons["Chats"].exists {
+      app.buttons["Chats"].tap()
+    } else {
+      XCTAssertTrue(app.staticTexts["Chats"].exists)
+    }
     let localChat = app.buttons.matching(NSPredicate(
       format: "identifier BEGINSWITH %@ AND label CONTAINS %@ AND label CONTAINS %@",
       "assistant-history-", "Which subscriptions am I paying for?", "On this device"
     )).firstMatch
     XCTAssertTrue(localChat.waitForExistence(timeout: 5))
-    XCTAssertTrue(app.tabBars.buttons["Assistant"].isHittable)
+    XCTAssertTrue(app.buttons["Assistant"].isHittable)
   }
 }

@@ -10,98 +10,155 @@ struct MoreView: View {
   var hasSyncAccess: Bool
   var accounts: AccountsView
 
+  @State private var selection: Destination?
+  // Reset nested navigation only when the user switches sidebar destinations.
+  @State private var sidebarRoot: Destination?
+
+  private enum Destination: Hashable {
+    case accounts, bills, investments, rules, sync, tags, transfers, imports, exports, settings
+  }
+
   var body: some View {
-    NavigationStack {
-      ScrollView {
-        VStack(alignment: .leading, spacing: SureTheme.gap) {
+    AdaptivePage { columns in
+      HStack(spacing: 0) {
+        if columns.isSplit {
+          menu(split: true)
+            .padding(.top, columns.width >= 760 ? 24 : 0)
+            .frame(width: columns.sidebarWidth)
+          Divider()
+        }
+        NavigationStack {
+          menu(split: false)
+            .titleInPage("More")
+            .navigationDestination(item: $selection) { route in
+              destination(route)
+                .navigationBarBackButtonHidden(columns.isSplit)
+            }
+        }
+        .id(sidebarRoot)
+        .onChange(of: columns.isSplit, initial: true) { _, wide in
+          if wide && selection == nil { selection = .accounts }
+        }
+      }
+      .frame(maxWidth: columns.isSplit ? columns.pageWidth : .infinity)
+    }
+  }
+
+  @ViewBuilder
+  private func destination(_ route: Destination) -> some View {
+    switch route {
+    case .settings:
+      if let settingsServices { ConnectionSettingsView(services: settingsServices) }
+    case .accounts:
+      accounts
+    case .bills:
+      BillsView(hasSyncAccess: hasSyncAccess)
+    case .investments:
+      InvestmentsView(hasSyncAccess: hasSyncAccess)
+    case .rules:
+      RulesView(hasSyncAccess: hasSyncAccess)
+    case .sync:
+      if let syncStatus { SyncStatusView(store: syncStatus, bankConnections: accounts.bankConnections) }
+    case .tags:
+      TagsView(hasSyncAccess: hasSyncAccess)
+    case .transfers:
+      TransfersView(hasSyncAccess: hasSyncAccess)
+    case .imports:
+      ImportsView(hasSyncAccess: hasSyncAccess)
+    case .exports:
+      ExportsView(hasSyncAccess: hasSyncAccess)
+    }
+  }
+
+  private func link<Label: View>(
+    _ route: Destination, split: Bool, @ViewBuilder label: () -> Label
+  ) -> some View {
+    let selected = split && (selection ?? .accounts) == route
+    return Button {
+      if split && selection != route { sidebarRoot = route }
+      selection = route
+    } label: {
+      label().background(selected ? SureTheme.track : Color.clear)
+    }
+    .accessibilityAddTraits(selected ? .isSelected : [])
+  }
+
+  private func menu(split: Bool) -> some View {
+    ScrollView {
+      VStack(alignment: .leading, spacing: SureTheme.gap) {
+        if split {
+          Text("More")
+            .font(SureTheme.title)
+            .foregroundStyle(SureTheme.text)
+            .accessibilityAddTraits(.isHeader)
+        } else {
           PageTitle("More")
-          MoreSection(title: "Money") {
-            NavigationLink {
-              accounts
-            } label: {
-              DestinationRow(title: "Accounts", detail: "Balances and Apple Wallet", systemImage: "building.columns")
-            }
-            NavigationLink {
-              BillsView(hasSyncAccess: hasSyncAccess)
-            } label: {
-              DestinationRow(title: "Bills", detail: "What is due and what repeats", systemImage: "calendar")
-            }
-            NavigationLink {
-              InvestmentsView(hasSyncAccess: hasSyncAccess)
-            } label: {
-              DestinationRow(title: "Investments", detail: "Holdings, trades and prices", systemImage: "chart.line.uptrend.xyaxis")
-            }
-            NavigationLink {
-              RulesView(hasSyncAccess: hasSyncAccess)
-            } label: {
-              DestinationRow(title: "Rules", detail: "What Sure does to new transactions", systemImage: "arrow.triangle.branch")
-            }
-            // Only Sure syncs, so the row is there only with a Sure server.
-            if let syncStatus {
-              NavigationLink {
-                SyncStatusView(store: syncStatus, bankConnections: accounts.bankConnections)
-              } label: {
-                DestinationRow(title: "Sync status", detail: "When Sure last fetched fresh data", systemImage: "arrow.triangle.2.circlepath")
-              }
-            }
-            NavigationLink {
-              TagsView(hasSyncAccess: hasSyncAccess)
-            } label: {
-              DestinationRow(title: "Tags", detail: "Your own labels for transactions", systemImage: "tag")
-            }
-            NavigationLink {
-              TransfersView(hasSyncAccess: hasSyncAccess)
-            } label: {
-              DestinationRow(title: "Transfers", detail: "Money moved between your accounts", systemImage: "arrow.left.arrow.right")
+        }
+        MoreSection(title: "Money") {
+          link(.accounts, split: split) {
+            DestinationRow(title: "Accounts", detail: "Balances and Apple Wallet", systemImage: "building.columns", sidebar: split)
+          }
+          link(.bills, split: split) {
+            DestinationRow(title: "Bills", detail: "What is due and what repeats", systemImage: "calendar", sidebar: split)
+          }
+          link(.investments, split: split) {
+            DestinationRow(title: "Investments", detail: "Holdings, trades and prices", systemImage: "chart.line.uptrend.xyaxis", sidebar: split)
+          }
+          link(.rules, split: split) {
+            DestinationRow(title: "Rules", detail: "What Sure does to new transactions", systemImage: "arrow.triangle.branch", sidebar: split)
+          }
+          // Only Sure syncs, so the row is there only with a Sure server.
+          if syncStatus != nil {
+            link(.sync, split: split) {
+              DestinationRow(title: "Sync status", detail: "When Sure last fetched fresh data", systemImage: "arrow.triangle.2.circlepath", sidebar: split)
             }
           }
-          MoreSection(title: "Your data") {
-            NavigationLink {
-              ImportsView(hasSyncAccess: hasSyncAccess)
-            } label: {
-              DestinationRow(title: "Imports", detail: "Bring a file of transactions into Sure", systemImage: "square.and.arrow.down")
-            }
-            NavigationLink {
-              ExportsView(hasSyncAccess: hasSyncAccess)
-            } label: {
-              DestinationRow(title: "Exports", detail: "A copy of everything you keep in Sure", systemImage: "archivebox")
-            }
+          link(.tags, split: split) {
+            DestinationRow(title: "Tags", detail: "Your own labels for transactions", systemImage: "tag", sidebar: split)
           }
-          // A connected server is managed in Settings; only the way in is here.
-          if !connection.isConfigured {
-            MoreSection(title: "Sure") {
-              Button {
-                showSignIn()
-              } label: {
-                DestinationRow(
-                  title: "Add your Sure server",
-                  detail: hasSyncAccess
-                    ? "Sign in to load every account in your household."
-                    : "Needs a subscription. Apple Wallet stays free.",
-                  systemImage: "server.rack"
-                )
-              }
-              .accessibilityHint(hasSyncAccess ? "Opens Sure sign-in" : "Shows subscription options")
-            }
-          }
-          if let settingsServices {
-            MoreSection(title: "App") {
-              NavigationLink {
-                ConnectionSettingsView(services: settingsServices)
-              } label: {
-                DestinationRow(title: "Settings", detail: "Server, subscription and privacy", systemImage: "gearshape")
-              }
-              .accessibilityLabel("Settings")
-            }
+          link(.transfers, split: split) {
+            DestinationRow(title: "Transfers", detail: "Money moved between your accounts", systemImage: "arrow.left.arrow.right", sidebar: split)
           }
         }
-        .frame(maxWidth: 640, alignment: .leading)
-        .frame(maxWidth: .infinity)
-        .padding(.horizontal, SureTheme.margin)
-        .padding(.bottom, SureTheme.gap)
+        MoreSection(title: "Your data") {
+          link(.imports, split: split) {
+            DestinationRow(title: "Imports", detail: "Bring a file of transactions into Sure", systemImage: "square.and.arrow.down", sidebar: split)
+          }
+          link(.exports, split: split) {
+            DestinationRow(title: "Exports", detail: "A copy of everything you keep in Sure", systemImage: "archivebox", sidebar: split)
+          }
+        }
+        // A connected server is managed in Settings; only the way in is here.
+        if !connection.isConfigured {
+          MoreSection(title: "Sure") {
+            Button {
+              showSignIn()
+            } label: {
+              DestinationRow(
+                title: "Add your Sure server",
+                detail: hasSyncAccess
+                  ? "Sign in to load every account in your household."
+                  : "Needs a subscription. Apple Wallet stays free.",
+                systemImage: "server.rack", sidebar: split
+              )
+            }
+            .accessibilityHint(hasSyncAccess ? "Opens Sure sign-in" : "Shows subscription options")
+          }
+        }
+        if settingsServices != nil {
+          MoreSection(title: "App") {
+            link(.settings, split: split) {
+              DestinationRow(title: "Settings", detail: "Server, subscription and privacy", systemImage: "gearshape", sidebar: split)
+            }
+            .accessibilityLabel("Settings")
+          }
+        }
       }
-      .screenBackground()
-      .titleInPage("More")
+      .frame(maxWidth: 640, alignment: .leading)
+      .frame(maxWidth: .infinity)
+      .padding(.horizontal, SureTheme.margin)
+      .padding(.bottom, SureTheme.gap)
     }
+    .screenBackground()
   }
 }
