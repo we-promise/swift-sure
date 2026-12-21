@@ -327,8 +327,8 @@
       "settings": {
         "base": {
           "PRODUCT_BUNDLE_IDENTIFIER": "am.sure.uitest-host",
-          "MARKETING_VERSION": "1.2",
-          "CURRENT_PROJECT_VERSION": "42",
+          "MARKETING_VERSION": "0000.00",
+          "CURRENT_PROJECT_VERSION": "0",
           "SWIFT_ACTIVE_COMPILATION_CONDITIONS": "$(inherited) FINANCEKIT_ENABLED",
           "GENERATE_INFOPLIST_FILE": "YES",
           "SWIFT_VERSION": "5.0",
