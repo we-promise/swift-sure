@@ -2,7 +2,8 @@
 
 ## Version numbers
 
-The bottom of Settings shows the installed app version on every build.
+The bottom of Settings shows the installed app version followed by the
+build number in parentheses, for example `Version 2026.12 (42)`.
 
 The app, the Watch app and the FinanceKit background extension share one
 monthly release version: `MARKETING_VERSION` in `Project.json`, written
