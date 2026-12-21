@@ -15,10 +15,7 @@ struct SetupServerStep: View {
       leading: leading, centersForm: true,
       content: {
         VStack(spacing: 12) {
-          TextField("Server address", text: Binding(
-            get: { connection.serverURL.hasPrefix("https://") ? String(connection.serverURL.dropFirst(8)) : connection.serverURL },
-            set: { connection.serverURL = $0; store.serverAddressChanged() }
-          ),
+          TextField("Server address", text: Self.addressField(connection, onChange: store.serverAddressChanged),
             prompt: Text(verbatim: "sure.example.com").foregroundStyle(SetupPalette.placeholder))
             .textContentType(.URL)
             .focused($isFocused)
@@ -70,6 +67,22 @@ struct SetupServerStep: View {
     let address = Self.address(connection.serverURL)
     connection.serverURL = address
     Task { await store.submitServer(address) }
+  }
+
+  static func addressField(_ connection: SureConnection, onChange: @escaping () -> Void) -> Binding<String> {
+    func displayedAddress() -> String {
+      let address = connection.serverURL
+      let prefix = "https://"
+      return address.hasPrefix(prefix) ? String(address.dropFirst(prefix.count)) : address
+    }
+
+    return Binding(get: displayedAddress, set: { draft in
+      // Ending editing can send the displayed text again after Connect adds HTTPS.
+      guard !draft.utf8.elementsEqual(displayedAddress().utf8),
+            !address(draft).utf8.elementsEqual(connection.serverURL.utf8) else { return }
+      connection.serverURL = draft
+      onChange()
+    })
   }
 
   static func address(_ draft: String) -> String {
