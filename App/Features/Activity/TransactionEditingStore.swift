@@ -16,6 +16,7 @@ final class TransactionEditingStore {
 
   private let client: any TransactionEditingClient
   private let accountsProvider: () -> [FinanceAccount]
+  private let makeID: () -> UUID
   private let didChange: (TransactionChange) -> Void
   @ObservationIgnored private var categoryLoad: Task<Void, Never>?
   @ObservationIgnored private var generation = 0
@@ -23,10 +24,12 @@ final class TransactionEditingStore {
   init(
     client: any TransactionEditingClient,
     accounts: @escaping () -> [FinanceAccount],
+    makeID: @escaping () -> UUID = UUID.init,
     didChange: @escaping (TransactionChange) -> Void
   ) {
     self.client = client
     accountsProvider = accounts
+    self.makeID = makeID
     self.didChange = didChange
   }
 
@@ -101,8 +104,31 @@ final class TransactionEditingStore {
     return try await saved { try await client.setTransactionMerchant(id: transaction.id, merchantID: merchant.id) }
   }
 
-  func create(_ draft: TransactionDraft, accountID: UUID) async throws -> FinanceTransaction {
-    try await saved { try await client.createTransaction(draft, accountID: accountID) }
+  /// Owned by one editor, never queued. A retry replays this exact submission.
+  struct Submission {
+    let draft: TransactionDraft
+    let accountID: UUID
+    let externalID: UUID
+    fileprivate let generation: Int
+  }
+
+  func submission(_ draft: TransactionDraft, accountID: UUID) -> Submission {
+    Submission(draft: draft, accountID: accountID, externalID: makeID(), generation: generation)
+  }
+
+  func create(_ submission: Submission) async throws -> FinanceTransaction {
+    guard generation == submission.generation else { throw TransactionEditingFailure(CancellationError()) }
+    let saved: FinanceTransaction
+    do {
+      saved = try await client.createTransaction(submission.draft, accountID: submission.accountID,
+        externalID: submission.externalID)
+    } catch {
+      guard generation == submission.generation else { throw TransactionEditingFailure(CancellationError()) }
+      throw TransactionEditingFailure(error, creating: true)
+    }
+    guard generation == submission.generation else { throw TransactionEditingFailure(CancellationError()) }
+    didChange(.saved(saved))
+    return saved
   }
 
   func update(id: UUID, _ changes: TransactionUpdate) async throws -> FinanceTransaction {
@@ -139,13 +165,19 @@ final class TransactionEditingStore {
 struct TransactionEditingFailure: Error, Equatable {
   var message: String
   var isCancellation = false
+  var createOutcomeUnknown = false
 
-  init(_ error: any Error) {
+  init(_ error: any Error, creating: Bool = false) {
     let failure = DataFailure(error)
+    if creating, [.offline, .malformed, .server, .unknown].contains(failure) {
+      createOutcomeUnknown = true
+      message = String(localized: "Sure may have saved this transaction. Check Activity or retry the same submission.")
+      return
+    }
     isCancellation = failure == .cancelled
     message = switch failure {
     case .authorization: String(localized: "This sign-in can only read. Use an API key that can also write.")
-    case .offline: String(localized: "Couldn’t reach Sure. Nothing was changed.")
+    case .offline: String(localized: "Couldn’t reach Sure. Check for changes before trying again.")
     case .unavailable: String(localized: "Sure no longer has this. It may have been removed elsewhere.")
     case .validation: String(localized: "Sure did not accept that. Check the amount and date.")
     default: failure.localizedDescription

@@ -70,13 +70,13 @@ struct TransactionDetailView: View {
     }
     .sheet(isPresented: $isEditing) {
       if let editor {
-        TransactionEditorView(store: editor, target: .existing(transaction)) { outcome in
+        TransactionEditorView(store: editor, target: .existing(transaction), onDone: { outcome in
           switch outcome {
           case .saved(let saved): changed = saved
           case .deleted:
             if !embedded { dismiss() }
           }
-        }
+        })
       }
     }
     .sheet(isPresented: $isNamingCategory) {

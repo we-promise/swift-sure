@@ -15,6 +15,7 @@ struct TransactionEditorView: View {
 
   private let store: TransactionEditingStore
   private let existing: FinanceTransaction?
+  private let checkActivity: () -> Void
   /// Called once the server has taken the change, before the sheet closes.
   private let onDone: (Outcome) -> Void
 
@@ -34,9 +35,14 @@ struct TransactionEditorView: View {
   @State private var errorMessage: String?
   @State private var confirmingDelete = false
   @State private var currencyMismatch: (saved: FinanceTransaction, requested: CurrencyCode)?
+  @State private var pendingCreate: TransactionEditingStore.Submission?
 
-  init(store: TransactionEditingStore, target: Target, onDone: @escaping (Outcome) -> Void = { _ in }) {
+  init(
+    store: TransactionEditingStore, target: Target, checkActivity: @escaping () -> Void = {},
+    onDone: @escaping (Outcome) -> Void = { _ in }
+  ) {
     self.store = store
+    self.checkActivity = checkActivity
     self.onDone = onDone
     let existing: FinanceTransaction? = if case .existing(let transaction) = target { transaction } else { nil }
     self.existing = existing
@@ -105,10 +111,43 @@ struct TransactionEditorView: View {
     NavigationStack {
       if let currencyMismatch {
         confirmation(currencyMismatch.saved, requested: currencyMismatch.requested)
+      } else if let pendingCreate {
+        retryView(pendingCreate)
       } else {
         editor
       }
     }
+  }
+
+  private func retryView(_ submission: TransactionEditingStore.Submission) -> some View {
+    ScrollView {
+      VStack(alignment: .leading, spacing: SureTheme.gap) {
+        if let errorMessage { Notice(errorMessage, kind: .warning) }
+        VStack(alignment: .leading, spacing: 4) {
+          Text(submission.draft.name).font(SureTheme.section)
+          Text(submission.draft.classification == .income ? "Income" : "Expense").font(SureTheme.small)
+          MoneyText(amount: FinanceFormatters.currency(submission.draft.amount))
+        }
+        .accessibilityElement(children: .combine)
+        Text("Retry uses the original details and reference so Sure can return a transaction it already saved.")
+          .font(SureTheme.body)
+          .foregroundStyle(SureTheme.muted)
+        Button("Retry") { submit(submission) }
+          .buttonStyle(SheetButtonStyle(fill: SureTheme.primary, ink: SureTheme.onPrimary))
+        Button("Close and check Activity") {
+          dismiss()
+          checkActivity()
+        }
+          .buttonStyle(SheetButtonStyle(fill: SureTheme.surface, ink: SureTheme.text))
+      }
+      .disabled(isWorking)
+      .frame(maxWidth: 640, alignment: .leading)
+      .padding(SureTheme.margin)
+    }
+    .interactiveDismissDisabled(isWorking)
+    .navigationTitle("Save unconfirmed")
+    .navigationBarTitleDisplayMode(.inline)
+    .screenBackground()
   }
 
   /// The write succeeded. Replace Save with a receipt so it cannot be submitted twice.
@@ -145,8 +184,9 @@ struct TransactionEditorView: View {
             Text("Income").tag(true)
           }
           .pickerStyle(.segmented)
-          .disabled(existing?.permitsAmountChange == false)
+          .disabled(isWorking || existing?.permitsAmountChange == false)
           fields
+            .disabled(isWorking)
           if let errorMessage { Notice(errorMessage) }
           if existing != nil {
             Button("Delete transaction") { confirmingDelete = true }
@@ -358,12 +398,23 @@ struct TransactionEditorView: View {
       date: day, categoryID: categoryID, notes: note, merchantID: merchantID,
       tagIDs: tagIDs.isEmpty ? nil : tagIDs.sorted { $0.uuidString < $1.uuidString }
     )
-    run { [accountID] in
-      guard let accountID else { return nil }
-      lastAccountID = accountID.uuidString
-      let saved = try await store.create(draft, accountID: accountID)
-      if saved.amount.currency != currency {
-        currencyMismatch = (saved, currency)
+    guard let accountID else { return }
+    lastAccountID = accountID.uuidString
+    submit(store.submission(draft, accountID: accountID))
+  }
+
+  private func submit(_ submission: TransactionEditingStore.Submission) {
+    run {
+      let saved: FinanceTransaction
+      do {
+        saved = try await store.create(submission)
+      } catch let failure as TransactionEditingFailure {
+        if failure.createOutcomeUnknown { pendingCreate = submission }
+        throw failure
+      }
+      pendingCreate = nil
+      if saved.amount.currency != submission.draft.amount.currency {
+        currencyMismatch = (saved, submission.draft.amount.currency)
       }
       return .saved(saved)
     }
@@ -377,13 +428,14 @@ struct TransactionEditorView: View {
     }
   }
 
-  private func run(_ action: @escaping () async throws -> Outcome?) {
-    errorMessage = nil
+  private func run(_ action: @escaping () async throws -> Outcome) {
+    guard !isWorking else { return }
+    if pendingCreate == nil { errorMessage = nil }
     isWorking = true
     Task {
       defer { isWorking = false }
       do {
-        guard let outcome = try await action() else { return }
+        let outcome = try await action()
         onDone(outcome)
         if currencyMismatch == nil { dismiss() }
       } catch {

@@ -122,7 +122,8 @@ struct TransactionsView: View {
     .searchButton(text: $searchText, prompt: "Merchant or category")
     .sheet(isPresented: $isAdding) {
       if let editing {
-        TransactionEditorView(store: editing, target: .new(accountID: store.scope.accountID))
+        TransactionEditorView(store: editing, target: .new(accountID: store.scope.accountID),
+          checkActivity: { Task { await store.load() } })
       }
     }
     .task {

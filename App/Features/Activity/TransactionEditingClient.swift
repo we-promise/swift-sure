@@ -8,7 +8,7 @@ import Foundation
 protocol TransactionEditingClient: TagsClient, MerchantsClient, TransfersClient {
   func fetchCategories() async throws -> [TransactionCategory]
   func createCategory(name: String) async throws -> TransactionCategory
-  func createTransaction(_ draft: TransactionDraft, accountID: UUID) async throws -> FinanceTransaction
+  func createTransaction(_ draft: TransactionDraft, accountID: UUID, externalID: UUID) async throws -> FinanceTransaction
   func updateTransaction(id: UUID, _ changes: TransactionUpdate) async throws -> FinanceTransaction
   func setTransactionCategory(id: UUID, categoryID: UUID) async throws -> FinanceTransaction
   /// Replaces the transaction's tags. An empty list clears them.

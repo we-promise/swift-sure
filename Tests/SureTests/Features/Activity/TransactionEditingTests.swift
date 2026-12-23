@@ -96,7 +96,7 @@ private final class EditingFake: TransactionEditingClient {
     [TransactionCategory(id: BillFixture.id(51), name: "rent"), TransactionCategory(id: BillFixture.id(50), name: "Dining")]
   }
 
-  func createTransaction(_ draft: TransactionDraft, accountID: UUID) async throws -> FinanceTransaction {
+  func createTransaction(_ draft: TransactionDraft, accountID: UUID, externalID: UUID) async throws -> FinanceTransaction {
     try write()
     return BillFixture.payment(9, day: draft.date.day)
   }

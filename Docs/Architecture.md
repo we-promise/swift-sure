@@ -135,6 +135,10 @@ The lowest UUID breaks a tie. Each payment can cover only one bill.
 `TransactionEditingStore` shares one category request across visible
 transaction groups. A failed request allows a retry. Logout and committed
 connection changes cancel the request and clear the categories and merchants.
+Each editor owns its submitted create and reference in memory. An uncertain
+result offers Retry with the exact submitted data or a return to Activity.
+Closing the editor discards the retry. A session change invalidates the
+submission, including a late response.
 
 Push cleanup includes connection identity, not just host. A Keychain installation
 secret is unique per server and survives logout. Its backend digest proves device

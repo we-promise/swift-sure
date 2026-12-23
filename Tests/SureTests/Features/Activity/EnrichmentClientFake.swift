@@ -59,7 +59,7 @@ final class EnrichmentClientFake: TransactionEditingClient {
     return TransactionCategory(id: BillFixture.id(200 + writes.count), name: name)
   }
 
-  func createTransaction(_ draft: TransactionDraft, accountID: UUID) async throws -> FinanceTransaction {
+  func createTransaction(_ draft: TransactionDraft, accountID: UUID, externalID: UUID) async throws -> FinanceTransaction {
     try write("create transaction")
     return BillFixture.payment(9, day: draft.date.day)
   }

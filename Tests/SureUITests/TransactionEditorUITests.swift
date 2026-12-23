@@ -27,7 +27,7 @@ final class TransactionEditorUITests: XCTestCase {
   }
 
   @MainActor
-  func testChangingAccountUsesItsCurrencyAndShowsAConfirmedMismatchOnce() throws {
+  private func submit(_ title: String) -> XCUIApplication {
     continueAfterFailure = false
     let app = XCUIApplication()
     app.launchEnvironment["SURE_SCENARIO"] = "transaction-currency"
@@ -38,7 +38,7 @@ final class TransactionEditorUITests: XCTestCase {
     XCTAssertTrue(app.staticTexts["EUR"].waitForExistence(timeout: 5))
     let name = app.textFields["transaction-name-field"]
     name.tap()
-    name.typeText("Cafe")
+    name.typeText(title)
     let amount = app.textFields["transaction-amount-field"]
     amount.tap()
     amount.typeText("12.35")
@@ -47,6 +47,39 @@ final class TransactionEditorUITests: XCTestCase {
     before.lifetime = .keepAlways
     add(before)
     app.buttons["Save"].tap()
+    return app
+  }
+
+  @MainActor
+  func testCloseStartsAReadInsteadOfRetrying() {
+    let app = submit("Interrupted")
+    let check = app.buttons["Close and check Activity"]
+    XCTAssertTrue(check.waitForExistence(timeout: 6))
+    check.tap()
+    XCTAssertTrue(app.staticTexts["Checking Activity"].waitForExistence(timeout: 6))
+    XCTAssertFalse(app.buttons["Retry"].exists)
+  }
+
+  @MainActor
+  func testRetryUsesTheSameReferenceAfterALostReply() throws {
+    let app = submit("Interrupted")
+    let retry = app.buttons["Retry"]
+    XCTAssertTrue(retry.waitForExistence(timeout: 6))
+    XCTAssertTrue(app.buttons["Close and check Activity"].exists)
+    XCTAssertFalse(app.buttons["Save"].exists)
+    try app.performAccessibilityAudit(for: [.sufficientElementDescription, .textClipped])
+    let shot = XCTAttachment(screenshot: app.screenshot())
+    shot.name = "Unconfirmed transaction before manual retry"
+    shot.lifetime = .keepAlways
+    add(shot)
+    retry.tap()
+    XCTAssertTrue(app.navigationBars["Transaction saved"].waitForExistence(timeout: 6))
+    XCTAssertFalse(retry.exists)
+  }
+
+  @MainActor
+  func testChangingAccountUsesItsCurrencyAndShowsAConfirmedMismatchOnce() throws {
+    let app = submit("Cafe")
     XCTAssertTrue(app.staticTexts["You entered EUR. Sure saved this transaction in USD."].waitForExistence(timeout: 6))
     XCTAssertTrue(app.buttons["Done"].exists)
     XCTAssertFalse(app.buttons["Save"].exists)
