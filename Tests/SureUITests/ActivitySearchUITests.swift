@@ -125,8 +125,10 @@ final class ActivitySearchUITests: XCTestCase {
     XCTAssertTrue(app.staticTexts["With Sam"].waitForExistence(timeout: 5))
     app.buttons["Move beyond window"].tap()
     XCTAssertTrue(app.staticTexts["With Sam"].exists)
-    // The back button lives in the side strip on iPhone Duo.
-    app.buttons["BackButton"].tap()
+    // iOS 26 exposes Back in the navigation bar. Duo moves it to the side strip.
+    let navigationBack = app.navigationBars["Transaction"].buttons.firstMatch
+    let back = navigationBack.exists ? navigationBack : app.buttons["BackButton"]
+    back.tap()
     XCTAssertTrue(app.staticTexts["Whole Foods"].waitForExistence(timeout: 5))
     XCTAssertFalse(row.exists)
   }
