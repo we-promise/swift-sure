@@ -47,6 +47,6 @@ final class AssistantKeyboardUITests: XCTestCase {
       "assistant-history-", "Which subscriptions am I paying for?", "On this device"
     )).firstMatch
     XCTAssertTrue(localChat.waitForExistence(timeout: 5))
-    XCTAssertTrue(app.buttons["Assistant"].isHittable)
+    XCTAssertNotNil(app.tappableTab("Assistant"))
   }
 }
