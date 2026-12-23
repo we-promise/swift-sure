@@ -56,7 +56,10 @@ struct ApplicationView: View {
     )
     .environment(\.showsDeveloperSettings, isPrerelease)
     .environment(\.connectionTroubleshooting, assembly.connectionTroubleshooting)
-    .task { isPrerelease = await PrereleaseBuild.detect() }
+    .task {
+      isPrerelease = await PrereleaseBuild.detect()
+      finance.financeKitSync.previewAvailable = isPrerelease
+    }
     .environment(\.merchantLogoImageCache, assembly.merchantLogos.images)
     .environment(\.merchantLogoLoader, assembly.merchantLogos.loader)
     .environment(\.merchantLogoGeneration, assembly.merchantLogos.generation)

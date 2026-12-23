@@ -1,6 +1,6 @@
 @MainActor
 public protocol FinanceKitSyncPreferences: AnyObject {
-  /// nil allows migration from a publisher whose consent was already recorded.
+  /// The visible switch belongs to this session. Only a reviewed grant permits uploads.
   var consentAcknowledged: Bool? { get set }
   var consentWithdrawalPending: Bool { get set }
 }

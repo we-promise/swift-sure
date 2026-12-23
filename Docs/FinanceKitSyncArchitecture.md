@@ -47,6 +47,28 @@ Local Wallet access and remote upload are separate decisions:
 No financial record, account identifier, merchant, server URL, credential, or
 free-form error is sent to PostHog or written to diagnostics.
 
+### Sharing and withdrawal
+
+Setup and More → Accounts → Wallet sync use the same review. It shows the full
+server address, each eligible account, family visibility, potential processing
+by the server's enrichment providers, and the request for hourly delivery on
+supported devices. iOS controls the schedule. Selection starts empty, including
+after an earlier Apple grant. Cancel leaves local access alone and sends nothing.
+
+Only “Share selected accounts” authorizes the current connection and up to 20
+selected source IDs. The device checks the live selection before enrollment,
+each mapping and activation. It saves its own approval in protected publisher
+state. Both processes check the destination and exact source IDs before reading
+Wallet or draining a pending batch. A previous switch, an older publisher or a
+server reply alone cannot authorize sharing. To change accounts, stop the old
+publisher and review the new selection.
+
+Accounts reads local publisher state even offline, after subscription expiry
+and with Wallet turned off. **Stop Wallet sync** revokes delivery on the device
+first and cancels enrollment. It preserves imported records on Sure. If the
+server is unreachable, **Retry disconnect** remains available after relaunch.
+Restoring access never re-enables that publisher.
+
 ## Publisher and lineage model
 
 The server creates a durable account lineage for every explicit create/link
@@ -238,11 +260,20 @@ nothing else: `didReceiveData(for:)` calls the same `FinanceKitSyncRunner`.
 
 ## Experimental control plane
 
-The iOS settings surface exposes enrollment, selected-account mapping, activation, an explicit **Sync now**, health, conflict repair, credential renewal, and remote disconnect only when `FINANCEKIT_ENABLED` is compiled and the background-processing subscription entitlement is current. It shows the server's accepted and imported times separately rather than one "last synced": accepting a capture and importing it are different facts, and collapsing them would claim a freshness Sure cannot vouch for. The client keeps the Apple history checkpoint and durable capture until the server reports the final batch `applied`. A replacement device never guesses that a new device-scoped FinanceKit transaction UUID is an existing ledger transaction; the server quarantines it as a `replacement_identity` conflict for explicit review.
+With `FINANCEKIT_ENABLED`, Accounts exposes enrollment, selected-account mapping,
+activation, **Sync now**, health, conflict repair, renewal and disconnect. New
+uploads require access to the destination. Stop works independently. The server's
+accepted and imported timestamps are separate. The client keeps the Apple history
+checkpoint and durable capture until Sure reports the final batch `applied`.
+The server quarantines a replacement device's ambiguous transaction identities
+as `replacement_identity` conflicts for review.
 
-This remains a device-only preview. There is no broad production rollout without
-verified signing, physical-device background delivery, Sure preview access, and
-explicit family-data consent.
+Remote publishing remains a device-only preview. The app and extension check
+the same build status as Developer settings. Debug builds and verified
+non-production installs (including TestFlight) can publish. Production and
+unverified builds keep Stop and local access, with publishing disabled. Keep
+this restriction until signing, physical-device delivery, Sure preview access
+and explicit family-data consent have been verified.
 
 
 ### Wallet retry during setup

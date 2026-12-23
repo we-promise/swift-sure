@@ -5,9 +5,15 @@ import SureKit
 struct FixtureFinanceKitSyncScreen: View {
   @State private var sync: FinanceKitSyncStore
   private let gate: FixtureEnrollmentGate
-  @State private var wallet = AppleCardConnectionStore(connector: FixtureSyncWallet())
+  @State private var wallet: AppleCardConnectionStore
+  private let accounts: (FinanceDataStore, TransactionHistoryStoreFactory)?
+  private let hasSyncAccess: Bool
 
-  init(rejection: FinanceKitBatchRejection? = nil, persistConsent: Bool = false) {
+  init(rejection: FinanceKitBatchRejection? = nil, persistConsent: Bool = false,
+       accounts: (FinanceDataStore, TransactionHistoryStoreFactory)? = nil, hasAccess: Bool = true) {
+    self.accounts = accounts
+    self.hasSyncAccess = hasAccess
+    _wallet = State(initialValue: AppleCardConnectionStore(connector: FixtureSyncWallet(denied: accounts != nil)))
     let preferences: any FinanceKitSyncPreferences
     if persistConsent {
       let defaults = UserDefaults(suiteName: "sure-ui-tests-wallet-consent")!
@@ -15,21 +21,32 @@ struct FixtureFinanceKitSyncScreen: View {
         defaults.removePersistentDomain(forName: "sure-ui-tests-wallet-consent")
       }
       preferences = UserDefaultsFinanceKitSyncPreferences(defaults: defaults) { "fixture" }
-    } else { preferences = FixtureSyncPreferences() }
+    } else {
+      preferences = FixtureSyncPreferences()
+      preferences.consentAcknowledged = rejection != nil || accounts != nil
+    }
     let gate = FixtureEnrollmentGate()
     self.gate = gate
     _sync = State(initialValue: FinanceKitSyncStore(
       client: FinanceKitControlPlaneClient(transport: SureAPITransport(
         baseURL: URL(string: "https://sure.example")!, dataTransport: FixtureUnusedTransport(),
         authorizer: UnauthenticatedRequestAuthorizer())),
-      publisher: FixturePublisher(rejection: rejection), preferences: preferences, entitlementExpiration: { await gate.wait() }, runSync: { _ in .notConfigured }))
+      publisher: FixturePublisher(rejection: rejection), preferences: preferences,
+      previewAvailable: true, serverURL: { URL(string: "https://sure.example") }, sessionID: { "fixture" },
+      entitlementExpiration: { persistConsent ? nil : await gate.wait() },
+      runSync: { _ in .notConfigured }))
   }
 
   var body: some View {
     NavigationStack {
-      VStack {
-        FinanceKitSyncView(sync: sync, wallet: wallet)
-        Button("Finish fixture enrollment") { Task { await gate.resume() } }
+      if let (data, factory) = accounts {
+        AccountsView(data: data, hasSyncAccess: hasSyncAccess, appleCardConnection: wallet,
+          transactionHistoryStoreFactory: factory, localTransactionHistoryStoreFactory: factory, walletSync: sync)
+      } else {
+        VStack {
+          FinanceKitSyncView(sync: sync, wallet: wallet, hasSyncAccess: hasSyncAccess)
+          Button("Finish fixture enrollment") { Task { await gate.resume() } }
+        }
       }
     }
   }
@@ -44,11 +61,16 @@ private actor FixtureEnrollmentGate {
 private struct FixturePublisher: FinanceKitPublisherLifecycleHandling {
   var rejection: FinanceKitBatchRejection?
   func requiresRepair() async -> Bool { rejection != nil }
+  func sharingApproval() async -> FinanceKitSharingApproval? {
+    guard rejection != nil else { return nil }
+    return try? .init(serverURL: URL(string: "https://sure.example")!,
+      accountIDs: [UUID(uuidString: "00000000-0000-4000-8000-000000000001")!], grantedAt: .distantPast)
+  }
   func batchRejection() async -> FinanceKitBatchRejection? { rejection }
   func batchValidationIssue() async -> FinanceKitEventValidationIssue? {
     rejection == nil ? nil : .init(eventIndex: 7, field: .postedAt, rule: .requiredForBooked)
   }
-  func install(configuration: FinanceKitPublisherConfiguration, credential: String) async throws { }
+  func install(configuration: FinanceKitPublisherConfiguration, credential: String, approval: FinanceKitSharingApproval) async throws { }
   func blockBackgroundDelivery() { }
   func configuredConnectionID() async -> UUID? {
     rejection == nil ? nil : UUID(uuidString: "20000000-0000-4000-8000-000000000001")
@@ -65,13 +87,17 @@ private struct FixtureUnusedTransport: HTTPDataTransport {
 }
 
 private struct FixtureSyncWallet: AppleCardConnecting {
+  let denied: Bool
   var isAvailable: Bool { true }
-  func authorizationStatus() async throws -> AppleCardAuthorization { .authorized }
+  func authorizationStatus() async throws -> AppleCardAuthorization { denied ? .denied : .authorized }
   func requestAuthorization() async throws -> AppleCardAuthorization { .authorized }
   func fetchAccounts() async throws -> [LocalFinancialAccount] {
     [.init(id: UUID(uuidString: "00000000-0000-4000-8000-000000000001")!,
       name: "Wallet fixture", institutionName: "Wallet", kind: .liability,
-      balance: Money(minorUnits: 100, currency: CurrencyCode("USD")!))]
+      balance: Money(minorUnits: 100, currency: CurrencyCode("USD")!)),
+     .init(id: UUID(uuidString: "00000000-0000-4000-8000-000000000002")!,
+      name: "Savings fixture", institutionName: "Wallet", kind: .asset,
+      balance: Money(minorUnits: 2500, currency: CurrencyCode("USD")!))]
   }
 }
 

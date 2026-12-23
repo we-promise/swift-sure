@@ -6,6 +6,157 @@ import SureKit
 @MainActor
 @Suite("FinanceKit foreground sync")
 struct FinanceKitSyncStoreTests {
+  @Test("Outside preview the publisher stays paused and Stop uses only local state")
+  func previewOnly() async throws {
+    let transport = HTTPDataTransportStub([])
+    let publisher = FinanceKitPublisherStub(connectionID: Self.connection)
+    let model = FinanceKitSyncStore(client: FinanceKitControlPlaneClient(transport: SureAPITransport(
+      baseURL: URL(string: "https://sure.example")!, dataTransport: transport, authorizer: UnauthenticatedRequestAuthorizer())),
+      publisher: publisher, preferences: TestSyncPreferences(), previewAvailable: false,
+      serverURL: { URL(string: "https://sure.example") }, sessionID: { "fixture" },
+      entitlementExpiration: { .distantFuture }, runSync: { _ in Issue.record("Unexpected upload"); return .noChanges })
+    #expect(model.review(accounts: [Self.account]) == nil)
+    await model.refresh()
+    #expect(model.canStop)
+    await model.syncOnForeground()
+    await model.enroll(accounts: [Self.account])
+    await model.renew()
+    await model.repair()
+    #expect(await publisher.renewals == 0)
+    #expect(await publisher.repairs == 0)
+    #expect(await transport.requests().isEmpty)
+    await model.stopKeepingHistory()
+    #expect(await publisher.configuredConnectionID() == nil)
+    #expect(!model.canStop)
+  }
+
+  @Test("A prior switch or an Apple grant does not approve the current accounts")
+  func reviewRequired() async throws {
+    let transport = HTTPDataTransportStub([try .http(json: #"{"available":true}"#),
+      try .http(fixture: "financekit-connection-health", status: 201), try .http(status: 422), try .http(status: 204)])
+    let model = store(transport: transport, publisher: FinanceKitPublisherStub(connectionID: nil),
+      preferences: TestSyncPreferences(true))
+    await model.enroll(accounts: [Self.account])
+    #expect(await transport.requests().isEmpty)
+  }
+
+  @Test("A failed local Stop keeps its control and never claims that uploads have stopped")
+  func failedLocalStop() async {
+    let publisher = FinanceKitPublisherStub(connectionID: Self.connection, failBlock: true)
+    let model = store(transport: HTTPDataTransportStub([]), publisher: publisher, preferences: TestSyncPreferences())
+    await model.restoreControls()
+    #expect(model.canStop)
+    await model.stopKeepingHistory()
+    #expect(model.canStop)
+    #expect(!model.needsDisconnectRetry)
+    #expect(model.state == .failed("Wallet sync couldn’t be stopped. Try again."))
+  }
+
+  @Test("Only a reviewed subset goes into the consent and mappings")
+  func subsetOnly() async throws {
+    let other = LocalFinancialAccount(id: UUID(uuidString: "00000000-0000-4000-8000-000000000002")!,
+      name: "Other", institutionName: "Wallet", kind: .asset, balance: Self.account.balance)
+    let all = [other, Self.account]
+    let transport = HTTPDataTransportStub([
+      try .http(json: #"{"available":true}"#), try .http(fixture: "financekit-connection-health", status: 201),
+      try .http(json: Self.mappingJSON), try .http(fixture: "financekit-activation")
+    ] + Self.refreshResponses)
+    let preferences = TestSyncPreferences(false)
+    let model = store(transport: transport, publisher: FinanceKitPublisherStub(connectionID: nil), preferences: preferences)
+    let review = try #require(model.review(accounts: all))
+    #expect(model.review(accounts: [Self.account, Self.account]) == nil)
+    #expect(!model.approve(review, selected: [], accounts: all))
+    #expect(!model.approve(review, selected: [Self.connection], accounts: all))
+    #expect(!model.approve(review, selected: [Self.account.id], accounts: [other]))
+    #expect(preferences.consentAcknowledged == false)
+    await model.enroll(accounts: all)
+    #expect(await transport.requests().isEmpty)
+    #expect(model.approve(review, selected: [Self.account.id], accounts: all))
+    await model.enroll(accounts: all)
+    await model.enroll(accounts: [other])
+    #expect(await transport.requests().isEmpty)
+    await model.enroll(accounts: [Self.account])
+    let requests = await transport.requests()
+    struct Enrollment: Decodable { let consent: FinanceKitUploadConsent }
+    let decoder = JSONDecoder()
+    decoder.dateDecodingStrategy = .sureTimestamp
+    let post = try #require(requests.first { $0.httpMethod == "POST" })
+    let consent = try decoder.decode(Enrollment.self, from: #require(post.httpBody)).consent
+    #expect(consent.selectedSourceAccountIDs == [Self.account.id])
+    #expect(consent.familyVisibilityAcknowledged && consent.uploadAuthorized && consent.remoteProcessingAcknowledged)
+    #expect(requests.filter { $0.httpMethod == "PUT" }.compactMap(\.url?.lastPathComponent)
+      == [Self.account.id.uuidString.lowercased()])
+    #expect(model.state == .active)
+  }
+
+  @Test("An activation for another destination or selection is rolled back", arguments: ["server", "selection", "connection"])
+  func alteredActivation(_ change: String) async throws {
+    let original = String(decoding: try APIFixture.data(named: "financekit-activation"), as: UTF8.self)
+    let parameter: String = switch change {
+    case "server": "sure.example"
+    case "selection": Self.account.id.uuidString.lowercased()
+    default: Self.connection.uuidString.lowercased()
+    }
+    let activation = original.replacingOccurrences(of: parameter, with: change == "server"
+      ? "different.example" : "00000000-0000-4000-8000-000000000002")
+    let transport = HTTPDataTransportStub([
+      try .http(json: #"{"available":true}"#), try .http(fixture: "financekit-connection-health", status: 201),
+      try .http(json: Self.mappingJSON), try .http(json: activation), try .http(status: 204)
+    ])
+    let publisher = FinanceKitPublisherStub(connectionID: nil)
+    let model = store(transport: transport, publisher: publisher)
+    approve(model)
+    await model.enroll(accounts: [Self.account])
+    #expect(await transport.requests().map(\.httpMethod) == ["GET", "POST", "PUT", "POST", "DELETE"])
+    #expect(await publisher.configuredConnectionID() == nil)
+  }
+
+  @Test("Stop interrupts enrollment even during publisher installation")
+  func stopDuringEnrollment() async throws {
+    let gate = EnrollmentGate()
+    let transport = HTTPDataTransportStub([
+      try .http(json: #"{"available":true}"#), try .http(fixture: "financekit-connection-health", status: 201),
+      try .http(json: Self.mappingJSON), try .http(fixture: "financekit-activation"), try .http(status: 204)
+    ])
+    let publisher = FinanceKitPublisherStub(connectionID: nil, beforeInstall: { _ = await gate.wait() })
+    let model = store(transport: transport, publisher: publisher)
+    approve(model)
+    let enrolling = Task { await model.enroll(accounts: [Self.account]) }
+    await gate.waitUntilStarted()
+    model.requestStop()
+    #expect(model.showsConsentWithdrawalConfirmation)
+    Task { await gate.resume() }
+    await model.stopKeepingHistory()
+    await enrolling.value
+    #expect(await publisher.configuredConnectionID() == nil)
+    #expect(model.state == .idle && !model.canStop && model.approval == nil)
+    #expect(await transport.requests().last?.httpMethod == "DELETE")
+  }
+
+  @Test("Late sync responses after Stop cannot renew, retry or change the screen",
+    arguments: [FinanceKitBatchUploadError.publisherUnauthorized, .init(kind: .rejected, code: "invalid_payload")])
+  func stopDuringSync(_ error: FinanceKitBatchUploadError) async {
+    let gate = EnrollmentGate()
+    let publisher = FinanceKitPublisherStub(connectionID: Self.connection)
+    let transport = HTTPDataTransportStub(Self.refreshResponses)
+    let model = FinanceKitSyncStore(client: FinanceKitControlPlaneClient(transport: SureAPITransport(
+      baseURL: URL(string: "https://sure.example")!, dataTransport: transport, authorizer: UnauthenticatedRequestAuthorizer())),
+      publisher: publisher, preferences: TestSyncPreferences(true),
+      previewAvailable: true, serverURL: { URL(string: "https://sure.example") }, sessionID: { "fixture" },
+      runSync: { _ in
+        if await publisher.renewals == 0 { _ = await gate.wait() }
+        throw error
+      })
+    await model.refresh()
+    let syncing = Task { await model.sync() }
+    await gate.waitUntilStarted()
+    await model.stopKeepingHistory()
+    await gate.resume()
+    #expect(await syncing.value == .incomplete)
+    #expect(await publisher.renewals == 0)
+    #expect(model.state == .idle && !model.canStop && model.approval == nil)
+  }
+
   @Test("A newly imported Wallet snapshot refreshes the account list once")
   func importedAccountsRefresh() async {
     var refreshes = 0
@@ -13,7 +164,8 @@ struct FinanceKitSyncStoreTests {
     let store = FinanceKitSyncStore(client: FinanceKitControlPlaneClient(transport: SureAPITransport(
       baseURL: URL(string: "https://sure.example")!, dataTransport: transport,
       authorizer: UnauthenticatedRequestAuthorizer())), publisher: FinanceKitPublisherStub(connectionID: Self.connection),
-      preferences: TestSyncPreferences(true), accountsDidChange: { refreshes += 1 })
+      preferences: TestSyncPreferences(true),
+      previewAvailable: true, serverURL: { URL(string: "https://sure.example") }, sessionID: { "fixture" }, accountsDidChange: { refreshes += 1 })
     await store.refresh()
     #expect(refreshes == 1)
     await store.refresh()
@@ -27,10 +179,10 @@ struct FinanceKitSyncStoreTests {
     let transport = HTTPDataTransportStub([])
     let first = store(transport: transport, publisher: publisher, preferences: preferences)
     #expect(!first.consentAcknowledged)
-    first.requestConsentChange(true)
+    approve(first)
     let second = store(transport: transport, publisher: publisher, preferences: preferences)
     #expect(second.consentAcknowledged)
-    second.requestConsentChange(false)
+    second.requestStop()
     #expect(second.showsConsentWithdrawalConfirmation)
     #expect(preferences.consentAcknowledged == true)
     second.showsConsentWithdrawalConfirmation = false
@@ -59,14 +211,15 @@ struct FinanceKitSyncStoreTests {
     #expect(model.state == .idle)
   }
 
-  @Test("Previously configured publishers migrate consent once without overriding an explicit off choice")
-  func migratesConsent() async {
+  @Test("A configured publisher alone never grants consent or overrides an explicit off choice")
+  func doesNotInferConsent() async {
     let preferences = TestSyncPreferences()
     let publisher = FinanceKitPublisherStub(connectionID: Self.connection)
     let first = store(transport: HTTPDataTransportStub(Self.refreshResponses), publisher: publisher, preferences: preferences)
     await first.refresh()
-    #expect(first.consentAcknowledged)
-    #expect(preferences.consentAcknowledged == true)
+    #expect(!first.consentAcknowledged)
+    #expect(preferences.consentAcknowledged == nil)
+    #expect(first.canStop)
     preferences.consentAcknowledged = false
     let second = store(transport: HTTPDataTransportStub(Self.refreshResponses), publisher: publisher, preferences: preferences)
     await second.refresh()
@@ -174,7 +327,8 @@ struct FinanceKitSyncStoreTests {
     let store = FinanceKitSyncStore(client: FinanceKitControlPlaneClient(transport: SureAPITransport(
       baseURL: URL(string: "https://sure.example")!, dataTransport: transport,
       authorizer: UnauthenticatedRequestAuthorizer())), publisher: FinanceKitPublisherStub(connectionID: Self.connection),
-      preferences: TestSyncPreferences(true), runSync: { _ in try await attempts.run(backgroundApplied: action == "background") })
+      preferences: TestSyncPreferences(true),
+      previewAvailable: true, serverURL: { URL(string: "https://sure.example") }, sessionID: { "fixture" }, runSync: { _ in try await attempts.run(backgroundApplied: action == "background") })
     await store.refresh()
     guard case .importing(let receipt) = await store.sync() else {
       Issue.record("Expected a pending import")
@@ -191,12 +345,11 @@ struct FinanceKitSyncStoreTests {
       lifecycle.financeKitSync = store
       await lifecycle.prepareForConnectionChange()
       await lifecycle.didCommitConnectionChange()
-      store.requestConsentChange(true)
     } else if action == "repair" {
       await store.repair()
     }
     await store.syncOnForeground()
-    #expect(await attempts.count == 2)
+    #expect(await attempts.count == (action == "replacement" ? 1 : 2))
     #expect(receipt.completed == (action == "same" || action == "background"))
   }
 
@@ -403,6 +556,7 @@ struct FinanceKitSyncStoreTests {
   func configuredEnrollmentDoesNotCreateConnection() async {
     let transport = HTTPDataTransportStub(Self.refreshResponses)
     let store = store(transport: transport, publisher: FinanceKitPublisherStub(connectionID: Self.connection))
+    approve(store)
     await store.enroll(accounts: [Self.account])
     #expect(store.state == .active)
     #expect(await transport.requests().allSatisfy { $0.httpMethod == "GET" })
@@ -415,6 +569,7 @@ struct FinanceKitSyncStoreTests {
     var missingBalance = Self.account
     missingBalance.id = UUID(uuidString: "00000000-0000-4000-8000-000000000002")!
     missingBalance.balance = nil
+    approve(store, accounts: [Self.account, missingBalance])
     await store.enroll(accounts: [Self.account, missingBalance])
     #expect(await transport.requests().isEmpty)
     #expect(store.state == .failed("Wallet sync couldn’t be enabled. Try again."))
@@ -432,6 +587,7 @@ struct FinanceKitSyncStoreTests {
     let transport = HTTPDataTransportStub(responses)
     let publisher = FinanceKitPublisherStub(connectionID: nil, failInstall: stage == 2)
     let store = store(transport: transport, publisher: publisher)
+    approve(store)
     await store.enroll(accounts: [Self.account])
     let requests = await transport.requests()
     #expect(requests.last?.httpMethod == "DELETE")
@@ -449,6 +605,7 @@ struct FinanceKitSyncStoreTests {
     let store = store(transport: transport, publisher: publisher)
     var account = Self.account
     account.balance = Money(minorUnits: amount, currency: CurrencyCode("USD")!)
+    approve(store)
     await store.enroll(accounts: [account])
     let request = try #require(await transport.requests().first { $0.httpMethod == "PUT" })
     let payload = try JSONDecoder().decode(EnrollmentBalanceProbe.self, from: #require(request.httpBody))
@@ -469,6 +626,7 @@ struct FinanceKitSyncStoreTests {
     ])
     let publisher = FinanceKitPublisherStub(connectionID: nil)
     let store = store(transport: transport, publisher: publisher)
+    approve(store)
     await store.enroll(accounts: [Self.account])
     await store.enroll(accounts: [Self.account])
     #expect(await transport.requests().map(\.httpMethod) == ["GET", "POST", "PUT", "DELETE", "DELETE"])
@@ -486,6 +644,7 @@ struct FinanceKitSyncStoreTests {
     ])
     let enrollment = store(transport: transport, publisher: FinanceKitPublisherStub(connectionID: nil),
       diagnostics: diagnostics)
+    approve(enrollment)
     await enrollment.enroll(accounts: [Self.account])
     #expect(diagnostics.records == [.walletSyncFailed(operation: .enrollmentCleanup, failure: .offline)])
 
@@ -504,6 +663,7 @@ struct FinanceKitSyncStoreTests {
     ])
     let publisher = FinanceKitPublisherStub(connectionID: nil, beforeInstall: { _ = await gate.wait() })
     let store = store(transport: transport, publisher: publisher)
+    approve(store)
     let enrollment = Task { await store.enroll(accounts: [Self.account]) }
     await gate.waitUntilStarted()
     Task { await gate.resume() }
@@ -522,9 +682,11 @@ struct FinanceKitSyncStoreTests {
       client: FinanceKitControlPlaneClient(transport: SureAPITransport(baseURL: URL(string: "https://sure.example")!,
         dataTransport: transport, authorizer: UnauthenticatedRequestAuthorizer())),
       publisher: FinanceKitPublisherStub(connectionID: nil), preferences: TestSyncPreferences(true),
+      previewAvailable: true, serverURL: { URL(string: "https://sure.example") }, sessionID: { "fixture" },
       entitlementExpiration: { await gate.wait() })
     let lifecycle = ApplicationConnectionLifecycle()
     lifecycle.financeKitSync = store
+    approve(store)
     let enrollment = Task { await store.enroll(accounts: [Self.account]) }
     await gate.waitUntilStarted()
     Task { await gate.resume() }
@@ -550,7 +712,9 @@ struct FinanceKitSyncStoreTests {
     let store = FinanceKitSyncStore(
       client: FinanceKitControlPlaneClient(transport: SureAPITransport(baseURL: URL(string: "https://sure.example")!,
         dataTransport: transport, authorizer: UnauthenticatedRequestAuthorizer())),
-      publisher: FinanceKitPublisherStub(connectionID: nil), preferences: TestSyncPreferences(true), entitlementExpiration: { await gate.wait() })
+      publisher: FinanceKitPublisherStub(connectionID: nil), preferences: TestSyncPreferences(true),
+      previewAvailable: true, serverURL: { URL(string: "https://sure.example") }, sessionID: { "fixture" }, entitlementExpiration: { await gate.wait() })
+    approve(store)
     let first = Task { await store.enroll(accounts: [Self.account]) }
     await gate.waitUntilStarted()
     await store.refresh()
@@ -571,6 +735,7 @@ struct FinanceKitSyncStoreTests {
       baseURL: URL(string: "https://sure.example")!, dataTransport: transport,
       authorizer: UnauthenticatedRequestAuthorizer())), publisher: publisher, preferences: TestSyncPreferences(true),
       syncTracking: analytics.tracking,
+      previewAvailable: true, serverURL: { URL(string: "https://sure.example") }, sessionID: { "fixture" },
       runSync: { _ in try await attempts.run() })
     await store.refresh()
     await store.sync()
@@ -592,7 +757,8 @@ struct FinanceKitSyncStoreTests {
     let publisher = FinanceKitPublisherStub(connectionID: Self.connection)
     let store = FinanceKitSyncStore(client: FinanceKitControlPlaneClient(transport: SureAPITransport(
       baseURL: URL(string: "https://sure.example")!, dataTransport: HTTPDataTransportStub(Self.refreshResponses),
-      authorizer: UnauthenticatedRequestAuthorizer())), publisher: publisher, preferences: TestSyncPreferences(true), runSync: { _ in throw error })
+      authorizer: UnauthenticatedRequestAuthorizer())), publisher: publisher, preferences: TestSyncPreferences(true),
+      previewAvailable: true, serverURL: { URL(string: "https://sure.example") }, sessionID: { "fixture" }, runSync: { _ in throw error })
     await store.refresh()
     await store.sync()
     #expect(await publisher.renewals == 0)
@@ -630,7 +796,8 @@ struct FinanceKitSyncStoreTests {
     let store = FinanceKitSyncStore(client: FinanceKitControlPlaneClient(transport: SureAPITransport(
       baseURL: URL(string: "https://sure.example")!,
       dataTransport: HTTPDataTransportStub(Self.refreshResponses + Self.refreshResponses),
-      authorizer: UnauthenticatedRequestAuthorizer())), publisher: publisher, preferences: TestSyncPreferences(true), runSync: { _ in
+      authorizer: UnauthenticatedRequestAuthorizer())), publisher: publisher, preferences: TestSyncPreferences(true),
+      previewAvailable: true, serverURL: { URL(string: "https://sure.example") }, sessionID: { "fixture" }, runSync: { _ in
         _ = await barrier.wait()
         return .uploaded(1)
       })
@@ -653,7 +820,9 @@ struct FinanceKitSyncStoreTests {
     let model = FinanceKitSyncStore(client: FinanceKitControlPlaneClient(transport: SureAPITransport(
       baseURL: URL(string: "https://sure.example")!, dataTransport: transport,
       authorizer: UnauthenticatedRequestAuthorizer())), publisher: FinanceKitPublisherStub(connectionID: nil),
-      preferences: TestSyncPreferences(true), diagnostics: diagnostics, entitlementExpiration: { nil })
+      preferences: TestSyncPreferences(true), diagnostics: diagnostics,
+      previewAvailable: true, serverURL: { URL(string: "https://sure.example") }, sessionID: { "fixture" }, entitlementExpiration: { nil })
+    approve(model)
     await model.enroll(accounts: [Self.account])
     #expect(await transport.requests().isEmpty)
     #expect(model.state == .unavailable)
@@ -669,6 +838,7 @@ struct FinanceKitSyncStoreTests {
     let diagnostics = DiagnosticRecordSpy()
     let transport = HTTPDataTransportStub([try .http(json: #"{"available":false}"#)])
     let model = store(transport: transport, publisher: FinanceKitPublisherStub(connectionID: nil), diagnostics: diagnostics)
+    approve(model)
     await model.enroll(accounts: [Self.account])
     #expect(model.state == .unavailable)
     #expect(model.unavailableReason == .capabilitiesUnavailable)
@@ -680,16 +850,22 @@ struct FinanceKitSyncStoreTests {
   func enrollmentFailureSurvivesRefresh() async {
     let transport = HTTPDataTransportStub([.failure(URLError(.notConnectedToInternet))])
     let model = store(transport: transport, publisher: FinanceKitPublisherStub(connectionID: nil))
+    approve(model)
     await model.enroll(accounts: [Self.account])
     #expect(model.state == .failed("Wallet sync couldn’t be enabled. Try again."))
     await model.refresh()
     #expect(model.state == .failed("Wallet sync couldn’t be enabled. Try again."))
   }
 
-  private static let account = LocalFinancialAccount(
+  private nonisolated static let account = LocalFinancialAccount(
     id: UUID(uuidString: "00000000-0000-4000-8000-000000000001")!, name: "Wallet", institutionName: "Wallet",
     kind: .liability, balance: Money(minorUnits: 100, currency: CurrencyCode("USD")!))
   private static let mappingJSON = #"{"source_id":"00000000-0000-4000-8000-000000000001","lineage_id":"10000000-0000-4000-8000-000000000001","mapping_version":2,"account_id":"00000000-0000-4000-8000-000000000101"}"#
+
+  private func approve(_ model: FinanceKitSyncStore, accounts: [LocalFinancialAccount] = [FinanceKitSyncStoreTests.account]) {
+    guard let review = model.review(accounts: accounts) else { Issue.record("Missing review"); return }
+    #expect(model.approve(review, selected: Set(accounts.map(\.id)), accounts: accounts))
+  }
 
   private func store(transport: HTTPDataTransportStub, publisher: FinanceKitPublisherStub,
                      preferences: (any FinanceKitSyncPreferences)? = nil,
@@ -697,7 +873,7 @@ struct FinanceKitSyncStoreTests {
     FinanceKitSyncStore(client: FinanceKitControlPlaneClient(transport: SureAPITransport(
       baseURL: URL(string: "https://sure.example")!, dataTransport: transport, authorizer: UnauthenticatedRequestAuthorizer())),
       publisher: publisher, preferences: preferences ?? TestSyncPreferences(true), diagnostics: diagnostics,
-      serverURL: { URL(string: "https://sure.example") },
+      previewAvailable: true, serverURL: { URL(string: "https://sure.example") }, sessionID: { "fixture" },
       entitlementExpiration: { Date.distantFuture }, runSync: { _ in .noChanges })
   }
 
@@ -728,6 +904,7 @@ struct FinanceKitSyncStoreTests {
       publisher: FinanceKitPublisherStub(connectionID: connectionID), preferences: TestSyncPreferences(true),
       diagnostics: diagnostics,
       syncTracking: syncTracking,
+      previewAvailable: true, serverURL: { URL(string: "https://sure.example") }, sessionID: { "fixture" },
       runSync: { try recorder.run($0) },
       now: now
     )
@@ -743,25 +920,34 @@ private final class SyncTrackingSpy {
 private actor FinanceKitPublisherStub: FinanceKitPublisherLifecycleHandling {
   private var connection: UUID?
   private let failInstall: Bool
+  private let failBlock: Bool
   private var rejection: FinanceKitBatchRejection?
 
   private let beforeRenew: @Sendable () async -> Void
   private let beforeInstall: @Sendable () async -> Void
-  init(connectionID: UUID?, failInstall: Bool = false, rejection: FinanceKitBatchRejection? = nil,
+  init(connectionID: UUID?, failInstall: Bool = false, failBlock: Bool = false, rejection: FinanceKitBatchRejection? = nil,
        beforeInstall: @escaping @Sendable () async -> Void = {}, beforeRenew: @escaping @Sendable () async -> Void = {}) {
+    self.failBlock = failBlock
     self.beforeInstall = beforeInstall
     self.rejection = rejection
     connection = connectionID; self.failInstall = failInstall; self.beforeRenew = beforeRenew
   }
 
-  func install(configuration: FinanceKitPublisherConfiguration, credential: String) async throws {
+  func install(configuration: FinanceKitPublisherConfiguration, credential: String, approval: FinanceKitSharingApproval) async throws {
     await beforeInstall()
     try Task.checkCancellation()
     if failInstall { throw FinanceKitSyncError.invalidState }
     connection = configuration.connectionID
   }
-  nonisolated func blockBackgroundDelivery() { }
+  nonisolated func blockBackgroundDelivery() throws {
+    if failBlock { throw FinanceKitSyncError.invalidState }
+  }
   func configuredConnectionID() async -> UUID? { connection }
+  func sharingApproval() async -> FinanceKitSharingApproval? {
+    guard connection != nil else { return nil }
+    return try? .init(serverURL: URL(string: "https://sure.example")!,
+      accountIDs: [UUID(uuidString: "00000000-0000-4000-8000-000000000001")!], grantedAt: testReadDate)
+  }
   private(set) var renewals = 0
   private(set) var repairs = 0
   func renewCredential() async throws { renewals += 1; await beforeRenew() }

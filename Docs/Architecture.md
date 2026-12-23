@@ -50,6 +50,8 @@ Setup counts a sign-in only when the session generation changes and the verified
 Cancellation can restore connected status without a new sign-in.
 Before credential replacement or logout, `ApplicationConnectionLifecycle` stops Wallet enrollment and waits for any rollback.
 The app stores the connection ID that owns Wallet consent. A new session cannot reuse that consent after an interrupted replacement.
+The [protected publisher state](FinanceKitSyncArchitecture.md#sharing-and-withdrawal) also records the reviewed destination and account IDs.
+The preference alone cannot start an upload.
 A device flag without an owner cannot authorize sharing.
 
 Every backend request passes the final `BackendAccessGate` transport check.

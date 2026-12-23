@@ -5,6 +5,33 @@ import SureKit
 
 @Suite("FinanceKit publisher lifecycle")
 struct FinanceKitPublisherControllerTests {
+  @Test("A production or unverified build leaves both publisher entry points idle")
+  func previewOnly() async throws {
+    let environment = environment()
+    defer { try? FileManager.default.removeItem(at: environment.stateURL.deletingLastPathComponent()) }
+    let store = FinanceKitPublisherStateFileStore(fileURL: environment.stateURL)
+    let configuration = try configuration()
+    let state = pendingState(configuration)
+    try await store.save(state)
+    let gate = BackendAccessGate()
+    gate.update(expiration: .distantFuture)
+    let controller = FinanceKitPublisherController(gate: gate, previewAvailable: { false },
+      makeCollector: { Issue.record("Unexpected collection"); return UnexpectedPublisherCollector() },
+      makeEnvironment: { environment }, makeCredentialStore: { _ in PublisherCredentials() })
+    await controller.resumeIfConfigured()
+    await #expect(throws: FinanceKitSyncError.invalidState) {
+      try await controller.install(configuration: configuration, credential: "unused", approval: approval(configuration))
+    }
+    await #expect(throws: FinanceKitSyncError.invalidState) { try await controller.repair() }
+    await #expect(throws: FinanceKitSyncError.invalidState) { try await controller.renewCredential() }
+    #expect(try await store.load() == state)
+    let runner = FinanceKitSyncRunner(makeEnvironment: {
+      Issue.record("Background runner opened the publisher")
+      return environment
+    }, previewAvailable: { false })
+    #expect(try await runner.run(changedTypes: []) == .notConfigured)
+  }
+
   @Test @MainActor func startupTracksConfiguredSyncAttempts() async throws {
     let environment = environment()
     defer { try? FileManager.default.removeItem(at: environment.stateURL.deletingLastPathComponent()) }
@@ -24,7 +51,12 @@ struct FinanceKitPublisherControllerTests {
     #expect(analytics.stages.isEmpty)
 
     var state = FinanceKitPublisherState.empty
-    state.configuration = try configuration()
+    let configured = try configuration()
+    state.configuration = configured
+    try await stateStore.save(state)
+    await controller.resumeIfConfigured()
+    #expect(analytics.stages.isEmpty)
+    state.sharingApproval = approval(configured)
     try await stateStore.save(state)
     await controller.resumeIfConfigured()
     #expect(analytics.stages == [.started, .failed])
@@ -50,18 +82,28 @@ struct FinanceKitPublisherControllerTests {
     let pending = try await store.load()
     #expect(pending.consentWithdrawalPending == true)
     #expect(pending.pendingCapture == nil)
+    #expect(pending.sharingApproval == nil)
     #expect(pending.checkpoint == nil)
     #expect(pending.configuration == nil)
     #expect(pending.pendingDisconnections?.map(\.connectionID) == [state.configuration!.connectionID])
     #expect(await first.configuredConnectionID() == nil)
-    let retry = FinanceKitPublisherController(gate: BackendAccessGate(), makeEnvironment: { environment },
+    let restored = BackendAccessGate()
+    let retry = FinanceKitPublisherController(gate: restored, makeEnvironment: { environment },
       makeCredentialStore: { _ in credentials }, remoteDisconnect: { id in
         #expect(id.connectionID == state.configuration?.connectionID)
         #expect(id.serverURL == state.configuration?.serverURL)
       })
     #expect(await retry.hasPendingConsentWithdrawal())
+    restored.update(expiration: .distantFuture)
+    await retry.resumeIfConfigured()
+    #expect(await retry.sharingApproval() == nil)
+    #expect(await retry.configuredConnectionID() == nil)
+    await #expect(throws: FinanceKitBatchUploadError.publisherRevoked) { try await retry.renewCredential() }
+    #expect(try await store.load() == pending)
     try await retry.stopKeepingHistory()
     #expect(try await store.load() == .empty)
+    await retry.resumeIfConfigured()
+    #expect(await retry.configuredConnectionID() == nil)
     #expect(await retry.hasPendingConsentWithdrawal() == false)
   }
 
@@ -165,7 +207,7 @@ struct FinanceKitPublisherControllerTests {
         await calls.record(target)
         if target == oldTarget { throw CancellationError() }
       })
-    try await controller.install(configuration: configuration, credential: "synthetic-publisher-secret")
+    try await controller.install(configuration: configuration, credential: "synthetic-publisher-secret", approval: approval(configuration))
     #expect(try await store.load().pendingDisconnections == [oldTarget])
     await #expect(throws: CancellationError.self) { try await controller.disconnect() }
     #expect(await calls.targets == [oldTarget, FinanceKitDisconnectTarget(connectionID: configuration.connectionID, serverURL: configuration.serverURL)])
@@ -361,14 +403,48 @@ struct FinanceKitPublisherControllerTests {
     try await controller.repair()
     var expected = FinanceKitPublisherState.empty
     expected.configuration = configuration
+    expected.sharingApproval = approval(configuration)
     expected.pendingDisconnections = [cleanup]
     #expect(try await store.load() == expected)
     #expect(try credentials.credential(for: configuration.publisherID) == "repaired-secret")
   }
 
+  @Test("Repair cannot exchange the approved Wallet account for a different one")
+  func changedScopeNeedsReview() async throws {
+    let environment = environment()
+    defer { try? FileManager.default.removeItem(at: environment.stateURL.deletingLastPathComponent()) }
+    let previous = try configuration()
+    let store = FinanceKitPublisherStateFileStore(fileURL: environment.stateURL)
+    try await store.save(pendingState(previous))
+    let gate = BackendAccessGate()
+    gate.update(expiration: .distantFuture)
+    let credentials = PublisherCredentials()
+    let controller = FinanceKitPublisherController(gate: gate, makeEnvironment: { environment },
+      makeCredentialStore: { _ in credentials }, remoteRepair: { _ in
+        var changed = previous
+        changed.generation += 1
+        changed.streamID = UUID(uuidString: "40000000-0000-4000-8000-000000000002")!
+        let other = UUID(uuidString: "00000000-0000-4000-8000-000000000002")!
+        changed.consent.selectedSourceAccountIDs = [other]
+        changed.accountBindings[0].sourceAccountID = other
+        return (changed, "unused")
+      })
+    await #expect(throws: FinanceKitSyncError.invalidState) { try await controller.repair() }
+    let saved = try await store.load()
+    #expect(saved.requiresRepair)
+    #expect(saved.configuration == previous)
+    #expect(saved.sharingApproval == approval(previous))
+  }
+
+  private func approval(_ configuration: FinanceKitPublisherConfiguration) -> FinanceKitSharingApproval {
+    try! FinanceKitSharingApproval(serverURL: configuration.serverURL,
+      accountIDs: configuration.consent.selectedSourceAccountIDs, grantedAt: configuration.consent.grantedAt)
+  }
+
   private func pendingState(_ configuration: FinanceKitPublisherConfiguration) -> FinanceKitPublisherState {
     var state = FinanceKitPublisherState.empty
     state.configuration = configuration
+    state.sharingApproval = approval(configuration)
     state.checkpoint = Data("prior-checkpoint".utf8)
     state.predecessorDigest = "prior-digest"
     state.lastAcceptedAt = Date(timeIntervalSince1970: 1_789_700_000)

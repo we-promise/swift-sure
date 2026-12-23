@@ -622,8 +622,12 @@ protocols are for meaningful seams and alternate implementations.
 - Wallet spending summaries remain a separate preview before the first
   successful Sure connection and after logout, never a
   connected/offline/suspended reporting fallback.
-- Uploading Wallet records requires separate explicit sync consent. In setup,
-  allowing Wallet on the server path is that consent, and the step says so.
+- Uploading Wallet records requires separate explicit sync consent. Setup and
+  Accounts show the destination, account choices, family visibility, provider
+  processing and background schedule before “Share selected accounts”. Apple
+  permission alone grants local access. Keep Stop available without access.
+  Until signed-device verification, remote publishing requires a prerelease
+  build in both the app and the background extension.
 
 ## Local ledger
 

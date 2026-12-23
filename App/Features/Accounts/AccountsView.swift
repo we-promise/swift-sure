@@ -44,6 +44,7 @@ struct AccountsView: View {
     .titleInPage()
     .task(id: scenePhase) {
       guard scenePhase == .active else { return }
+      await walletSync?.restoreControls()
       await appleCardConnection.refresh()
       if data.state == .idle { await data.refresh() }
     }
@@ -139,13 +140,13 @@ struct AccountsView: View {
   @ViewBuilder
   private var walletSyncRow: some View {
     #if FINANCEKIT_ENABLED
-    if let walletSync, hasSyncAccess, appleCardConnection.state == .authorized {
+    if let walletSync, walletSync.canStop || (walletSync.previewAvailable && hasSyncAccess && appleCardConnection.state == .authorized) {
       NavigationLink {
-        FinanceKitSyncView(sync: walletSync, wallet: appleCardConnection)
+        FinanceKitSyncView(sync: walletSync, wallet: appleCardConnection, hasSyncAccess: walletSync.previewAvailable && hasSyncAccess)
       } label: {
         DestinationRow(
           title: "Wallet sync",
-          detail: "Send Apple Wallet accounts to your Sure server",
+          detail: walletSync.canStop ? "Manage or stop sharing" : "Review accounts before sharing",
           systemImage: "arrow.triangle.2.circlepath"
         )
       }

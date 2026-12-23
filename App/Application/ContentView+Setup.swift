@@ -41,7 +41,7 @@ extension ContentView {
       checkServer: checkServer,
       recordServerCheck: { troubleshooting?.record($0) },
       troubleshootingDetails: { troubleshooting?.details ?? "" },
-      walletCanBeAsked: { Self.walletSyncIsBuilt && wallet.isAvailable },
+      walletCanBeAsked: { Self.walletSyncIsBuilt && sync.previewAvailable && wallet.isAvailable },
       walletAccess: {
         switch wallet.state {
         case .authorized: .allowed
@@ -55,13 +55,21 @@ extension ContentView {
       },
       connectWallet: {
         guard let id = connection.connectedSnapshotIdentity else { return false }
-        await wallet.connect()
+        if wallet.state == .authorized { await wallet.refresh() }
+        else { await wallet.connect() }
         guard wallet.state == .authorized, !wallet.accounts.isEmpty,
               !Task.isCancelled, id == connection.connectedSnapshotIdentity else { return false }
-        // The Wallet step says what is shared and with whom; allowing it is the consent.
-        sync.requestConsentChange(true)
-        guard sync.consentAcknowledged, !sync.needsDisconnectRetry else { return false }
-        totals.selection = SetupWalletSelection(accounts: wallet.accounts, connectionID: id)
+        return true
+      },
+      reviewWallet: {
+        guard access.hasAccess, wallet.state == .authorized else { return nil }
+        return sync.review(accounts: wallet.accounts)
+      },
+      approveWallet: { review, ids in
+        guard access.hasAccess, wallet.state == .authorized,
+              let selected = review.selection(ids, from: wallet.accounts),
+              sync.approve(review, selected: ids, accounts: wallet.accounts) else { return false }
+        totals.selection = SetupWalletSelection(accounts: selected, connectionID: review.connectionID)
         return true
       },
       allowNotifications: { await notifications.enableInsightNotifications() },

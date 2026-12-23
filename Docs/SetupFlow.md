@@ -44,8 +44,9 @@ My Sure server:
    opens a step for a new account on the server (`SignUpView`). A single
    sign-on the server does not recognise opens `SSOOnboardingHandoffView`
    here: make a new account, or sign in once to link the existing one.
-6. Apple Wallet: one step. Allowing Wallet here means syncing it to the
-   server. "Not now" skips. Skipped where the phone has no Wallet accounts.
+6. Apple Wallet asks for permission to read on this device, then offers a
+   separate sharing review. “Not now” and “Continue without sharing” both
+   leave Wallet out of the server import. Unavailable devices skip the step.
 7. “Stay informed” asks for permission to send notifications.
 8. Importing: live progress for accounts, transactions, budgets and Wallet,
    with real counts. Importing and Ready scroll when the rows and buttons
@@ -118,11 +119,14 @@ for Mailussi and reused. The credit is in `SureSkyRenderer` and
   There is no Apple or Google button unless the server has one. A server too
   old to list them shows none. Each provider gets a named button
   at the top of “More options”. The list scrolls when the buttons need more space.
-- **Allowing Wallet in setup is the consent** for syncing it to the server.
-  The step's text says what is shared and with whom. It also says when iOS will
-  not ask again (already allowed) or when access is off in Settings.
-- A successful Wallet connection goes straight to alerts. The import lists the
-  shared accounts. If sharing fails, `SetupWalletCheckStep` offers another try.
+- **Wallet access and server sharing are separate decisions.** An existing
+  Apple grant still leads to the review. If Wallet is off, setup links to Settings.
+  The review names the destination, shows each account unchecked, and explains
+  family visibility, provider processing and iOS scheduling. Only “Share selected
+  accounts” approves that selection. At import, setup rechecks the connection,
+  permission and selected IDs. A change of server or account scope needs review.
+- In Accounts, Stop remains available even if access expires. See
+  [Wallet sharing and withdrawal](FinanceKitSyncArchitecture.md#sharing-and-withdrawal).
 - The last row waits for the import to finish. A local Wallet count cannot confirm an upload.
   After a temporary Wallet failure, “Retry Wallet sync” retries only Wallet and refreshes the account list.
   The button stays disabled during a retry. A repair or a missing subscription needs separate action.
@@ -181,7 +185,7 @@ Compare the [iPhone SE and Pro Max layouts](Images/setup-phones.jpg) and [both i
 
 1. Choose “My Sure server” and select a plan.
 2. Keep the sample address and sign in with the prefilled fields.
-3. Verify the code, sync Wallet, and allow alerts.
+3. Verify the code, review Wallet, select Apple Card, share the selection, and allow alerts.
 4. Open Sure and select “Replay welcome”.
 5. Open “Preview options” and select “Preview a Wallet sync failure”.
 6. Tap “Retry Wallet sync”. Make sure that the successful rows stay visible.

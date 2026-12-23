@@ -580,61 +580,105 @@ final class SourceBoundaryUITests: XCTestCase {
     XCTAssertTrue(diagnostic.label.contains("events[7].transaction.posted_at"))
     XCTAssertTrue(diagnostic.label.contains("A booked transaction has no posting date"))
     XCTAssertTrue(app.buttons["Repair Wallet sync"].exists)
-    XCTAssertFalse(app.buttons["Sync Wallet accounts to your Sure family"].exists)
+    XCTAssertFalse(app.buttons["Review Wallet accounts"].exists)
   }
 
   @MainActor
   func testWalletConsentPersistsAndWithdrawalCanBeCancelled() throws {
     let app = launch("wallet-consent", resetConsent: true)
-    let label = "I understand this shares financial data with my Sure family"
-    let toggle = app.switches[label]
-    XCTAssertTrue(toggle.waitForExistence(timeout: 10))
-    setWalletConsent(toggle, enabled: true)
-    let enabled = NSPredicate(format: "value == '1'")
-    expectation(for: enabled, evaluatedWith: toggle)
-    waitForExpectations(timeout: 10)
+    try reviewFirstAccount(in: app, confirming: false)
+    let stop = app.buttons["Stop Wallet sync"]
+    XCTAssertTrue(app.buttons["Review Wallet accounts"].waitForExistence(timeout: 5))
+    XCTAssertFalse(stop.exists)
+    try reviewFirstAccount(in: app, confirming: true)
+    XCTAssertTrue(stop.waitForExistence(timeout: 10))
     app.terminate()
     app.launchEnvironment["SURE_RESET_WALLET_CONSENT"] = "0"
     app.launch()
-    XCTAssertTrue(toggle.waitForExistence(timeout: 10))
-    XCTAssertEqual(toggle.value as? String, "1")
-    setWalletConsent(toggle, enabled: false)
-    XCTAssertTrue(app.buttons["Keep synchronized transactions"].waitForExistence(timeout: 10))
+    XCTAssertTrue(stop.waitForExistence(timeout: 10))
+    stop.tap()
+    XCTAssertTrue(app.buttons["Stop sharing"].waitForExistence(timeout: 10))
     XCTAssertFalse(app.buttons["Delete synchronized transactions"].exists)
     app.buttons["Cancel"].tap()
-    XCTAssertEqual(toggle.value as? String, "1")
-    setWalletConsent(toggle, enabled: false)
-    app.buttons["Keep synchronized transactions"].tap()
-    expectation(for: NSPredicate(format: "value == '0'"), evaluatedWith: toggle)
-    waitForExpectations(timeout: 10)
+    XCTAssertTrue(stop.waitForExistence(timeout: 5))
+    stop.tap()
+    app.buttons["Stop sharing"].tap()
+    XCTAssertTrue(stop.waitForNonExistence(timeout: 10))
     app.terminate()
     app.launch()
-    XCTAssertTrue(toggle.waitForExistence(timeout: 10))
-    XCTAssertEqual(toggle.value as? String, "0")
+    XCTAssertTrue(app.buttons["Review Wallet accounts"].waitForExistence(timeout: 10))
+    XCTAssertFalse(stop.exists)
+  }
+
+  @MainActor
+  func testWalletReviewAtAccessibilitySize() throws {
+    let app = XCUIApplication()
+    app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityM"]
+    app.launchEnvironment["SURE_SCENARIO"] = "wallet-sync"
+    app.launch()
+    try reviewFirstAccount(in: app, confirming: false)
+    XCTAssertTrue(app.buttons["Review Wallet accounts"].waitForExistence(timeout: 5))
+    XCTAssertFalse(app.buttons["Stop Wallet sync"].exists)
   }
 
   @MainActor
   func testWalletEnrollmentShowsAccessibleProgress() throws {
     let app = launch("wallet-sync")
-    let consent = app.switches["I understand this shares financial data with my Sure family"]
-    XCTAssertTrue(consent.waitForExistence(timeout: 10))
-    consent.switches.firstMatch.tap()
-    let enroll = app.buttons["Sync Wallet accounts to your Sure family"]
-    XCTAssertTrue(enroll.isEnabled)
-    enroll.tap()
+    try reviewFirstAccount(in: app, confirming: true)
     XCTAssertTrue(app.descendants(matching: .any)["wallet-sync-enrollment-progress"].waitForExistence(timeout: 10))
-    XCTAssertFalse(app.buttons["Sync Wallet accounts to your Sure family"].exists)
+    XCTAssertFalse(app.buttons["Review Wallet accounts"].exists)
+    XCTAssertTrue(app.buttons["Stop Wallet sync"].isEnabled)
     try app.performAccessibilityAudit(for: .sufficientElementDescription)
     app.buttons["Finish fixture enrollment"].tap()
-    XCTAssertTrue(app.buttons["Sync Wallet accounts to your Sure family"].waitForExistence(timeout: 10))
+    XCTAssertTrue(app.buttons["Review Wallet accounts"].waitForExistence(timeout: 10))
   }
 
   @MainActor
-  private func setWalletConsent(_ toggle: XCUIElement, enabled: Bool) {
-    let control = toggle.switches.firstMatch
-    let start = control.coordinate(withNormalizedOffset: CGVector(dx: enabled ? 0.25 : 0.75, dy: 0.5))
-    let end = control.coordinate(withNormalizedOffset: CGVector(dx: enabled ? 0.75 : 0.25, dy: 0.5))
-    start.press(forDuration: 0.1, thenDragTo: end)
+  func testWalletStopSurvivesLostAccessFromAccounts() throws {
+    for scenario in ["wallet-revoked", "wallet-expired"] {
+      let app = launch(scenario)
+      let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Wallet sync")).firstMatch
+      XCTAssertTrue(row.waitForExistence(timeout: 10))
+      if !row.isHittable { app.swipeUp() }
+      row.tap()
+      let stop = app.buttons["Stop Wallet sync"]
+      XCTAssertTrue(stop.waitForExistence(timeout: 6))
+      XCTAssertFalse(app.buttons["Review Wallet accounts"].exists)
+      stop.tap()
+      XCTAssertTrue(app.buttons["Stop sharing"].waitForExistence(timeout: 5))
+      app.buttons["Stop sharing"].tap()
+      XCTAssertTrue(stop.waitForNonExistence(timeout: 5))
+      app.terminate()
+    }
+  }
+
+  @MainActor
+  private func reviewFirstAccount(in app: XCUIApplication, confirming: Bool) throws {
+    let review = app.buttons["Review Wallet accounts"]
+    XCTAssertTrue(review.waitForExistence(timeout: 10))
+    if !review.isHittable { app.swipeUp() }
+    review.tap()
+    let share = app.buttons["Share selected accounts"]
+    XCTAssertTrue(share.waitForExistence(timeout: 6))
+    XCTAssertFalse(share.isEnabled)
+    for phrase in ["https://sure.example", "balances, transactions and merchants", "providers", "hourly background updates"] {
+      XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", phrase)).firstMatch.exists, phrase)
+    }
+    let wallet = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Wallet fixture")).firstMatch
+    let savings = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Savings fixture")).firstMatch
+    XCTAssertFalse(wallet.isSelected)
+    wallet.tap()
+    XCTAssertTrue(wallet.isSelected)
+    XCTAssertFalse(savings.isSelected)
+    XCTAssertTrue(share.isEnabled)
+    let button = confirming ? share : app.buttons["Cancel"]
+    for _ in 0..<4 where !button.isHittable { app.swipeUp() }
+    try app.performAccessibilityAudit(for: [.sufficientElementDescription, .textClipped])
+    let shot = XCTAttachment(screenshot: app.screenshot())
+    shot.name = "Wallet destination and account selection"
+    shot.lifetime = .keepAlways
+    add(shot)
+    button.tap()
   }
 
   @MainActor

@@ -35,7 +35,24 @@ final class OnboardingSmokeTests: XCTestCase {
     tap("Sign in", in: app)
     XCTAssertTrue(app.staticTexts["Verification code"].waitForExistence(timeout: 5))
     tap("Verify code", in: app)
-    tap("Sync Apple Wallet", in: app)
+    XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "already lets Sure read Wallet"))
+      .firstMatch.waitForExistence(timeout: 5))
+    tap("Review Wallet accounts", in: app)
+    let share = app.buttons["Share selected accounts"]
+    XCTAssertTrue(share.waitForExistence(timeout: 6))
+    XCTAssertFalse(share.isEnabled)
+    XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "https://sure.example.com")).firstMatch.exists)
+    let card = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Apple Card")).firstMatch
+    XCTAssertTrue(card.waitForExistence(timeout: 6))
+    card.tap()
+    XCTAssertTrue(card.isSelected)
+    XCTAssertTrue(share.isEnabled)
+    try app.performAccessibilityAudit(for: .sufficientElementDescription)
+    let shot = XCTAttachment(screenshot: app.screenshot())
+    shot.name = "Setup Wallet sharing review"
+    shot.lifetime = .keepAlways
+    add(shot)
+    tap("Share selected accounts", in: app)
     XCTAssertTrue(app.staticTexts["Stay informed"].waitForExistence(timeout: 5))
     tap("Turn on alerts", in: app)
     let progress = app.descendants(matching: .any)["Import progress"].firstMatch
@@ -139,7 +156,7 @@ final class OnboardingSmokeTests: XCTestCase {
     tap("Back", in: app)
     tap("More options", in: app)
     tap("Sign in with Authentik", in: app)
-    XCTAssertTrue(app.buttons["Sync Apple Wallet"].waitForExistence(timeout: 6))
+    XCTAssertTrue(app.buttons["Review Wallet accounts"].waitForExistence(timeout: 6))
   }
 
   func testAlternateSignInAndSkippingPermissions() {
@@ -152,7 +169,7 @@ final class OnboardingSmokeTests: XCTestCase {
     tap("Use an API key", in: app)
     XCTAssertTrue(app.secureTextFields["API key"].waitForExistence(timeout: 5))
     tap("Connect", in: app)
-    XCTAssertTrue(app.buttons["Sync Apple Wallet"].waitForExistence(timeout: 6))
+    XCTAssertTrue(app.buttons["Review Wallet accounts"].waitForExistence(timeout: 6))
     tap("Not now", in: app)
     XCTAssertTrue(app.buttons["Turn on alerts"].waitForExistence(timeout: 6))
     tap("Not now", in: app)

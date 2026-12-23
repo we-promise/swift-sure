@@ -149,6 +149,11 @@ struct FinanceAssembly {
     self.financeKitSync = FinanceKitSyncStore(client: controlPlane, publisher: financeKitPublisher,
       preferences: syncPreferences, diagnostics: diagnostics, syncTracking: syncTracking,
       serverURL: { [weak connection] in connection?.connectedServerURL },
+      sessionID: { [weak connection] in connection?.connectedSnapshotIdentity },
+      currentAccounts: { [weak appleCardConnection] in
+        guard let appleCardConnection, appleCardConnection.state == .authorized else { return [] }
+        return appleCardConnection.accounts
+      },
       accountsDidChange: { await financeData.refreshAccounts() })
     self.spendingComparison = spendingComparison
     self.transactionHistoryStoreFactory = transactionHistoryStoreFactory

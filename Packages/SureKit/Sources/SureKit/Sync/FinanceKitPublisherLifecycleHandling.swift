@@ -1,7 +1,9 @@
 import Foundation
 
 public protocol FinanceKitPublisherLifecycleHandling: Sendable {
-  func install(configuration: FinanceKitPublisherConfiguration, credential: String) async throws
+  func install(configuration: FinanceKitPublisherConfiguration, credential: String,
+               approval: FinanceKitSharingApproval) async throws
+  func sharingApproval() async -> FinanceKitSharingApproval?
   func renewCredential() async throws
   func repair() async throws
   func blockBackgroundDelivery() throws
@@ -20,6 +22,7 @@ public protocol FinanceKitPublisherLifecycleHandling: Sendable {
 }
 
 extension FinanceKitPublisherLifecycleHandling {
+  public func sharingApproval() async -> FinanceKitSharingApproval? { nil }
   public func setPendingDisconnection(_ target: FinanceKitDisconnectTarget, pending: Bool) async throws {
     throw FinanceKitSyncError.invalidState
   }

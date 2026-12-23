@@ -29,6 +29,28 @@ Use a disposable test family with the protocol-2 backend described in
 [the contract baseline](SureContractBaseline.md); the pinned main revision alone
 does not include these experimental endpoints.
 
+## Review and withdraw on a signed device
+
+1. Use a disposable family and two synthetic accounts. In both Setup and
+   More → Accounts → Wallet sync, check the full server address, account names,
+   balances, merchant and transaction disclosure, family visibility, providers
+   and background schedule. Check with VoiceOver and large text.
+2. Start with Apple access already granted. Check that no account is selected.
+   Cancel and verify no enrollment or mapping. Repeat with one account selected.
+   Verify only that account reaches the server, including after an iOS 26 or
+   later background wake and after another account becomes available.
+3. From Accounts, stop while offline, during enrollment, after access expires
+   and after disabling Wallet permission. Confirm that no further capture or
+   upload starts. Relaunch and restore access. Retry any pending disconnect.
+   Confirm prior server records remain and a new selection requires fresh review.
+4. Upgrade a pre-review publisher with a pending capture. Ensure it stays paused,
+   including on a background wake before opening the app. Stop and review again.
+5. Verify TestFlight can enter the review. On a production or unverified build,
+   verify that a previously configured publisher stays paused and Stop still works.
+
+Keep publishing in preview until these checks and the background delivery checks
+below pass with signing and provisioning for both targets.
+
 ## Retry during setup
 
 1. Use the test server and an eligible iPhone with an active subscription.
@@ -55,9 +77,9 @@ does not include these experimental endpoints.
 
 1. On a fresh install, verify that local Wallet preview works without a Sure
    subscription or login. No financial records should upload.
-2. Connect to the test server with an active subscription. Grant Wallet access
-   and consent to family sharing. Start enrollment; the button should become
-   accessible progress and repeated taps must not create extra connections.
+2. Connect to the test server with an active subscription. Grant local Wallet
+   access and review the destination. Share selected accounts. Confirm accessible
+   progress and that repeated taps do not create extra connections.
 3. Tap **Sync now**. Verify that Sure receives the selected accounts and source
    records. Check the separate accepted and imported timestamps against Sure.
 4. Relaunch the app. It should recover the existing publisher and health rather

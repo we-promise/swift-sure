@@ -5,6 +5,8 @@ public struct FinanceKitPublisherState: Codable, Equatable, Sendable {
 
   public var schemaVersion: Int
   public var configuration: FinanceKitPublisherConfiguration?
+  /// Absent on older installations. Never infer a review from a server grant.
+  public var sharingApproval: FinanceKitSharingApproval?
   public var checkpoint: Data?
   public var nextSequence: UInt64
   public var predecessorDigest: String?
@@ -14,6 +16,12 @@ public struct FinanceKitPublisherState: Codable, Equatable, Sendable {
   public var consentWithdrawalPending: Bool? = nil
   public var pendingDisconnections: [FinanceKitDisconnectTarget]? = nil
   public var batchRejection: FinanceKitBatchRejection? = nil
+
+  var approvedConfiguration: FinanceKitPublisherConfiguration? {
+    guard consentWithdrawalPending != true, let configuration,
+          sharingApproval?.matches(configuration) == true else { return nil }
+    return configuration
+  }
 
   public static var empty: FinanceKitPublisherState {
     FinanceKitPublisherState(

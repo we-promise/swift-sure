@@ -10,15 +10,18 @@ public struct FinanceKitSyncRunner: Sendable {
     try FinanceKitPublisherEnvironment.live()
   }
   public var entitlementReader = FinanceKitBackgroundEntitlementReader()
+  private let previewAvailable: @Sendable () async -> Bool
 
   public init(
     makeEnvironment: @escaping @Sendable () throws -> FinanceKitPublisherEnvironment = {
       try FinanceKitPublisherEnvironment.live()
     },
-    entitlementReader: FinanceKitBackgroundEntitlementReader = FinanceKitBackgroundEntitlementReader()
+    entitlementReader: FinanceKitBackgroundEntitlementReader = FinanceKitBackgroundEntitlementReader(),
+    previewAvailable: @escaping @Sendable () async -> Bool = { await PrereleaseBuild.detect() }
   ) {
     self.makeEnvironment = makeEnvironment
     self.entitlementReader = entitlementReader
+    self.previewAvailable = previewAvailable
   }
 
   /// Passing an empty `changedTypes` collects everything since the checkpoint.
@@ -26,6 +29,7 @@ public struct FinanceKitSyncRunner: Sendable {
   public func run(
     changedTypes: Set<FinanceKitBackgroundDataType>
   ) async throws -> FinanceKitSyncOutcome {
+    guard await previewAvailable() else { return .notConfigured }
     let environment = try makeEnvironment()
     let revocationStore = FinanceKitPublisherRevocationStore(
       fileURL: environment.revocationURL

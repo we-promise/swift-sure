@@ -223,7 +223,7 @@ private actor FinanceKitPublisherLifecycleFake: FinanceKitPublisherLifecycleHand
   private nonisolated let blockingCalls = FinanceKitBlockingCallCounter()
   private var disconnectCalls = 0
 
-  func install(configuration: FinanceKitPublisherConfiguration, credential: String) async throws { }
+  func install(configuration: FinanceKitPublisherConfiguration, credential: String, approval: FinanceKitSharingApproval) async throws { }
   nonisolated func blockBackgroundDelivery() { blockingCalls.increment() }
   func configuredConnectionID() async -> UUID? { nil }
   func renewCredential() async throws { }

@@ -194,13 +194,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Includes Apple Wallet sync."
+            "value": "See Apple Wallet alongside Sure."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Incluye sincronización con Wallet."
+            "value": "Consulta Apple Wallet junto a Sure."
           }
         }
       }
