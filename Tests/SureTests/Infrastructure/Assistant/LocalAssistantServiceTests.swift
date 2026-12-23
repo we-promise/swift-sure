@@ -114,7 +114,7 @@ private struct UnusedLocalAssistantFinanceDataClient: FinanceDataClient {
     throw UnusedLocalAssistantClientError.unexpectedCall
   }
 
-  func fetchBudgetCategories() async throws -> [BudgetCategory] {
+  func fetchBudget() async throws -> BudgetSnapshot {
     throw UnusedLocalAssistantClientError.unexpectedCall
   }
 

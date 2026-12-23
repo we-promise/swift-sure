@@ -119,10 +119,9 @@ struct SureAPIClient {
       .sorted { $0.date > $1.date }
   }
 
-  func fetchBudgetCategories() async throws -> [BudgetCategory] {
-    try await BudgetsAPIClient(transport: transport)
-      .fetchCurrentBudgetCategories()
-      .map(BudgetPresentationMapping.category)
+  func fetchBudget() async throws -> BudgetSnapshot {
+    let budget = try await BudgetsAPIClient(transport: transport).fetchCurrentBudget()
+    return BudgetSnapshot(categories: budget.categories.map(BudgetPresentationMapping.category), overview: budget.overview)
   }
 
   func acknowledgeInsight(id: UUID, requiredServerURL: URL?) async throws {
@@ -280,8 +279,8 @@ extension SureAPIClient: InvestmentsClient {
   }
 }
 
-// Bill edits, rules and the budget overview. Kept in one block of their own.
-extension SureAPIClient: RulesClient, BudgetOverviewClient {
+// Bill edits and rules.
+extension SureAPIClient: RulesClient {
   func updateBill(id: UUID, _ changes: BillChanges) async throws -> Bill {
     try await RecurringTransactionsAPIClient(transport: transport).update(id: id, changes)
   }
@@ -304,9 +303,5 @@ extension SureAPIClient: RulesClient, BudgetOverviewClient {
 
   func fetchRuleNames() async throws -> [UUID: String] {
     try await RuleNamesAPIClient(transport: transport).fetchAll()
-  }
-
-  func fetchBudgetOverview() async throws -> BudgetOverview? {
-    try await BudgetsAPIClient(transport: transport).fetchCurrentBudgetOverview()
   }
 }

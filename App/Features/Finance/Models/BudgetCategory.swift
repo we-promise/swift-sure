@@ -6,6 +6,9 @@ struct BudgetCategory: Identifiable {
   var symbol: String
   var spent: Money
   var limit: Money
+  /// Older downloads contain only flat category rows.
+  var budgetID: UUID?
+  var inheritsParentBudget = false
 
   var progress: Double {
     guard spent.currency == limit.currency,

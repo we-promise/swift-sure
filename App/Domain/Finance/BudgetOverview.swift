@@ -5,6 +5,9 @@ import Foundation
 /// send is nil.
 struct BudgetOverview: Equatable, Sendable {
   var budgetID: UUID
+  var startDate: LocalDate
+  var endDate: LocalDate
+  var currency: CurrencyCode
   var expectedIncome: Money?
   var actualIncome: Money?
   /// The spending budget set for the month, which may be more than the
@@ -15,9 +18,11 @@ struct BudgetOverview: Equatable, Sendable {
   /// What is left of the month's budget once every category has its share.
   /// Negative when the categories were given more than the budget.
   var availableToAllocate: Money?
+  /// What the entire budget can still spend. Negative means over budget.
+  var availableToSpend: Money?
 
   var isEmpty: Bool {
     expectedIncome == nil && actualIncome == nil && budgetedSpending == nil
-      && actualSpending == nil && availableToAllocate == nil
+      && actualSpending == nil && availableToAllocate == nil && availableToSpend == nil
   }
 }

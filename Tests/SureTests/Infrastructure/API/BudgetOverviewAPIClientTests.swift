@@ -32,12 +32,14 @@ struct BudgetOverviewAPIClientTests {
     let stub = HTTPDataTransportStub([
       try .http(fixture: "budgets-page-1"),
       try .http(fixture: "budgets-page-2"),
+      try .http(fixture: "budget-categories-empty"),
       try .http(json: detailJSON(figures: allFigures))
     ])
-    let overview = try #require(try await client(stub).fetchCurrentBudgetOverview())
+    let overview = try #require(try await client(stub).fetchCurrentBudget().overview)
     let usd = try #require(CurrencyCode("USD"))
 
     #expect(overview.budgetID == budgetID)
+    #expect(overview.availableToSpend == Money(minorUnits: 38_755, currency: usd))
     #expect(overview.expectedIncome == Money(minorUnits: 240_000, currency: usd))
     #expect(overview.actualIncome == Money(minorUnits: 215_000, currency: usd))
     #expect(overview.budgetedSpending == Money(minorUnits: 120_000, currency: usd))
@@ -46,10 +48,10 @@ struct BudgetOverviewAPIClientTests {
 
     let requests = await stub.requests()
     #expect(requests.map { $0.url?.path } == [
-      "/api/v1/budgets", "/api/v1/budgets", "/api/v1/budgets/\(budgetID.uuidString.lowercased())"
+      "/api/v1/budgets", "/api/v1/budgets", "/api/v1/budget_categories", "/api/v1/budgets/\(budgetID.uuidString.lowercased())"
     ])
     #expect(requests.allSatisfy { $0.httpMethod == "GET" })
-    #expect(requests[2].url?.query == nil)
+    #expect(requests[3].url?.query == nil)
   }
 
   @Test("Figures Sure leaves out stay unknown instead of becoming zero")
@@ -57,9 +59,10 @@ struct BudgetOverviewAPIClientTests {
     let stub = HTTPDataTransportStub([
       try .http(fixture: "budgets-page-1"),
       try .http(fixture: "budgets-page-2"),
+      try .http(fixture: "budget-categories-empty"),
       try .http(json: detailJSON(figures: #""expected_income":null,"expected_income_cents":null,"#))
     ])
-    let overview = try #require(try await client(stub).fetchCurrentBudgetOverview())
+    let overview = try #require(try await client(stub).fetchCurrentBudget().overview)
     #expect(overview.isEmpty)
   }
 
@@ -67,7 +70,7 @@ struct BudgetOverviewAPIClientTests {
         arguments: ["budgets-empty", "budgets-no-current"])
   func noCurrentBudget(fixture: String) async throws {
     let stub = HTTPDataTransportStub([try .http(fixture: fixture)])
-    #expect(try await client(stub).fetchCurrentBudgetOverview() == nil)
+    #expect(try await client(stub).fetchCurrentBudget().overview == nil)
     #expect(await stub.requests().count == 1)
   }
 
@@ -76,31 +79,37 @@ struct BudgetOverviewAPIClientTests {
     for json in [
       detailJSON(id: "00000000-0000-4000-8000-000000000699", figures: allFigures),
       detailJSON(currency: "EUR", figures: allFigures),
+      detailJSON(figures: allFigures).replacingOccurrences(of: "2026-08-01", with: "2026-07-21"),
+      detailJSON(figures: allFigures).replacingOccurrences(of: "2026-08-31", with: "2026-09-20"),
+      detailJSON(figures: allFigures).replacingOccurrences(of: "true", with: "false"),
+      detailJSON(figures: allFigures).replacingOccurrences(of: "38755", with: "-9223372036854775808"),
       #"{"currency":"USD"}"#
     ] {
       let stub = HTTPDataTransportStub([
         try .http(fixture: "budgets-page-1"),
         try .http(fixture: "budgets-page-2"),
+        try .http(fixture: "budget-categories-empty"),
         try .http(json: json)
       ])
-      await #expect(throws: (any Error).self) { _ = try await client(stub).fetchCurrentBudgetOverview() }
+      await #expect(throws: (any Error).self) { _ = try await client(stub).fetchCurrentBudget().overview }
     }
   }
 
   @Test("Two current budgets, a budget that has gone and a key without scope each fail as themselves")
   func failures() async throws {
     let twoCurrent = HTTPDataTransportStub([try .http(fixture: "budgets-multiple-current")])
-    await #expect(throws: SureAPIError.decoding) { _ = try await client(twoCurrent).fetchCurrentBudgetOverview() }
+    await #expect(throws: SureAPIError.decoding) { _ = try await client(twoCurrent).fetchCurrentBudget().overview }
 
     let gone = HTTPDataTransportStub([
       try .http(fixture: "budgets-page-1"),
       try .http(fixture: "budgets-page-2"),
+      try .http(fixture: "budget-categories-empty"),
       try .http(json: #"{"error":"not_found"}"#, status: 404)
     ])
-    await #expect(throws: SureAPIError.notFound) { _ = try await client(gone).fetchCurrentBudgetOverview() }
+    await #expect(throws: SureAPIError.notFound) { _ = try await client(gone).fetchCurrentBudget().overview }
 
     let readOnly = HTTPDataTransportStub([try .http(fixture: "error-insufficient-scope", status: 403)])
-    await #expect(throws: SureAPIError.forbidden) { _ = try await client(readOnly).fetchCurrentBudgetOverview() }
+    await #expect(throws: SureAPIError.forbidden) { _ = try await client(readOnly).fetchCurrentBudget().overview }
   }
 
   private func client(_ stub: HTTPDataTransportStub) -> BudgetsAPIClient {

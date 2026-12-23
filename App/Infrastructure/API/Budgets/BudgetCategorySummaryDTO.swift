@@ -4,6 +4,7 @@ struct BudgetCategorySummaryDTO: Decodable {
   var id: UUID
   var budgetID: UUID
   var currency: String
+  var inheritsParentBudget: Bool
   var category: CategoryDTO
 
   struct CategoryDTO: Decodable {
@@ -15,6 +16,7 @@ struct BudgetCategorySummaryDTO: Decodable {
     case id
     case budgetID = "budget_id"
     case currency
+    case inheritsParentBudget = "inherits_parent_budget"
     case category
   }
 }

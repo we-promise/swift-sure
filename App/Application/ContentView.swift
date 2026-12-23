@@ -22,7 +22,6 @@ struct ContentView: View {
   var bankConnections: BankConnectionsStore? = nil
   var investments: InvestmentsStore? = nil
   var rules: RulesStore? = nil
-  var budgetOverview: BudgetOverviewStore? = nil
   var accountValues: AccountValuesStoreFactory? = nil
   var syncHistory: SyncStatusStore? = nil
   var tags: TagsStore? = nil
@@ -166,7 +165,6 @@ struct ContentView: View {
       .environment(\.billsStore, connection.connectedServerURL == nil ? nil : bills)
       .environment(\.investmentsStore, connection.connectedServerURL == nil ? nil : investments)
       .environment(\.rulesStore, connection.connectedServerURL == nil ? nil : rules)
-      .environment(\.budgetOverviewStore, connection.connectedServerURL == nil ? nil : budgetOverview)
       .environment(\.accountValues, connection.connectedServerURL == nil ? nil : accountValues)
       .environment(\.syncStatus, connection.connectedServerURL == nil ? nil : syncHistory)
       .environment(\.tagsStore, connection.connectedServerURL == nil ? nil : tags)
@@ -177,7 +175,6 @@ struct ContentView: View {
         bankConnections?.reset()
         investments?.reset()
         rules?.reset()
-        budgetOverview?.reset()
         syncHistory?.reset()
         tags?.reset()
         transfers?.reset()

@@ -2,44 +2,39 @@ import Foundation
 import Testing
 @testable import Sure
 
-@Suite("Budget totals")
+@Suite("Whole-budget totals")
 struct BudgetTotalsTests {
   private let usd = CurrencyCode("USD")!
 
-  private func category(spent: Int64, limit: Int64, currency: CurrencyCode? = nil) -> BudgetCategory {
-    BudgetCategory(
-      id: UUID(), name: "Category", symbol: "cart",
-      spent: Money(minorUnits: spent, currency: currency ?? usd),
-      limit: Money(minorUnits: limit, currency: currency ?? usd)
+  private func overview() throws -> BudgetOverview {
+    BudgetOverview(
+      budgetID: UUID(uuidString: "00000000-0000-4000-8000-000000000602")!,
+      startDate: try LocalDate(year: 2026, month: 8, day: 1),
+      endDate: try LocalDate(year: 2026, month: 8, day: 31), currency: usd,
+      budgetedSpending: Money(minorUnits: 50_000, currency: usd),
+      actualSpending: Money(minorUnits: 10_000, currency: usd),
+      availableToSpend: Money(minorUnits: 40_000, currency: usd)
     )
   }
 
-  @Test("Categories add up to one spent and one limit")
-  func sums() throws {
-    let totals = try #require(BudgetTotals(categories: [
-      category(spent: 12_500, limit: 50_000),
-      category(spent: 2_500, limit: 10_000)
-    ]))
-
-    #expect(totals.spent == Money(minorUnits: 15_000, currency: usd))
-    #expect(totals.limit == Money(minorUnits: 60_000, currency: usd))
-    #expect(totals.remaining == Money(minorUnits: 45_000, currency: usd))
+  @Test("The signed balance comes directly from the detail", arguments: [Int64(-1), 0, 40_000])
+  func balance(_ amount: Int64) throws {
+    var detail = try overview()
+    detail.availableToSpend = Money(minorUnits: amount, currency: usd)
+    let totals = try #require(BudgetTotals(detail))
+    #expect(totals.remaining.minorUnits == amount)
+    #expect(totals.spent == detail.actualSpending)
+    #expect(totals.limit == detail.budgetedSpending)
   }
 
-  @Test("Spending past the limit leaves a negative remainder")
-  func overBudget() throws {
-    let totals = try #require(BudgetTotals(categories: [category(spent: 70_000, limit: 50_000)]))
-
-    #expect(totals.remaining == Money(minorUnits: -20_000, currency: usd))
-  }
-
-  @Test("Mixed currencies have no total")
-  func mixedCurrencies() {
-    let totals = BudgetTotals(categories: [
-      category(spent: 100, limit: 500),
-      category(spent: 100, limit: 500, currency: CurrencyCode("EUR")!)
-    ])
-
-    #expect(totals == nil)
+  @Test("Incomplete or mixed figures have no headline")
+  func incomplete() throws {
+    for key in [\BudgetOverview.availableToSpend, \.budgetedSpending, \.actualSpending] {
+      var detail = try overview()
+      detail[keyPath: key] = nil
+      #expect(BudgetTotals(detail) == nil)
+      detail[keyPath: key] = Money(minorUnits: 1, currency: CurrencyCode("EUR")!)
+      #expect(BudgetTotals(detail) == nil)
+    }
   }
 }

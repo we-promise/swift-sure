@@ -16,7 +16,6 @@ struct FinanceAssembly {
   let bankConnections: BankConnectionsStore
   let investments: InvestmentsStore
   let rules: RulesStore
-  let budgetOverview: BudgetOverviewStore
   let accountValues: AccountValuesStoreFactory
   let syncStatus: SyncStatusStore
   let accountManagement: AccountManagementStore
@@ -120,7 +119,6 @@ struct FinanceAssembly {
       // Balances follow trades.
       didChange: { Task { await financeData.refresh() } })
     rules = RulesStore(client: repository, accounts: { financeData.accounts })
-    budgetOverview = BudgetOverviewStore(client: repository)
     accountValues = AccountValuesStoreFactory(client: repository, calendar: .autoupdatingCurrent, now: { .now },
       accounts: { financeData.accounts },
       // A recorded value moves the account's balance and net worth.

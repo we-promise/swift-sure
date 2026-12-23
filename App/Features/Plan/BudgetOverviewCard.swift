@@ -53,8 +53,3 @@ struct BudgetOverviewCard: View {
     return rows
   }
 }
-
-extension EnvironmentValues {
-  /// Nil while no Sure server is connected: the budget is Sure's.
-  @Entry var budgetOverviewStore: BudgetOverviewStore? = nil
-}

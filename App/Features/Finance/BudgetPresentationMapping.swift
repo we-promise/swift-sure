@@ -5,7 +5,9 @@ enum BudgetPresentationMapping {
       name: record.name,
       symbol: FinancePresentationMapping.symbol(for: record.name, kind: .expense),
       spent: record.spent,
-      limit: record.limit
+      limit: record.limit,
+      budgetID: record.budgetID,
+      inheritsParentBudget: record.inheritsParentBudget
     )
   }
 }

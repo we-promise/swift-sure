@@ -1,19 +1,16 @@
-import Foundation
-
-/// What a budget's categories add up to. Nil when they use more than one
-/// currency, where a single total would be wrong.
+/// Whole-budget figures from one Sure detail. A parent includes its children,
+/// and inherited limits and category rollover are not additional funding.
 struct BudgetTotals: Equatable {
-  var spent: Money
-  var limit: Money
+  let spent: Money
+  let limit: Money
+  let remaining: Money
 
-  init?(categories: [BudgetCategory]) {
-    guard let spent = MoneyBreakdown(aggregating: categories.map(\.spent)).singleAmount,
-          let limit = MoneyBreakdown(aggregating: categories.map(\.limit)).singleAmount,
-          spent.currency == limit.currency else { return nil }
+  init?(_ overview: BudgetOverview) {
+    guard let spent = overview.actualSpending, let limit = overview.budgetedSpending,
+          let remaining = overview.availableToSpend, remaining.magnitude != nil,
+          [spent, limit, remaining].allSatisfy({ $0.currency == overview.currency }) else { return nil }
     self.spent = spent
     self.limit = limit
+    self.remaining = remaining
   }
-
-  /// The limit less what was spent: negative once the budget is passed.
-  var remaining: Money? { limit.subtracting(spent) }
 }

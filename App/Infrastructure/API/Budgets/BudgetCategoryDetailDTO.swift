@@ -4,6 +4,7 @@ struct BudgetCategoryDetailDTO: Decodable {
   var id: UUID
   var budgetID: UUID
   var currency: String
+  var inheritsParentBudget: Bool
   var displayBudgetedSpending: String
   var displayBudgetedSpendingCents: Int64
   var actualSpending: String
@@ -23,6 +24,7 @@ struct BudgetCategoryDetailDTO: Decodable {
           budgetID == summary.budgetID,
           budgetID == budget.id,
           category.id == summary.category.id,
+          inheritsParentBudget == summary.inheritsParentBudget,
           currency == summary.currency,
           currency == budget.currency,
           let currencyCode = CurrencyCode(currency),
@@ -47,7 +49,8 @@ struct BudgetCategoryDetailDTO: Decodable {
       categoryID: category.id,
       name: category.name,
       spent: Money(minorUnits: spentMinorUnits, currency: currencyCode),
-      limit: Money(minorUnits: limitMinorUnits, currency: currencyCode)
+      limit: Money(minorUnits: limitMinorUnits, currency: currencyCode),
+      inheritsParentBudget: inheritsParentBudget
     )
   }
 
@@ -55,6 +58,7 @@ struct BudgetCategoryDetailDTO: Decodable {
     case id
     case budgetID = "budget_id"
     case currency
+    case inheritsParentBudget = "inherits_parent_budget"
     case displayBudgetedSpending = "display_budgeted_spending"
     case displayBudgetedSpendingCents = "display_budgeted_spending_cents"
     case actualSpending = "actual_spending"
