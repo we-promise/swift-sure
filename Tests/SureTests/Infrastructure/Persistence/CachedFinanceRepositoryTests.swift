@@ -228,4 +228,105 @@ struct CachedFinanceRepositoryTests {
     }
     func cleanup() { try? FileManager.default.removeItem(at: directory) }
   }
+
+  @Test("A late period cannot replace a newer budget on disk or after an offline relaunch")
+  func budgetPeriod() async throws {
+    let harness = Harness()
+    defer { harness.cleanup() }
+    let prior = try budget(month: 2)
+    let latest = try budget(month: 3)
+    let barrier = ReadBarrier<BudgetSnapshot>()
+    harness.client.budgetOperation = { await barrier.wait() }
+    let slow = Task { try await harness.repository.fetchBudget() }
+    await barrier.started()
+    harness.client.budgetOperation = { latest }
+    _ = try await harness.repository.fetchBudget()
+    await barrier.finish(prior)
+    await #expect(throws: DataFailure.cancelled) { _ = try await slow.value }
+
+    harness.gate.update(expiration: nil)
+    let repository = CachedFinanceRepository(
+      base: harness.client, history: harness.client, summaries: harness.client,
+      cache: ServerReadCache(directory: harness.directory), gate: harness.gate,
+      identity: { (harness.server, harness.connection.id) }, now: { testReadDate }
+    )
+    let restored = try #require(await repository.cachedSnapshot()?.budget)
+    #expect(restored.overview == latest.overview)
+    #expect(restored.categories.first?.budgetID == latest.overview?.budgetID)
+    #expect(restored.categories.first?.inheritsParentBudget == true)
+    let offline = try await repository.fetchBudget()
+    #expect(offline.overview == latest.overview)
+    #expect(offline.categories.first?.spent == latest.categories.first?.spent)
+    #expect(await repository.readMetadata(for: "budgets")?.source == .cache)
+    harness.connection.id = "another"
+    #expect(await repository.cachedSnapshot() == nil)
+  }
+
+  @Test("Old flat downloads have no inferred total and mixed snapshots are refused")
+  func flatBudget() throws {
+    let codec = FinanceDataSnapshotCodec()
+    let old = """
+    {"serverURL":"https://sure.example","connectionIdentity":"fixture","accounts":[],"transactions":[],
+     "insights":[],"budgets":[{"id":"00000000-0000-4000-8000-000000000611","name":"Food","symbol":"cart",
+      "spent":{"minorUnits":10000,"currency":"USD"},"limit":{"minorUnits":50000,"currency":"USD"}}]}
+    """
+    var snapshot = try codec.decode(Data(old.utf8))
+    #expect(snapshot.budget.categories.first?.name == "Food")
+    #expect(snapshot.budget.overview == nil)
+    snapshot.budget = try budget(month: 2)
+    snapshot.budgetOverview = try budget(month: 3).overview
+    let mixed = try codec.encode(snapshot)
+    #expect(throws: FinanceDataSnapshotCodingError.malformedPayload) { _ = try codec.decode(mixed) }
+  }
+
+  @Test("Plan refresh replaces the whole period, retains it on failure and clears it on disconnect")
+  func budgetRefresh() async throws {
+    let harness = Harness()
+    defer { harness.cleanup() }
+    let store = FinanceDataStore(connection: harness.connection, client: harness.repository,
+      calendar: testReadCalendar, now: { testReadDate }, syncInsights: { _ in })
+    let prior = try budget(month: 2)
+    let latest = try budget(month: 3)
+    harness.client.budgetOperation = { prior }
+    await store.refresh()
+    #expect(store.budget.overview == prior.overview)
+    harness.client.budgetFailure = SureAPIError.decoding
+    await store.refreshBudget()
+    #expect(store.budget.overview == prior.overview)
+    #expect(store.budgetError != nil)
+    harness.client.budgetFailure = nil
+    harness.client.budgetOperation = { latest }
+    await store.refreshBudget()
+    #expect(store.budget.overview == latest.overview)
+    #expect(store.budgets.first?.budgetID == latest.overview?.budgetID)
+    harness.client.budgetOperation = { BudgetSnapshot() }
+    await store.refreshBudget()
+    #expect(store.budget.isEmpty)
+    #expect(await harness.makeRepository().cachedSnapshot()?.budget.isEmpty == true)
+    let barrier = ReadBarrier<BudgetSnapshot>()
+    harness.client.budgetOperation = { await barrier.wait() }
+    let task = Task { await store.refreshBudget() }
+    await barrier.started()
+    store.disconnect()
+    harness.connection.id = "replacement"
+    await barrier.finish(prior)
+    await task.value
+    #expect(store.budget.isEmpty)
+    #expect(await harness.repository.cachedSnapshot() == nil)
+  }
+
+  private func budget(month: Int) throws -> BudgetSnapshot {
+    let id = try #require(UUID(uuidString: "00000000-0000-4000-8000-00000000060\(month)"))
+    let usd = try #require(CurrencyCode("USD"))
+    let spent = Money(minorUnits: Int64(month * 1_000), currency: usd)
+    let limit = Money(minorUnits: 50_000, currency: usd)
+    let overview = BudgetOverview(
+      budgetID: id, startDate: try LocalDate(year: 2024, month: month, day: 21),
+      endDate: try LocalDate(year: 2024, month: month + 1, day: 20), currency: usd,
+      budgetedSpending: limit, actualSpending: spent, availableToSpend: limit.subtracting(spent)
+    )
+    let row = BudgetCategory(id: testReadAccount.id, name: "Groceries", symbol: "cart",
+      spent: spent, limit: limit, budgetID: id, inheritsParentBudget: true)
+    return BudgetSnapshot(categories: [row], overview: overview)
+  }
 }

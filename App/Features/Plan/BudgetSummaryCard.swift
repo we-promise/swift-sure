@@ -2,12 +2,12 @@ import SwiftUI
 
 /// The whole month: what is left of the budget, or how far over it is.
 struct BudgetSummaryCard: View {
-  var totals: BudgetTotals?
+  var totals: BudgetTotals
 
   var body: some View {
     VStack(alignment: .leading, spacing: 16) {
-      if let totals, let remaining = totals.remaining, let size = remaining.magnitude {
-        let isOver = remaining.minorUnits < 0
+      if let size = totals.remaining.magnitude {
+        let isOver = totals.remaining.minorUnits < 0
         VStack(alignment: .leading, spacing: 4) {
           Text(isOver ? "Over budget by" : "Left to spend")
             .font(SureTheme.small)
@@ -26,10 +26,6 @@ struct BudgetSummaryCard: View {
           value: BudgetCategoryRow.coordinate(totals.spent),
           limit: BudgetCategoryRow.coordinate(totals.limit)
         )
-      } else {
-        Text("Categories use more than one currency, so there is no total for the month.")
-          .font(SureTheme.small)
-          .foregroundStyle(SureTheme.muted)
       }
     }
     .frame(maxWidth: .infinity, alignment: .leading)

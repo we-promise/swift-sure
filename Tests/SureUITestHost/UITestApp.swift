@@ -39,7 +39,7 @@ struct UITestApp: App {
     client.holdsInsightDismissal = scenario.contains("pending")
     client.showInsights = scenario.hasPrefix("insight-dismissal")
     client.showsActivity = scenario.hasPrefix("activity")
-    client.showsFinances = scenario.hasPrefix("home") || scenario == "plan" || scenario.hasPrefix("more")
+    client.showsFinances = scenario.hasPrefix("home") || (scenario.hasPrefix("plan") && scenario != "plan-setup") || scenario.hasPrefix("more")
     if scenario == "smoke" {
       client.showsFinances = true
       client.showsActivity = true
@@ -168,11 +168,11 @@ struct UITestApp: App {
           }
           Tab("Chat", systemImage: "bubble.left.and.bubble.right") { Text("Chat fixture") }
         }
-      } else if scenario.hasPrefix("home") || scenario == "plan" || scenario.hasPrefix("more") {
+      } else if scenario.hasPrefix("home") || scenario.hasPrefix("plan") || scenario.hasPrefix("more") {
         let accounts = AccountsView(data: finance,
           hasSyncAccess: connection.isConfigured, appleCardConnection: wallet,
           transactionHistoryStoreFactory: factory, localTransactionHistoryStoreFactory: factory)
-        TabView(selection: .constant(scenario == "plan" ? AppSection.plan : scenario.hasPrefix("more") ? .more : .home)) {
+        TabView(selection: .constant(scenario.hasPrefix("plan") ? AppSection.plan : scenario.hasPrefix("more") ? .more : .home)) {
           Tab("Home", systemImage: "house", value: AppSection.home) {
             OverviewView(data: finance, hasSyncAccess: connection.isConfigured, spendingComparison: comparison,
               refreshWalletAccess: {}, notificationManager: FixtureInsightNotifications(),
@@ -521,9 +521,9 @@ private final class FixtureClient: FinanceDataClient, TransactionHistoryClient, 
     }
     return showsActivity ? FixtureActivity.transactions : []
   }
-  func fetchBudgetCategories() async throws -> [BudgetCategory] {
+  func fetchBudget() async throws -> BudgetSnapshot {
     try await waitForRead()
-    return showsFinances ? FixtureFinances.budget : []
+    return showsFinances ? FixtureFinances.plan(scenario: layoutScenario) : BudgetSnapshot()
   }
   var showInsights = false
   var insightDismissalFailure = false

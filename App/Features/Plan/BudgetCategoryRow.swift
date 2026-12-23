@@ -29,7 +29,9 @@ struct BudgetCategoryRow: View {
         // Without this the bar below takes height from the line and the
         // amount is drawn scaled down.
         .fixedSize(horizontal: false, vertical: true)
-        PaceBar(value: Self.coordinate(category.spent), limit: Self.coordinate(category.limit))
+        if !category.inheritsParentBudget {
+          PaceBar(value: Self.coordinate(category.spent), limit: Self.coordinate(category.limit))
+        }
         Text(caption)
           .font(SureTheme.small)
           .foregroundStyle(isOver ? SureTheme.negative : SureTheme.muted)
@@ -40,12 +42,15 @@ struct BudgetCategoryRow: View {
   }
 
   private var isOver: Bool {
-    (category.available?.minorUnits ?? 0) < 0
+    !category.inheritsParentBudget && (category.available?.minorUnits ?? 0) < 0
   }
 
   /// "$120.00 left of $400.00", or how far over the limit the category is.
   private var caption: String {
     let limit = FinanceFormatters.currency(category.limit)
+    if category.inheritsParentBudget {
+      return String(localized: "Shares the parent budget of \(limit)")
+    }
     guard let available = category.available, let size = available.magnitude else {
       return String(localized: "Budget \(limit)")
     }

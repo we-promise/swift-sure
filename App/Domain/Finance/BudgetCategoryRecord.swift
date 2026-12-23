@@ -7,4 +7,5 @@ struct BudgetCategoryRecord: Equatable, Sendable {
   var name: String
   var spent: Money
   var limit: Money
+  var inheritsParentBudget: Bool
 }

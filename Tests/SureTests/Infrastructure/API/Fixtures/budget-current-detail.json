@@ -1,0 +1,22 @@
+{
+  "id": "00000000-0000-4000-8000-000000000602",
+  "start_date": "2026-08-01",
+  "end_date": "2026-08-31",
+  "name": "August 2026",
+  "currency": "USD",
+  "initialized": true,
+  "current": true,
+  "budgeted_spending": "$1,200.00",
+  "budgeted_spending_cents": 120000,
+  "expected_income": "$2,400.00",
+  "expected_income_cents": 240000,
+  "allocated_spending": "$1,200.00",
+  "allocated_spending_cents": 120000,
+  "created_at": "2026-07-20T10:00:00Z",
+  "updated_at": "2026-08-28T18:00:00Z",
+  "owner": null,
+  "actual_spending": "$812.45",
+  "actual_spending_cents": 81245,
+  "available_to_spend": "$387.55",
+  "available_to_spend_cents": 38755
+}

@@ -25,7 +25,7 @@ struct FinanceDataStoreTests {
   @Test("A suspended budget does not delay accounts")
   func independentPublication() async {
     let client = FinanceReadFake()
-    let barrier = ReadBarrier<[BudgetCategory]>()
+    let barrier = ReadBarrier<BudgetSnapshot>()
     client.budgetOperation = { await barrier.wait() }
     let store = makeStore(client)
     let task = Task { await store.refresh() }
@@ -34,7 +34,7 @@ struct FinanceDataStoreTests {
     #expect(store.state == .loaded)
     #expect(store.budgetsResource.isLoading)
     #expect(store.accountsResource.metadata?.fetchedAt == testReadDate)
-    await barrier.finish([])
+    await barrier.finish(BudgetSnapshot())
     await task.value
   }
 

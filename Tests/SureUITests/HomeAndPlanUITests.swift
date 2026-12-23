@@ -250,6 +250,35 @@ final class HomeAndPlanUITests: XCTestCase {
     XCTAssertTrue(app.staticTexts["Groceries, $312.40, $287.60 left of $600.00"].exists)
   }
 
+  func testPlanCountsASharedLimitOnce() throws {
+    let app = launch("plan-inherited")
+    let headline = app.staticTexts["Left to spend, $400.00, $100.00 spent of $500.00"]
+    XCTAssertTrue(headline.waitForExistence(timeout: 10))
+    XCTAssertTrue(app.staticTexts["Food, $100.00, $400.00 left of $500.00"].exists)
+    XCTAssertTrue(app.staticTexts["Groceries, $100.00, Shares the parent budget of $500.00"].exists)
+    try app.performAccessibilityAudit(for: [.sufficientElementDescription, .textClipped])
+    let shot = XCTAttachment(screenshot: app.screenshot())
+    shot.name = "Food and Groceries share one budget"
+    shot.lifetime = .keepAlways
+    add(shot)
+  }
+
+  func testPlanUsesTheSignedBalanceAndOmitsUnavailableTotals() {
+    for (scenario, label) in [
+      ("plan-zero", "Left to spend, $0.00, $1,000.00 spent of $1,000.00"),
+      ("plan-over", "Over budget by, $25.00, $1,025.00 spent of $1,000.00")
+    ] {
+      let app = launch(scenario)
+      XCTAssertTrue(app.staticTexts[label].waitForExistence(timeout: 10))
+      app.terminate()
+    }
+    let app = launch("plan-legacy")
+    XCTAssertTrue(app.staticTexts["By category"].waitForExistence(timeout: 10))
+    XCTAssertFalse(app.staticTexts.matching(
+      NSPredicate(format: "label CONTAINS 'Left to spend' OR label CONTAINS 'Over budget by'")
+    ).firstMatch.exists)
+  }
+
   func testPlanWithoutAServerOffersToSetOneUp() {
     let app = launch("plan-setup")
 

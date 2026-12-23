@@ -421,16 +421,19 @@ nothing is shown ahead of the server's answer.
   the three that cannot be read is left out and the rule is worded without
   that name; this is the one deliberate degraded read here, and
   `RulesAPIClientTests` covers it.
-- **Budget overview.** The Plan tab already reads each category through
-  `/api/v1/budget_categories/{id}` (see above). What it lacked is on
-  `GET /api/v1/budgets/{id}`: `expected_income_cents`, `actual_income_cents`,
-  `budgeted_spending_cents`, `actual_spending_cents` and
-  `available_to_allocate_cents`. None is required by the description, so each
-  is optional and a missing one is left off the card, not shown as zero.
-  Values keep the server's sign; a negative amount left to allocate is worded
-  as categories having been given more than the budget. `rolled_over_amount`
-  and `available_to_spend` on a budget category are not shown: they would
-  change the cached budget record for a detail the category rows do not need.
+- **Budget overview.** For the same budget selected above, Plan reads
+  `GET /api/v1/budgets/{id}` and validates the ID, current flag, start and
+  end dates and currency before publishing the rows. The headline uses the
+  signed `available_to_spend_cents` with `actual_spending_cents` and
+  `budgeted_spending_cents`. Missing any of these hides the headline.
+  Whole month shows the available income, spending and allocation fields
+  independently. A negative `available_to_allocate_cents` means categories
+  were given more than the budget.
+  Category details and summaries agree on `inherits_parent_budget`.
+  Inherited limits are labeled as shared. Parent spending includes children,
+  and spending outside categories, reserves and rollover can separate the
+  monthly figures from the rows. Category amounts are never summed to
+  reconstruct a whole-budget figure.
   The description has no budget writes and the app adds none.
 
 ## Account values and sync status

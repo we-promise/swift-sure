@@ -54,6 +54,34 @@ enum FixtureFinances {
       ])
   }()
 
+  static func plan(scenario: String) -> BudgetSnapshot {
+    if scenario == "plan-legacy" { return BudgetSnapshot(categories: budget) }
+    let id = UUID(uuidString: "00000000-0000-4000-8000-000000000602")!
+    let inherited = scenario == "plan-inherited"
+    var rows = budget
+    if inherited {
+      rows = [category(5, "Food", "fork.knife", spent: 10_000, limit: 50_000),
+              category(6, "Groceries", "cart", spent: 10_000, limit: 50_000)]
+      rows[1].inheritsParentBudget = true
+    }
+    for index in rows.indices { rows[index].budgetID = id }
+    let left: Int64 = switch scenario {
+    case "plan-inherited": 40_000
+    case "plan-over": -2_500
+    case "plan-zero": 0
+    default: 28_683
+    }
+    let total: Int64 = inherited ? 50_000 : 100_000
+    let overview = BudgetOverview(
+      budgetID: id, startDate: try! LocalDate(year: 2024, month: 2, day: 1),
+      endDate: try! LocalDate(year: 2024, month: 2, day: 29), currency: usd,
+      budgetedSpending: Money(minorUnits: total, currency: usd),
+      actualSpending: Money(minorUnits: total - left, currency: usd),
+      availableToSpend: Money(minorUnits: left, currency: usd)
+    )
+    return BudgetSnapshot(categories: rows, overview: overview)
+  }
+
   /// One category under, one close to and one over its limit.
   static let budget: [BudgetCategory] = [
     category(1, "Groceries", "cart", spent: 31_240, limit: 60_000),

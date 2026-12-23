@@ -40,6 +40,7 @@ private struct SnapshotPayload: Codable {
   var accounts: [AccountPayload]
   var transactions: [TransactionPayload]
   var budgets: [BudgetPayload]
+  var budgetOverview: BudgetOverviewPayload?
   var insights: [InsightPayload]
   var lastUpdated: Date?
 
@@ -50,18 +51,21 @@ private struct SnapshotPayload: Codable {
     accounts = snapshot.accounts.map(AccountPayload.init)
     transactions = snapshot.transactions.map(TransactionPayload.init)
     budgets = snapshot.budgets.map(BudgetPayload.init)
+    budgetOverview = snapshot.budgetOverview.map(BudgetOverviewPayload.init)
     insights = snapshot.insights.map(InsightPayload.init)
     lastUpdated = snapshot.lastUpdated
   }
 
   func snapshot() throws -> FinanceDataSnapshot {
-    FinanceDataSnapshot(
+    let rows = try budgets.map { try $0.budget() }
+    return FinanceDataSnapshot(
       serverURL: serverURL,
       connectionIdentity: connectionIdentity,
       balanceSheet: try balanceSheet?.record(),
       accounts: try accounts.map { try $0.account() },
       transactions: try transactions.map { try $0.transaction() },
-      budgets: try budgets.map { try $0.budget() },
+      budgets: rows,
+      budgetOverview: try budgetOverview?.overview(matching: rows),
       insights: insights.map { $0.insight() },
       lastUpdated: lastUpdated
     )
@@ -268,7 +272,50 @@ private struct TransactionPayload: Codable {
   }
 }
 
+private struct BudgetOverviewPayload: Codable {
+  var id: UUID
+  var start: LocalDate
+  var end: LocalDate
+  var currency: String
+  var expectedIncome: Int64?
+  var actualIncome: Int64?
+  var budgetedSpending: Int64?
+  var actualSpending: Int64?
+  var availableToAllocate: Int64?
+  var availableToSpend: Int64?
+
+  init(_ overview: BudgetOverview) {
+    id = overview.budgetID
+    start = overview.startDate
+    end = overview.endDate
+    currency = overview.currency.rawValue
+    expectedIncome = overview.expectedIncome?.minorUnits
+    actualIncome = overview.actualIncome?.minorUnits
+    budgetedSpending = overview.budgetedSpending?.minorUnits
+    actualSpending = overview.actualSpending?.minorUnits
+    availableToAllocate = overview.availableToAllocate?.minorUnits
+    availableToSpend = overview.availableToSpend?.minorUnits
+  }
+
+  func overview(matching rows: [BudgetCategory]) throws -> BudgetOverview {
+    let amounts = [expectedIncome, actualIncome, budgetedSpending, actualSpending, availableToAllocate, availableToSpend]
+    guard let code = CurrencyCode(currency), start <= end, !amounts.contains(Int64.min),
+          rows.allSatisfy({ $0.budgetID == id && $0.spent.currency == code }) else {
+      throw FinanceDataSnapshotCodingError.malformedPayload
+    }
+    func money(_ amount: Int64?) -> Money? { amount.map { Money(minorUnits: $0, currency: code) } }
+    return BudgetOverview(
+      budgetID: id, startDate: start, endDate: end, currency: code,
+      expectedIncome: money(expectedIncome), actualIncome: money(actualIncome),
+      budgetedSpending: money(budgetedSpending), actualSpending: money(actualSpending),
+      availableToAllocate: money(availableToAllocate), availableToSpend: money(availableToSpend)
+    )
+  }
+}
+
 private struct BudgetPayload: Codable {
+  var budgetID: UUID?
+  var inheritsParentBudget: Bool?
   var id: UUID
   var name: String
   var symbol: String
@@ -277,6 +324,8 @@ private struct BudgetPayload: Codable {
 
   init(_ budget: BudgetCategory) {
     id = budget.id
+    budgetID = budget.budgetID
+    inheritsParentBudget = budget.inheritsParentBudget ? true : nil
     name = budget.name
     symbol = budget.symbol
     spent = MoneyPayload(budget.spent)
@@ -294,7 +343,9 @@ private struct BudgetPayload: Codable {
       name: name,
       symbol: symbol,
       spent: spent,
-      limit: limit
+      limit: limit,
+      budgetID: budgetID,
+      inheritsParentBudget: inheritsParentBudget ?? false
     )
   }
 }

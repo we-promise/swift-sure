@@ -71,6 +71,12 @@ Bank connection sync times are read live and never cached (see
 [SureContractBaseline.md](SureContractBaseline.md)). Successful empty reads replace deleted
 server records. Disk-write failure does not discard a successful live response.
 
+Plan publishes and caches a budget as a single resource. The selected ID,
+start and end days, currency, whole-budget figures and category rows travel
+together. A later refresh supersedes an older request. An offline relaunch
+shows the saved period, even if a new period has begun. Older flat downloads
+can still show category rows but cannot supply the spending headline.
+
 The cache keeps file names, sizes and write order in memory for eviction.
 It reads the directory again after a restart, an external directory change
 or a failed write. Replacing a file moves it to the newest position.

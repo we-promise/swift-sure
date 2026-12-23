@@ -42,7 +42,6 @@ struct ApplicationView: View {
       bankConnections: finance.bankConnections,
       investments: finance.investments,
       rules: finance.rules,
-      budgetOverview: finance.budgetOverview,
       accountValues: finance.accountValues,
       syncHistory: finance.syncStatus,
       tags: finance.tags,

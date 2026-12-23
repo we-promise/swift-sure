@@ -6,7 +6,6 @@ struct PlanView: View {
   var hasSyncAccess: Bool
   /// What connecting a Sure server costs, for the screen shown without one.
   var serverOffer: FirstRunServerOffer = .unknown
-  @Environment(\.budgetOverviewStore) private var overview
 
   /// With no Sure server there is no budget to show, so the tab sells one.
   private var needsServer: Bool {
@@ -26,10 +25,12 @@ struct PlanView: View {
       }
     }
     .task {
-      if data.state == .idle { await data.refresh() }
+      if data.state == .idle {
+        await data.refresh()
+      } else {
+        await data.refreshBudget()
+      }
     }
-    // Read each time the tab comes forward: spending moves between visits.
-    .task { await overview?.load() }
   }
 
   private var budget: some View {
@@ -48,7 +49,6 @@ struct PlanView: View {
     .titleInPage("Plan")
     .refreshable {
       await data.refresh()
-      await overview?.load()
     }
   }
 
@@ -65,23 +65,33 @@ struct PlanView: View {
     case .failed(let message):
       Notice(message, retry: { await data.refresh() })
     case .loaded:
-      if let message = data.budgetError, data.budgets.isEmpty {
+      if let message = data.budgetError, data.budget.isEmpty {
         Notice(message, retry: { await data.refresh() })
-      } else if data.budgets.isEmpty {
+      } else if data.budget.isEmpty {
         Text("No budget this month. Create one in Sure on the web and it shows up here.")
           .font(SureTheme.small)
           .foregroundStyle(SureTheme.muted)
           .frame(maxWidth: .infinity, alignment: .leading)
           .cardSurface()
-      } else {
-        columns.sections {
-          BudgetSummaryCard(totals: BudgetTotals(categories: data.budgets))
-          if let figures = overview?.overview {
-            BudgetOverviewCard(overview: figures)
-          }
-        } rows: {
-          categories(split: columns.isSplit)
+      } else if let figures = data.budget.overview {
+        Text("\(FinanceFormatters.fullDate(figures.startDate)) – \(FinanceFormatters.fullDate(figures.endDate))")
+          .font(SureTheme.small)
+          .foregroundStyle(SureTheme.muted)
+        if figures.isEmpty && data.budgets.isEmpty {
+          Text("No figures or categories for this budget.")
+            .font(SureTheme.small)
+            .foregroundStyle(SureTheme.muted)
         }
+        columns.sections {
+          if let totals = BudgetTotals(figures) {
+            BudgetSummaryCard(totals: totals)
+          }
+          BudgetOverviewCard(overview: figures)
+        } rows: {
+          if !data.budgets.isEmpty { categories(split: columns.isSplit) }
+        }
+      } else {
+        categories(split: false)
       }
     }
   }
@@ -89,7 +99,7 @@ struct PlanView: View {
   private func loading(_ columns: PageColumns) -> some View {
     columns.sections {
       LoadingLines(count: 4, label: "Loading budget…").cardSurface()
-      if overview != nil { LoadingLines(count: 6, label: "Loading month…").cardSurface() }
+      LoadingLines(count: 6, label: "Loading month…").cardSurface()
     } rows: {
       LoadingRowGroup(count: 6, label: "Loading categories…")
     }

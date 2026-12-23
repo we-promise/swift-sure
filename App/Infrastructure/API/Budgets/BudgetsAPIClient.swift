@@ -3,14 +3,15 @@ import Foundation
 struct BudgetsAPIClient {
   var transport: SureAPITransport
 
-  func fetchCurrentBudgetCategories() async throws -> [BudgetCategoryRecord] {
+  /// Select once. The detail and all pages of categories must belong to that selection.
+  func fetchCurrentBudget() async throws -> (categories: [BudgetCategoryRecord], overview: BudgetOverview?) {
     let budgets = try await fetchAllBudgets()
     let currentBudgets = budgets.filter(\.current)
     guard currentBudgets.count <= 1 else {
       throw SureAPIError.decoding
     }
     guard let budget = currentBudgets.first else {
-      return []
+      return ([], nil)
     }
     guard CurrencyCode(budget.currency) != nil else {
       throw SureAPIError.decoding
@@ -27,22 +28,14 @@ struct BudgetsAPIClient {
       let detail = try await fetchCategoryDetail(summary.id)
       records.append(try detail.budgetCategoryRecord(matching: summary, budget: budget))
     }
-    return records
-  }
-
-  /// The current budget's whole-month figures, from `GET /api/v1/budgets/{id}`.
-  /// Nil when no budget is current.
-  func fetchCurrentBudgetOverview() async throws -> BudgetOverview? {
-    let currentBudgets = try await fetchAllBudgets().filter(\.current)
-    guard currentBudgets.count <= 1 else { throw SureAPIError.decoding }
-    guard let budget = currentBudgets.first else { return nil }
+    try Task.checkCancellation()
     let detail = try await transport.send(
       APIRequest<BudgetDetailDTO>(
         method: .get,
         pathComponents: ["api", "v1", "budgets", budget.id.uuidString.lowercased()]
       )
     )
-    return try detail.overview(matching: budget)
+    return (records, try detail.overview(matching: budget))
   }
 
   private func fetchAllBudgets() async throws -> [BudgetDTO] {

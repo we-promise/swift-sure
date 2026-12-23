@@ -286,15 +286,15 @@ private actor LifecycleFinanceDataClient: FinanceDataClient {
     )]
   }
 
-  func fetchBudgetCategories() async throws -> [BudgetCategory] {
+  func fetchBudget() async throws -> BudgetSnapshot {
     try await record(.budgets)
-    return [BudgetCategory(
+    return BudgetSnapshot(categories: [BudgetCategory(
       id: lifecycleID(3),
       name: "Groceries",
       symbol: "cart.fill",
       spent: Money(minorUnits: 2_500, currency: lifecycleCurrency),
       limit: Money(minorUnits: 10_000, currency: lifecycleCurrency)
-    )]
+    )])
   }
 
   func fetchInsights() async throws -> [BackendInsight] {

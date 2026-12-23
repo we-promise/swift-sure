@@ -8,7 +8,7 @@ final class FinanceDataStore {
   let balanceSheetResource = FinanceResource<BalanceSheetRecord?>(nil)
   let accountsResource = FinanceResource<[FinanceAccount]>([])
   let transactionsResource = FinanceResource<[FinanceTransaction]>([])
-  let budgetsResource = FinanceResource<[BudgetCategory]>([])
+  let budgetsResource = FinanceResource(BudgetSnapshot())
   let insightsResource = FinanceResource<[BackendInsight]>([])
   let summaryResource = FinanceResource<CashFlow?>(nil)
   let reporting: ReportingPeriodStore
@@ -38,7 +38,8 @@ final class FinanceDataStore {
   var balanceSheet: BalanceSheetRecord? { get { balanceSheetResource.value } set { balanceSheetResource.value = newValue } }
   var accounts: [FinanceAccount] { get { accountsResource.value } set { accountsResource.value = newValue } }
   var transactions: [FinanceTransaction] { get { transactionsResource.value } set { transactionsResource.value = newValue } }
-  var budgets: [BudgetCategory] { get { budgetsResource.value } set { budgetsResource.value = newValue } }
+  var budget: BudgetSnapshot { budgetsResource.value }
+  var budgets: [BudgetCategory] { budget.categories }
   var insights: [BackendInsight] { get { insightsResource.value } set { insightsResource.value = newValue } }
   var balanceSheetError: String? { balanceSheetResource.failure?.localizedDescription }
   var accountsError: String? { accountsResource.failure?.localizedDescription }
@@ -163,9 +164,14 @@ final class FinanceDataStore {
       try await summaries.fetchSummary(for: month)
     }
   }
+  func refreshBudget() async {
+    guard connection.isConfigured, !disconnected, !sync.isLoading, !budgetsResource.isLoading else { return }
+    await loadBudgets(request: generation)
+  }
+
   private func loadBudgets(request: Int) async {
     _ = await budgetsResource.load(now: now, metadata: { await self.client.readMetadata(for: "budgets") }) {
-      try await self.client.fetchBudgetCategories()
+      try await self.client.fetchBudget()
     }
     guard !Task.isCancelled, request == generation, connection.isConfigured, !disconnected,
           let failure = budgetsResource.failure, failure != .cancelled else { return }
@@ -200,7 +206,7 @@ final class FinanceDataStore {
     }
     if let balance { balanceSheetResource.restore(snapshot.balanceSheet, metadata: balance) }
     if let accounts { accountsResource.restore(snapshot.accounts, metadata: accounts) }
-    if let budgets { budgetsResource.restore(snapshot.budgets, metadata: budgets) }
+    if let budgets { budgetsResource.restore(snapshot.budget, metadata: budgets) }
     if let insights { insightsResource.restore(snapshot.insights, metadata: insights) }
   }
 

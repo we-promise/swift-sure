@@ -149,8 +149,11 @@ final class CachedFinanceRepository: RemoteAssistantClient, FinanceDataClient, T
       return accounts
     }, put: { $0.accounts = $1 }, take: { $0.accounts })
   }
-  func fetchBudgetCategories() async throws -> [BudgetCategory] {
-    try await resource("budgets", get: { try await base.fetchBudgetCategories() }, put: { $0.budgets = $1 }, take: { $0.budgets })
+  func fetchBudget() async throws -> BudgetSnapshot {
+    // A late read of a previous period must not replace a newer download.
+    resourceRevisions["budgets", default: 0] &+= 1
+    return try await resource("budgets", get: { try await base.fetchBudget() },
+      put: { $0.budget = $1 }, take: { $0.budget })
   }
   func acknowledgeInsight(id: UUID, requiredServerURL: URL?) async throws {
     guard let (server, _) = identity(), let scope = currentScope else { throw DataFailure.authentication }
@@ -273,7 +276,7 @@ final class CachedFinanceRepository: RemoteAssistantClient, FinanceDataClient, T
       switch key {
       case "balance-sheet": snapshot.balanceSheet = value.balanceSheet
       case "accounts": snapshot.accounts = value.accounts
-      case "budgets": snapshot.budgets = value.budgets
+      case "budgets": snapshot.budget = value.budget
       case "insights": snapshot.insights = value.insights
       case "legacy-preview": snapshot.transactions = value.transactions
       default: break
@@ -403,8 +406,8 @@ extension CachedFinanceRepository: InvestmentsClient {
   }
 }
 
-// Bill edits, rules and the budget overview: all live, none cached.
-extension CachedFinanceRepository: RulesClient, BudgetOverviewClient {
+// Bill edits and rules are live.
+extension CachedFinanceRepository: RulesClient {
   func updateBill(id: UUID, _ changes: BillChanges) async throws -> Bill {
     try await live { try await $0.updateBill(id: id, changes) }
   }
@@ -416,12 +419,6 @@ extension CachedFinanceRepository: RulesClient, BudgetOverviewClient {
     try await liveRules { try await $0.fetchRuleRuns(ruleID: ruleID) }
   }
   func fetchRuleNames() async throws -> [UUID: String] { try await liveRules { try await $0.fetchRuleNames() } }
-  func fetchBudgetOverview() async throws -> BudgetOverview? {
-    try await live { client in
-      guard let client = client as? any BudgetOverviewClient else { throw DataFailure.unavailable }
-      return try await client.fetchBudgetOverview()
-    }
-  }
 
   // The live client is declared above by the protocols it had when this was
   // written. Asking it for one more here keeps that declaration untouched; a
