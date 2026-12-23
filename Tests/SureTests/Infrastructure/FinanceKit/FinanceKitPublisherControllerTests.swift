@@ -5,6 +5,60 @@ import SureKit
 
 @Suite("FinanceKit publisher lifecycle")
 struct FinanceKitPublisherControllerTests {
+  @Test("A demo publisher needs an explicit public review, including on extension wakes")
+  func demoRequiresReview() async throws {
+    let environment = environment()
+    defer { try? FileManager.default.removeItem(at: environment.stateURL.deletingLastPathComponent()) }
+    let store = FinanceKitPublisherStateFileStore(fileURL: environment.stateURL)
+    let credentials = PublisherCredentials()
+    var demo = try configuration()
+    demo.serverURL = SureDemoServer.baseURL
+    demo.uploadURL = SureDemoServer.baseURL.appending(path: demo.uploadURL.path)
+    let configured = demo
+    let ids = configured.consent.selectedSourceAccountIDs
+    #expect(throws: FinanceKitPublisherConfigurationError.invalidConsent) {
+      try FinanceKitSharingApproval(serverURL: configured.serverURL, accountIDs: ids, grantedAt: testReadDate)
+    }
+    struct OldReview: Encodable {
+      let serverURL: URL
+      let consent: FinanceKitUploadConsent
+    }
+    let data = try JSONEncoder().encode(OldReview(serverURL: configured.serverURL, consent: configured.consent))
+    let legacy = try JSONDecoder().decode(FinanceKitSharingApproval.self, from: data)
+    var state = FinanceKitPublisherState.empty
+    state.sharingApproval = legacy
+    state.configuration = configured
+    try await store.save(state)
+    let gate = BackendAccessGate()
+    gate.update(expiration: .distantFuture)
+    let blocked = FinanceKitPublisherController(gate: gate, previewAvailable: { true },
+      walletPermission: { _ in Issue.record("Unreviewed account read"); return false },
+      makeEnvironment: { environment }, makeCredentialStore: { _ in credentials })
+    #expect(await blocked.sharingApproval() == nil)
+    await blocked.resumeIfConfigured()
+    let runner = FinanceKitSyncRunner(makeEnvironment: { environment }, previewAvailable: { true },
+      walletPermission: { _ in Issue.record("Unreviewed extension read"); return false })
+    #expect(try await runner.run(changedTypes: []) == .notConfigured)
+    gate.update(expiration: nil)
+    let reviewed = try FinanceKitSharingApproval(serverURL: configured.serverURL, accountIDs: ids,
+      grantedAt: testReadDate, publicDemoAcknowledged: true)
+    let approved = FinanceKitPublisherController(gate: gate, previewAvailable: { true },
+      walletPermission: { $0 == ids }, makeCollector: { UnavailablePublisherCollector() },
+      makeEnvironment: { environment }, makeCredentialStore: { _ in credentials },
+      remoteRenew: { _ in (configured, "renewed") })
+    try await approved.install(configuration: configured, credential: "fixture", approval: reviewed)
+    #expect(await approved.sharingApproval() == reviewed)
+    try await approved.renewCredential()
+    #expect(!gate.isAllowed)
+    let denied = FinanceKitSyncRunner(makeEnvironment: { environment }, previewAvailable: { true },
+      walletPermission: { selected in
+        #expect(selected == ids)
+        return false
+      })
+    #expect(try await denied.run(changedTypes: []) == .notConfigured)
+    #expect(try await store.load().sharingApproval == reviewed)
+  }
+
   @Test("A production or unverified build leaves both publisher entry points idle")
   func previewOnly() async throws {
     let environment = environment()
@@ -43,7 +97,7 @@ struct FinanceKitPublisherControllerTests {
     let analytics = StartupSyncTrackingSpy()
     let controller = FinanceKitPublisherController(gate: gate,
       syncTracking: FinanceKitSyncTracking { analytics.stages.append($0) },
-      makeCollector: { UnexpectedPublisherCollector() },
+      walletPermission: { _ in true }, makeCollector: { UnexpectedPublisherCollector() },
       makeEnvironment: { environment },
       makeCredentialStore: { _ in credentials })
 
@@ -88,7 +142,7 @@ struct FinanceKitPublisherControllerTests {
     #expect(pending.pendingDisconnections?.map(\.connectionID) == [state.configuration!.connectionID])
     #expect(await first.configuredConnectionID() == nil)
     let restored = BackendAccessGate()
-    let retry = FinanceKitPublisherController(gate: restored, makeEnvironment: { environment },
+    let retry = FinanceKitPublisherController(gate: restored, walletPermission: { _ in true }, makeEnvironment: { environment },
       makeCredentialStore: { _ in credentials }, remoteDisconnect: { id in
         #expect(id.connectionID == state.configuration?.connectionID)
         #expect(id.serverURL == state.configuration?.serverURL)
@@ -202,7 +256,7 @@ struct FinanceKitPublisherControllerTests {
     let gate = BackendAccessGate()
     gate.update(expiration: .distantFuture)
     let calls = PublisherDisconnectCalls()
-    let controller = FinanceKitPublisherController(gate: gate, makeCollector: { UnavailablePublisherCollector() }, makeEnvironment: { environment },
+    let controller = FinanceKitPublisherController(gate: gate, walletPermission: { _ in true }, makeCollector: { UnavailablePublisherCollector() }, makeEnvironment: { environment },
       makeCredentialStore: { _ in credentials }, remoteDisconnect: { target in
         await calls.record(target)
         if target == oldTarget { throw CancellationError() }
@@ -275,7 +329,7 @@ struct FinanceKitPublisherControllerTests {
     let barrier = PublisherRotationBarrier()
     let gate = BackendAccessGate()
     gate.update(expiration: .distantFuture)
-    let controller = FinanceKitPublisherController(gate: gate, makeEnvironment: { environment },
+    let controller = FinanceKitPublisherController(gate: gate, walletPermission: { _ in true }, makeEnvironment: { environment },
       makeCredentialStore: { _ in credentials }, remoteRenew: { connectionID in
         #expect(connectionID == configuration.connectionID)
         await barrier.wait()
@@ -298,7 +352,7 @@ struct FinanceKitPublisherControllerTests {
     defer { try? FileManager.default.removeItem(at: environment.stateURL.deletingLastPathComponent()) }
     let gate = BackendAccessGate()
     gate.update(expiration: .distantFuture)
-    let controller = FinanceKitPublisherController(gate: gate, makeEnvironment: { environment }, remoteRenew: { _ in
+    let controller = FinanceKitPublisherController(gate: gate, walletPermission: { _ in true }, makeEnvironment: { environment }, remoteRenew: { _ in
       Issue.record("Must not invalidate the credential during an upload")
       throw FinanceKitSyncError.invalidState
     })
@@ -319,7 +373,7 @@ struct FinanceKitPublisherControllerTests {
     let credentials = PublisherCredentials()
     let gate = BackendAccessGate()
     gate.update(expiration: .distantFuture)
-    let controller = FinanceKitPublisherController(gate: gate, makeEnvironment: { environment },
+    let controller = FinanceKitPublisherController(gate: gate, walletPermission: { _ in true }, makeEnvironment: { environment },
       makeCredentialStore: { _ in credentials }, remoteRenew: { _ in (configuration, "new-publisher-secret") })
     let transport = HTTPDataTransportStub([
       try .http(fixture: "financekit-publisher-unauthorized", status: 401),
@@ -363,7 +417,7 @@ struct FinanceKitPublisherControllerTests {
     let barrier = PublisherRotationBarrier()
     let gate = BackendAccessGate()
     gate.update(expiration: .distantFuture)
-    let controller = FinanceKitPublisherController(gate: gate, makeEnvironment: { environment },
+    let controller = FinanceKitPublisherController(gate: gate, walletPermission: { _ in true }, makeEnvironment: { environment },
       makeCredentialStore: { _ in credentials }, remoteRenew: { _ in
         await barrier.wait()
         return (configuration, "must-not-be-installed")
@@ -395,7 +449,7 @@ struct FinanceKitPublisherControllerTests {
     let credentials = PublisherCredentials()
     let gate = BackendAccessGate()
     gate.update(expiration: .distantFuture)
-    let controller = FinanceKitPublisherController(gate: gate, makeEnvironment: { environment },
+    let controller = FinanceKitPublisherController(gate: gate, walletPermission: { _ in true }, makeEnvironment: { environment },
       makeCredentialStore: { _ in credentials }, remoteRenew: { _ in (configuration, "invalid-renewal") },
       remoteRepair: { _ in (configuration, "repaired-secret") })
     await #expect(throws: FinanceKitSyncError.invalidState) { try await controller.renewCredential() }
@@ -419,7 +473,7 @@ struct FinanceKitPublisherControllerTests {
     let gate = BackendAccessGate()
     gate.update(expiration: .distantFuture)
     let credentials = PublisherCredentials()
-    let controller = FinanceKitPublisherController(gate: gate, makeEnvironment: { environment },
+    let controller = FinanceKitPublisherController(gate: gate, walletPermission: { _ in true }, makeEnvironment: { environment },
       makeCredentialStore: { _ in credentials }, remoteRepair: { _ in
         var changed = previous
         changed.generation += 1

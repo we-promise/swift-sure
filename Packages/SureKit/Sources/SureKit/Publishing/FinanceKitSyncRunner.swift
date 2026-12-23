@@ -10,6 +10,7 @@ public struct FinanceKitSyncRunner: Sendable {
     try FinanceKitPublisherEnvironment.live()
   }
   public var entitlementReader = FinanceKitBackgroundEntitlementReader()
+  private let walletPermission: @Sendable ([UUID]) async -> Bool
   private let previewAvailable: @Sendable () async -> Bool
 
   public init(
@@ -17,11 +18,13 @@ public struct FinanceKitSyncRunner: Sendable {
       try FinanceKitPublisherEnvironment.live()
     },
     entitlementReader: FinanceKitBackgroundEntitlementReader = FinanceKitBackgroundEntitlementReader(),
-    previewAvailable: @escaping @Sendable () async -> Bool = { await PrereleaseBuild.detect() }
+    previewAvailable: @escaping @Sendable () async -> Bool = { await PrereleaseBuild.detect() },
+    walletPermission: @escaping @Sendable ([UUID]) async -> Bool = { await FinanceKitSharingPermission.allows($0) }
   ) {
     self.makeEnvironment = makeEnvironment
     self.entitlementReader = entitlementReader
     self.previewAvailable = previewAvailable
+    self.walletPermission = walletPermission
   }
 
   /// Passing an empty `changedTypes` collects everything since the checkpoint.
@@ -40,13 +43,21 @@ public struct FinanceKitSyncRunner: Sendable {
       accessGroup: environment.keychainAccessGroup
     )
 
+    guard let approved = try await stateStore.load().approvedConfiguration else { return .notConfigured }
+    let permission = walletPermission
+    guard await permission(approved.consent.selectedSourceAccountIDs) else { return .notConfigured }
     let gate = BackendAccessGate()
-    gate.update(expiration: await entitlementReader.expiration())
+    if !SureDemoServer.matchesBaseURL(approved.serverURL) {
+      gate.update(expiration: await entitlementReader.expiration())
+    }
     let engine = FinanceKitSyncEngine(
       stateStore: stateStore,
       collector: FinanceKitHistoryChangeCollector(),
       makeUploader: { configuration in
-        try gate.check()
+        // The engine reloads state while holding the lock. Do not carry
+        // permission from the earlier snapshot into a different publisher.
+        guard approved == configuration else { throw CancellationError() }
+        try gate.check(for: configuration.serverURL)
         guard !revocationStore.isRevoked else { throw FinanceKitBatchUploadError.publisherRevoked }
         guard let credential = try credentialStore.credential(for: configuration.publisherID) else {
           throw FinanceKitSyncError.invalidState
@@ -55,7 +66,8 @@ public struct FinanceKitSyncRunner: Sendable {
           gate: gate,
           credential: credential,
           canUpload: {
-            !revocationStore.isRevoked &&
+            guard await permission(configuration.consent.selectedSourceAccountIDs) else { return false }
+            return !revocationStore.isRevoked &&
               (try? credentialStore.credential(for: configuration.publisherID)) == credential
           }
         )

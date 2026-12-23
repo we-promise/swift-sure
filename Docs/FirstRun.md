@@ -15,7 +15,7 @@ let the person choose a setup path
 | --- | --- | --- |
 | Apple Wallet only | Free, or "Soon" while held back | The system FinanceKit sheet, through `AppleCardConnectionStore.connect()`. Granting access starts setup's Wallet path. |
 | My Sure server | The price, a free trial, or "Included" | Subscribe, enter the address, sign in, optionally read Wallet and review which accounts to share, choose alerts, and import. |
-| Try the demo | None | Setup's demo path on `https://demo.sure.am`, with sample data. |
+| Try the demo | None | Setup's free demo path on `https://demo.sure.am` with sample data. It grants no Wallet or file upload permission. |
 
 Details that are easy to get wrong:
 

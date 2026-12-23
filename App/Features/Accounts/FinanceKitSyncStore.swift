@@ -73,6 +73,7 @@ final class FinanceKitSyncStore {
   private let publisher: any FinanceKitPublisherLifecycleHandling
   private let diagnostics: (any DiagnosticsLogging)?
   private let syncTracking: FinanceKitSyncTracking
+  private let walletPermission: @Sendable ([UUID]) async -> Bool
   private let entitlementExpiration: @Sendable () async -> Date?
   private let makeID: @Sendable () -> UUID
   private let runSync: @Sendable (Set<FinanceKitBackgroundDataType>) async throws -> FinanceKitSyncOutcome
@@ -97,6 +98,7 @@ final class FinanceKitSyncStore {
        sessionID: @escaping @MainActor () -> String? = { nil },
        currentAccounts: (@MainActor () -> [LocalFinancialAccount])? = nil,
        accountsDidChange: @escaping @MainActor () async -> Void = {},
+       walletPermission: @escaping @Sendable ([UUID]) async -> Bool = { await FinanceKitSharingPermission.allows($0) },
        entitlementExpiration: @escaping @Sendable () async -> Date? = {
          await FinanceKitBackgroundEntitlementReader().expiration()
        },
@@ -115,6 +117,7 @@ final class FinanceKitSyncStore {
     self.needsDisconnectRetry = preferences.consentWithdrawalPending
     self.client = client; self.publisher = publisher; self.diagnostics = diagnostics
     self.syncTracking = syncTracking
+    self.walletPermission = walletPermission
     self.entitlementExpiration = entitlementExpiration; self.makeID = makeID
     self.runSync = runSync; self.now = now
   }
@@ -134,7 +137,7 @@ final class FinanceKitSyncStore {
           review.connectionID == sessionID(),
           let selected = review.selection(ids, from: currentAccounts?() ?? accounts),
           let grant = try? FinanceKitSharingApproval(serverURL: review.serverURL,
-            accountIDs: selected.map(\.id), grantedAt: now()) else { return false }
+            accountIDs: selected.map(\.id), grantedAt: now(), publicDemoAcknowledged: review.destination.isPublicDemo) else { return false }
     revision &+= 1
     approval = grant
     reviewOwner = review.connectionID
@@ -210,27 +213,30 @@ final class FinanceKitSyncStore {
   }
 
   private func performEnrollment(accounts: [LocalFinancialAccount], approval: FinanceKitSharingApproval) async {
-    guard !Task.isCancelled else { return }
+    guard !Task.isCancelled, let reviewOwner else { return }
     state = .enrolling
     unavailableReason = nil
     let originalServer = approval.serverURL
+    let destination = UploadDestination(serverURL: originalServer, connectionID: reviewOwner)
     let request = revision
-    func checkApproval() throws {
+    func checkApproval() async throws {
       try Task.checkCancellation()
-      guard request == revision, canEnroll(approval, accounts: accounts) else { throw CancellationError() }
+      guard await walletPermission(approval.consent.selectedSourceAccountIDs),
+            request == revision, canEnroll(approval, accounts: accounts) else { throw CancellationError() }
+      try Task.checkCancellation()
     }
     var createdConnectionID: UUID?
     do {
       // Durable configuration is authoritative, even before the first view refresh.
       if await publisher.configuredConnectionID() != nil {
-        try checkApproval()
+        try await checkApproval()
         await refreshStatus()
         return
       }
-      try checkApproval()
+      try await checkApproval()
       if let pendingEnrollmentCleanup {
         try await client.disconnect(connectionID: pendingEnrollmentCleanup, serverURL: originalServer)
-        try checkApproval()
+        try await checkApproval()
         try await publisher.setPendingDisconnection(
           .init(connectionID: pendingEnrollmentCleanup, serverURL: originalServer), pending: false)
         self.pendingEnrollmentCleanup = nil
@@ -247,34 +253,35 @@ final class FinanceKitSyncStore {
             bookedBalance: .init(amount: amount, currency: balance.currency.rawValue,
               direction: decimal < 0 ? "debit" : "credit"), observedAt: moment))
       }
-      let expiration = await entitlementExpiration()
-      try checkApproval()
-      guard let expiration, expiration > now() else {
-        unavailableReason = .subscriptionMissing
-        diagnostics?.log(.walletSyncUnavailable(reason: .subscriptionMissing))
-        state = .unavailable
-        return
+      if !SureDemoServer.matchesBaseURL(originalServer) {
+        let expiration = await entitlementExpiration()
+        try await checkApproval()
+        guard let expiration, expiration > now() else {
+          unavailableReason = .subscriptionMissing
+          diagnostics?.log(.walletSyncUnavailable(reason: .subscriptionMissing))
+          state = .unavailable
+          return
+        }
       }
       let capabilities = try await client.capabilities()
-      try checkApproval()
+      try await checkApproval()
       guard capabilities.available else {
         unavailableReason = .capabilitiesUnavailable
         diagnostics?.log(.walletSyncUnavailable(reason: .capabilitiesUnavailable))
         state = .unavailable
         return
       }
-      try checkApproval()
       let connection = try await client.enroll(.init(enrollmentID: makeID(), consent: approval.consent),
-        serverURL: originalServer)
+        destination: destination)
       createdConnectionID = connection.connectionID
       for mapping in mappings {
-        try checkApproval()
-        let reply = try await client.map(connectionID: connection.connectionID, account: mapping, serverURL: originalServer)
+        try await checkApproval()
+        let reply = try await client.map(connectionID: connection.connectionID, account: mapping, destination: destination)
         guard reply.sourceID == mapping.sourceID else { throw FinanceKitSyncError.invalidState }
       }
-      try checkApproval()
-      let activation = try await client.activate(connectionID: connection.connectionID, serverURL: originalServer)
-      try checkApproval()
+      try await checkApproval()
+      let activation = try await client.activate(connectionID: connection.connectionID, destination: destination)
+      try await checkApproval()
       let configuration = try activation.configuration()
       guard configuration.connectionID == connection.connectionID, approval.matches(configuration) else {
         throw FinanceKitSyncError.invalidState

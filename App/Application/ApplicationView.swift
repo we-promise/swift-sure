@@ -72,7 +72,9 @@ struct ApplicationView: View {
         Task {
           await services.subscriptionAccess.refresh()
           #if FINANCEKIT_ENABLED
-          if services.subscriptionAccess.hasAccess { await finance.financeKitSync.syncOnForeground() }
+          if services.accessGate.isAllowed(for: connection.connectedServerURL) {
+            await finance.financeKitSync.syncOnForeground()
+          }
           #endif
         }
       }

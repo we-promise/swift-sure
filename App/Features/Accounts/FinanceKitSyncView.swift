@@ -54,7 +54,7 @@ struct FinanceKitSyncView: View {
             .font(SureTheme.title)
             .accessibilityAddTraits(.isHeader)
           WalletSharingChoices(review: snapshot, selected: $selection)
-          Button("Share selected accounts") { share(snapshot) }
+          Button(snapshot.destination.isPublicDemo ? "Share with the public demo" : "Share selected accounts") { share(snapshot) }
             .buttonStyle(SheetButtonStyle(fill: SureTheme.primary, ink: SureTheme.onPrimary))
             .disabled(selection.isEmpty || sync.isBusy || !hasSyncAccess || wallet.state != .authorized)
           Button("Cancel") { review = nil }

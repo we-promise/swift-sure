@@ -55,6 +55,9 @@ My Sure server:
    320 milliseconds after the ring starts to settle. Reduce Motion skips that pause.
 
 “Try the demo” loads sample data and opens Home when the import succeeds.
+This skips Wallet and grants no sharing approval. If someone later chooses
+to upload from the connected app, the review names the public demo and says
+that other visitors may see the data.
 
 Wallet only, once unlocked: Choose, Apple Wallet, Importing, Ready.
 

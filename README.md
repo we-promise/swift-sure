@@ -70,6 +70,11 @@ Three ways to start, chosen on first run:
 | Apple Wallet only | Free | Apple Card, Apple Cash and other accounts Wallet shares, kept on the iPhone. Held back as "Soon" until it is ready. |
 | Sure's live demo | Free | Sample data from `https://demo.sure.am`. |
 
+Use sample data only on the public demo. Other people using it may see
+anything you send. On any server, you review the destination before sharing
+Wallet accounts or sending an import file. Even a file check sends the whole
+file. Starting the import takes a separate confirmation.
+
 Five tabs:
 
 - **Home**: net worth, this month's income and spending, the spending
@@ -122,8 +127,11 @@ ledger that is not synced to iCloud and is not removed by logging out
 ([Docs/LocalLedger.md](Docs/LocalLedger.md)). Nothing leaves the device unless
 you separately agree to sync Wallet to your Sure server.
 
-Wallet sync to Sure runs when you tap **Sync now** and when the app becomes
-active. Sync while the app is closed is built as an iOS 26 extension, but its
+Wallet sync to Sure is a prerelease feature. After you review and select
+accounts, it runs when you tap **Sync now** and when the app becomes active.
+To stop future uploads, use **Stop Wallet sync** in Accounts. Previously
+sent data stays on the server.
+Sync while the app is closed is built as an iOS 26 extension, but its
 signing and delivery on a real device are not verified yet
 ([Docs/FinanceKitSyncArchitecture.md](Docs/FinanceKitSyncArchitecture.md)).
 
