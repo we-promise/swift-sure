@@ -22,7 +22,7 @@ final class TransactionEditorUITests: XCTestCase {
     if !note.isHittable { app.swipeUp() }
     note.tap()
     note.typeText("Reviewed")
-    app.buttons["Save"].tap()
+    saveNote(in: app)
     XCTAssertTrue(app.staticTexts["Reviewed"].waitForExistence(timeout: 6))
   }
 
@@ -67,9 +67,18 @@ final class TransactionEditorUITests: XCTestCase {
     XCTAssertTrue(note.isHittable)
     note.tap()
     note.typeText("Reviewed")
-    app.buttons["Save"].tap()
+    saveNote(in: app)
     // The fixture accepts a PATCH containing the note alone.
     XCTAssertTrue(app.staticTexts["Reviewed"].waitForExistence(timeout: 6))
+  }
+
+  @MainActor
+  private func saveNote(in app: XCUIApplication) {
+    // On iPhone Duo the title and Save can scroll out of view above the keyboard.
+    let save = app.buttons["Save"]
+    for _ in 0..<3 where !save.isHittable { app.swipeDown() }
+    XCTAssertTrue(save.isHittable)
+    save.tap()
   }
 
   @MainActor
