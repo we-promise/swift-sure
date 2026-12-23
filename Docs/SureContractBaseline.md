@@ -67,6 +67,10 @@ gross totals; only net savings must agree.
 
 All of this is in the pinned OpenAPI document.
 
+- A create pairs the exact amount with the selected account’s ISO currency.
+  Without `currency`, the pinned server defaults to the family currency.
+  If the reply uses another currency, show the saved amount and both codes
+  before closing. The write has succeeded, so there is no second Save.
 - A transaction is written with a positive `amount` and a `nature` of
   `income` or `expense`; the server sets the sign. An edit sends `notes: ""`
   and `category_id: null` to clear them, because a field left out keeps its

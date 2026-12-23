@@ -33,6 +33,7 @@ struct TransactionEditorView: View {
   @State private var isWorking = false
   @State private var errorMessage: String?
   @State private var confirmingDelete = false
+  @State private var currencyMismatch: (saved: FinanceTransaction, requested: CurrencyCode)?
 
   init(store: TransactionEditingStore, target: Target, onDone: @escaping (Outcome) -> Void = { _ in }) {
     self.store = store
@@ -97,6 +98,41 @@ struct TransactionEditorView: View {
 
   var body: some View {
     NavigationStack {
+      if let currencyMismatch {
+        confirmation(currencyMismatch.saved, requested: currencyMismatch.requested)
+      } else {
+        editor
+      }
+    }
+  }
+
+  /// The write succeeded. Replace Save with a receipt so it cannot be submitted twice.
+  private func confirmation(_ saved: FinanceTransaction, requested: CurrencyCode) -> some View {
+    ScrollView {
+      VStack(alignment: .leading, spacing: SureTheme.gap) {
+        Notice(String(localized: "You entered \(requested.rawValue). Sure saved this transaction in \(saved.amount.currency.rawValue)."),
+          kind: .warning)
+        VStack(alignment: .leading, spacing: 4) {
+          Text(saved.merchant).font(SureTheme.section)
+          MoneyText(amount: FinanceFormatters.currency(saved.signedAmount))
+        }
+        .accessibilityElement(children: .combine)
+      }
+      .frame(maxWidth: 640, alignment: .leading)
+      .padding(SureTheme.margin)
+    }
+    .screenBackground()
+    .navigationTitle("Transaction saved")
+    .navigationBarTitleDisplayMode(.inline)
+    .toolbar {
+      ToolbarItem(placement: .confirmationAction) {
+        Button("Done") { dismiss() }
+      }
+    }
+  }
+
+  private var editor: some View {
+    Group {
       ScrollView {
         VStack(alignment: .leading, spacing: SureTheme.gap) {
           Picker("Type", selection: $isIncome) {
@@ -124,6 +160,7 @@ struct TransactionEditorView: View {
       .toolbar {
         ToolbarItem(placement: .cancellationAction) {
           Button("Cancel") { dismiss() }
+            .disabled(isWorking)
         }
         ToolbarItem(placement: .confirmationAction) {
           Button(isWorking ? "Saving…" : "Save", action: save)
@@ -285,7 +322,7 @@ struct TransactionEditorView: View {
   }
 
   private func save() {
-    guard let decimal = AmountParser.parse(amountText), let currency else { return }
+    guard canSave, let decimal = AmountParser.parse(amountText), let currency else { return }
     guard let amount = Money(decimalValue: decimal, currency: currency),
           let day = try? LocalDate(date, in: .current) else {
       errorMessage = String(localized: "That amount has more decimal places than \(currency.rawValue) uses.")
@@ -299,13 +336,17 @@ struct TransactionEditorView: View {
       merchantID: merchantID == existing?.detail.merchantID ? nil : merchantID,
       tagIDs: tagIDs == Set(existing?.detail.tagIDs ?? []) ? nil : tagIDs.sorted { $0.uuidString < $1.uuidString }
     )
-    run {
+    run { [accountID] in
       if let existing {
         return .saved(try await store.update(id: existing.id, draft))
       }
       guard let accountID else { return nil }
       lastAccountID = accountID.uuidString
-      return .saved(try await store.create(draft, accountID: accountID))
+      let saved = try await store.create(draft, accountID: accountID)
+      if saved.amount.currency != currency {
+        currencyMismatch = (saved, currency)
+      }
+      return .saved(saved)
     }
   }
 
@@ -325,7 +366,7 @@ struct TransactionEditorView: View {
       do {
         guard let outcome = try await action() else { return }
         onDone(outcome)
-        dismiss()
+        if currencyMismatch == nil { dismiss() }
       } catch {
         let failure = (error as? TransactionEditingFailure) ?? TransactionEditingFailure(error)
         if !failure.isCancellation { errorMessage = failure.message }

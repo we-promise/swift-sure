@@ -41,10 +41,47 @@ struct LedgerWritesAPIClientTests {
     let fields = try body(request, "transaction")
     #expect(fields["account_id"] as? String == accountID.uuidString.lowercased())
     #expect(fields["date"] as? String == "2026-08-27")
+    #expect(fields["currency"] as? String == "USD")
     #expect((fields["amount"] as? NSNumber)?.decimalValue == Decimal(string: "12.5"))
     #expect(fields["nature"] as? String == "expense")
     #expect(fields["category_id"] as? String == categoryID.uuidString.lowercased())
     #expect(fields["notes"] == nil)
+  }
+
+  @Test("Create pairs the draft currency with its exact positive amount",
+    arguments: ["EUR", "JPY", "KWD", "USD"], [TransactionClassification.expense, .income])
+  func createCurrency(code: String, direction: TransactionClassification) async throws {
+    struct Request: Decodable {
+      struct Fields: Decodable {
+        let amount: Decimal
+        let currency: String?
+        let nature: String
+      }
+      let transaction: Fields
+    }
+
+    let currency = try #require(CurrencyCode(code))
+    var input = try draft(categoryID: nil, notes: "")
+    input.amount = Money(minorUnits: 1_235, currency: currency)
+    input.classification = direction
+    let signed = direction == .expense ? -1_235 : 1_235
+    let response = """
+    {"id":"\(transactionID)","date":"2026-08-27","amount":"\(code) \(input.amount.decimalValue)",
+     "amount_cents":1235,"signed_amount_cents":\(signed),"currency":"\(code)","name":"Cafe",
+     "classification":"\(direction.rawValue)","tags":[],
+     "account":{"id":"\(accountID)","name":"Checking","account_type":"depository"},
+     "created_at":"2026-08-27T10:00:00Z","updated_at":"2026-08-27T10:00:00Z"}
+    """
+    let stub = HTTPDataTransportStub([try .http(json: response, status: 201)])
+    let record = try await TransactionsAPIClient(transport: transport(stub)).create(input, accountID: accountID)
+    let request = try #require(await stub.requests().first)
+    let fields = try JSONDecoder().decode(Request.self, from: #require(request.httpBody)).transaction
+    #expect(fields.currency == code)
+    #expect(fields.amount == Decimal(1235) / Decimal(currency.minorUnitConversion))
+    #expect(fields.nature == direction.rawValue)
+    #expect(record.signedAmount == Money(minorUnits: Int64(signed), currency: currency))
+    #expect(record.classification == direction)
+    #expect(record.accountID == accountID)
   }
 
   @Test("An edit clears a blank note and category instead of leaving them")
@@ -59,6 +96,7 @@ struct LedgerWritesAPIClientTests {
     let fields = try body(request, "transaction")
     #expect(fields["notes"] as? String == "")
     #expect(fields["category_id"] is NSNull)
+    #expect(fields["currency"] == nil)
     #expect(fields["account_id"] == nil)
   }
 

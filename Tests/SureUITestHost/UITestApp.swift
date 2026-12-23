@@ -95,6 +95,8 @@ struct UITestApp: App {
         FixtureMerchantLogos()
       } else if scenario == "assistant-history" {
         FixtureAssistantTabs(connection: sureConnection)
+      } else if scenario == "transaction-currency" {
+        FixtureTransactionEditor()
       } else if scenario.hasPrefix("activity") {
         TabView {
           Tab("Activity", systemImage: "arrow.left.arrow.right") {

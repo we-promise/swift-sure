@@ -10,6 +10,7 @@ struct TransactionWriteDTO: Encodable {
     var date: LocalDate?
     /// Always positive; `nature` carries the direction.
     var amount: Decimal?
+    var currency: String?
     var name: String?
     var nature: String?
     var notes: String?
@@ -25,7 +26,7 @@ struct TransactionWriteDTO: Encodable {
 
     enum CodingKeys: String, CodingKey {
       case accountID = "account_id"
-      case date, amount, name, nature, notes
+      case date, amount, currency, name, nature, notes
       case categoryID = "category_id"
       case merchantID = "merchant_id"
       case tagIDs = "tag_ids"
@@ -36,6 +37,7 @@ struct TransactionWriteDTO: Encodable {
       try container.encodeIfPresent(accountID?.uuidString.lowercased(), forKey: .accountID)
       try container.encodeIfPresent(date, forKey: .date)
       try container.encodeIfPresent(amount, forKey: .amount)
+      try container.encodeIfPresent(currency, forKey: .currency)
       try container.encodeIfPresent(name, forKey: .name)
       try container.encodeIfPresent(nature, forKey: .nature)
       try container.encodeIfPresent(notes, forKey: .notes)
@@ -56,6 +58,8 @@ extension TransactionWriteDTO.Fields {
     self.accountID = accountID
     date = draft.date
     amount = draft.amount.decimalValue
+    // Without an explicit currency Sure uses the family's currency on create.
+    currency = isEdit ? nil : draft.amount.currency.rawValue
     name = draft.name
     nature = draft.classification.rawValue
     notes = draft.notes.isEmpty && !isEdit ? nil : draft.notes
