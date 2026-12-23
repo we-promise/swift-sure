@@ -211,8 +211,9 @@ final class SourceBoundaryUITests: XCTestCase {
     XCTAssertTrue(app.navigationBars["Privacy"].waitForExistence(timeout: 10))
     XCTAssertTrue(app.switches["Usage analytics"].exists)
     XCTAssertTrue(app.switches["Crash reports"].exists)
-    // The back button lives in the side strip on iPhone Duo.
-    let back = app.buttons["BackButton"]
+    // iOS 26 exposes the previous title in the bar. Duo moves Back to the side strip.
+    let navigationBack = app.navigationBars.buttons.firstMatch
+    let back = navigationBack.exists ? navigationBack : app.buttons["BackButton"]
     back.tap()
     app.buttons["Appearance"].tap()
     XCTAssertTrue(app.switches["Hide amounts"].waitForExistence(timeout: 10))
