@@ -6,12 +6,9 @@ struct EditorDatePicker: View {
 
   var body: some View {
     if let selection = Binding($date.selection) {
-      Group {
-        if let latest {
-          DatePicker("Date", selection: selection, in: ...latest, displayedComponents: .date)
-        } else {
-          DatePicker("Date", selection: selection, displayedComponents: .date)
-        }
+      ViewThatFits(in: .horizontal) {
+        picker(selection).datePickerStyle(.compact)
+        picker(selection).datePickerStyle(.wheel)
       }
       .environment(\.timeZone, date.timeZone)
       .labelsHidden()
@@ -19,6 +16,15 @@ struct EditorDatePicker: View {
       Text("This date is unavailable in your time zone.")
         .foregroundStyle(SureTheme.muted)
         .fixedSize(horizontal: false, vertical: true)
+    }
+  }
+
+  @ViewBuilder
+  private func picker(_ selection: Binding<Date>) -> some View {
+    if let latest {
+      DatePicker("Date", selection: selection, in: ...latest, displayedComponents: .date)
+    } else {
+      DatePicker("Date", selection: selection, displayedComponents: .date)
     }
   }
 }

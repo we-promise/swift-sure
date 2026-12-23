@@ -33,7 +33,9 @@ use `EditorDate` to interpret an existing day as Gregorian in the time zone
 where editing started. The picker displays the person's calendar. Saving
 uses the same zone even if the device moves. Only new records default to
 today. If the zone skipped the original day, the editor explains why it
-cannot be saved.
+cannot be saved. At accessibility text sizes, form controls move below
+their labels so the localized date has the full row width. Where the compact
+date still cannot fit, the same binding and date range use the wheel picker.
 
 ## Sessions and access
 
