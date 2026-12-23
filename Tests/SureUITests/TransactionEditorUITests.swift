@@ -49,6 +49,7 @@ final class TransactionEditorUITests: XCTestCase {
     let day = app.descendants(matching: .any)
       .matching(NSPredicate(format: "value CONTAINS '2567' OR label CONTAINS '2567'")).firstMatch
     XCTAssertTrue(day.exists)
+    XCTAssertTrue(app.buttons["Cancel"].isHittable)
     try app.performAccessibilityAudit(for: [.sufficientElementDescription, .textClipped])
     let shot = XCTAttachment(screenshot: app.screenshot())
     shot.name = size.hasSuffix("XXXL") ? "Calendar at the largest text size" : "Existing transaction in the Buddhist calendar"
