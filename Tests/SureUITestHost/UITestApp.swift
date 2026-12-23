@@ -95,6 +95,8 @@ struct UITestApp: App {
         FixtureMerchantLogos()
       } else if scenario == "assistant-history" {
         FixtureAssistantTabs(connection: sureConnection)
+      } else if scenario == "transaction-calendar" {
+        FixtureTransactionEditor(editing: true, splitParent: false)
       } else if scenario == "transaction-currency" || scenario == "transaction-note" {
         FixtureTransactionEditor(editing: scenario == "transaction-note")
       } else if scenario.hasPrefix("activity") {

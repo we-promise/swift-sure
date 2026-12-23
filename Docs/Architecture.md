@@ -28,7 +28,14 @@ SureKit gives the app and the Wallet publisher one timestamp decoder.
 It uses `Date.ISO8601FormatStyle` for UTC timestamps with whole seconds or
 three fractional digits. It keeps the original millisecond precision.
 Other forms, such as time zone offsets, use `ISO8601DateFormatter`.
-Calendar dates still use `LocalDate`.
+Calendar dates use `LocalDate`. Transaction, trade and account value editors
+use `EditorDate` to interpret an existing day as Gregorian in the time zone
+where editing started. The picker displays the person's calendar. Saving
+uses the same zone even if the device moves. Only new records default to
+today. If the zone skipped the original day, the editor explains why it
+cannot be saved. At accessibility text sizes, form controls move below
+their labels so the localized date has the full row width. Where the compact
+date still cannot fit, the same binding and date range use the wheel picker.
 
 ## Sessions and access
 
