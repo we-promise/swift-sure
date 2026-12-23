@@ -1,11 +1,16 @@
 import Foundation
 import Observation
 
-/// One file on its way into Sure: picked, checked by the server, then
-/// imported once the person has confirmed it.
+/// Read one file locally, ask before sharing it for checks, then ask
+/// separately before changing records.
 @MainActor
 @Observable
 final class ImportUploadStore {
+  struct SharingReview: Equatable {
+    let destination: UploadDestination
+    fileprivate let selection: Int
+  }
+
   enum Outcome: Equatable {
     /// A CSV was uploaded and Sure has started on it.
     case started(ImportDetail)
@@ -23,6 +28,12 @@ final class ImportUploadStore {
   }
 
   private(set) var file: ImportFile?
+  private(set) var pendingReview: SharingReview?
+  private var approval: SharingReview?
+  private var selection = 0
+  private var expired = false
+  let destination: UploadDestination?
+  private let currentDestination: () -> UploadDestination?
   private(set) var activity: Activity?
   /// True for a Sure export too large to check in one piece: Sure checks
   /// each part as it arrives instead.
@@ -79,6 +90,7 @@ final class ImportUploadStore {
   init(
     client: any ImportsClient,
     reader: any ImportFileReading,
+    destination: @escaping () -> UploadDestination?,
     accounts: [FinanceAccount] = [],
     familyDateFormat: String? = nil,
     polling: TransferPollingPolicy = .live,
@@ -88,6 +100,8 @@ final class ImportUploadStore {
   ) {
     self.client = client
     self.reader = reader
+    self.currentDestination = destination
+    self.destination = destination()
     self.accounts = accounts
     self.familyDateFormat = familyDateFormat
     self.polling = polling
@@ -99,50 +113,107 @@ final class ImportUploadStore {
 
   var kind: ImportKind? { file?.kind }
   var isBusy: Bool { activity != nil }
+  var hasDestination: Bool {
+    !expired && destination != nil && destination == currentDestination()
+  }
 
   /// True once Sure has said the file is good as it is set up now.
   var canImport: Bool {
-    guard file != nil, !isBusy, outcome == nil else { return false }
+    guard hasDestination, approval != nil, file != nil, !isBusy, outcome == nil else { return false }
     return skipsCheck || check?.isValid == true
   }
 
-  var canCheck: Bool { file != nil && !isBusy && outcome == nil && !skipsCheck && check == nil }
+  var canCheck: Bool {
+    hasDestination && approval != nil && file != nil && !isBusy && outcome == nil && !skipsCheck && check == nil
+  }
 
-  /// Reads the picked file and asks Sure what it makes of it.
+  func discard() {
+    guard !isBusy else { return }
+    clearSelection()
+    errorMessage = nil
+  }
+
+  private func clearSelection() {
+    selection &+= 1
+    approval = nil
+    pendingReview = nil
+    file = nil
+    lastCheck = nil
+    outcome = nil
+    headers = []
+    sessionKey = nil
+    skipsCheck = false
+    accountID = nil
+    columns = ImportDraft.Columns()
+    dateFormat = familyDateFormat
+    numberFormat = nil
+    signage = nil
+    separator = nil
+  }
+
+  func destinationChanged() {
+    guard !hasDestination else { return }
+    expired = true
+    clearSelection()
+    errorMessage = String(localized: "The connection or access changed. Close this screen and choose the file again.")
+  }
+
+  /// Includes both successful and failed asynchronous returns. Never continue
+  /// a check, chunk sequence or retry under a different connection.
+  private func requireCurrent(_ review: SharingReview) throws {
+    try Task.checkCancellation()
+    guard hasDestination, review == approval else {
+      destinationChanged()
+      throw CancellationError()
+    }
+  }
+
+  /// The picker can read a whole financial file. No server call belongs here.
   func pick(_ url: URL) async {
     guard !isBusy else { return }
+    guard hasDestination, let destination else { destinationChanged(); return }
+    clearSelection()
     activity = .reading
+    defer { activity = nil }
     errorMessage = nil
     do {
       let picked = try await reader.read(url)
+      try Task.checkCancellation()
+      guard hasDestination else { destinationChanged(); return }
       if picked.kind == .transactions, picked.content.utf8.count > ImportDraft.maximumBytes {
         throw ImportFileFailure.tooLarge
       }
       file = picked
-      lastCheck = nil
-      outcome = nil
-      headers = []
-      sessionKey = nil
-      columns = ImportDraft.Columns()
       skipsCheck = picked.kind == .sure && picked.content.utf8.count > ImportDraft.maximumBytes
+      pendingReview = SharingReview(destination: destination, selection: selection)
     } catch {
-      activity = nil
+      guard hasDestination else { destinationChanged(); return }
       let failure = DataTransferFailure(error, during: .reading)
       if !failure.isCancellation { errorMessage = failure.message }
-      return
     }
-    activity = nil
-    await runCheck()
+  }
+
+  func confirmSharing(_ review: SharingReview) async {
+    guard hasDestination else { destinationChanged(); return }
+    guard !isBusy, !Task.isCancelled, review == pendingReview, file != nil else { return }
+    approval = review
+    pendingReview = nil
+    if !skipsCheck { await runCheck() }
   }
 
   /// Asks Sure what it makes of the file with the settings as they are now.
   func runCheck() async {
-    guard let draft, !isBusy, !skipsCheck else { return }
+    guard hasDestination else { destinationChanged(); return }
+    guard let approval, let draft, canCheck else { return }
     activity = .checking
     defer { activity = nil }
     errorMessage = nil
     do {
-      var result = try await client.checkImport(draft)
+      var checkedSettings = settings
+      try requireCurrent(approval)
+      var result = try await client.checkImport(draft, destination: approval.destination)
+      try requireCurrent(approval)
+      guard settings == checkedSettings else { return }
       if draft.kind == .transactions {
         headers = result.headers
         // The first look at a CSV: match its column names to what Sure
@@ -150,11 +221,16 @@ final class ImportUploadStore {
         let guess = Self.guessColumns(from: result.headers)
         if draft.columns == ImportDraft.Columns(), guess != draft.columns {
           columns = guess
-          if let guessed = self.draft { result = try await client.checkImport(guessed) }
+          checkedSettings = settings
+          if let guessed = self.draft {
+            result = try await client.checkImport(guessed, destination: approval.destination)
+            try requireCurrent(approval)
+          }
         }
       }
-      lastCheck = (settings, result)
+      lastCheck = (checkedSettings, result)
     } catch {
+      guard hasDestination else { destinationChanged(); return }
       let failure = DataTransferFailure(error, during: .checkingFile)
       if !failure.isCancellation { errorMessage = failure.message }
     }
@@ -180,18 +256,24 @@ final class ImportUploadStore {
   /// Sends the file and starts the import. Only ever called after the person
   /// has confirmed.
   func send() async {
-    guard let draft, canImport else { return }
+    guard hasDestination else { destinationChanged(); return }
+    guard let approval, let draft, canImport, !Task.isCancelled else { return }
     errorMessage = nil
     defer { activity = nil }
     do {
       switch draft.kind {
       case .transactions:
         activity = .starting
-        outcome = .started(try await client.createImport(draft))
+        let detail = try await client.createImport(draft, destination: approval.destination)
+        try requireCurrent(approval)
+        outcome = .started(detail)
       case .sure:
-        outcome = .session(try await sendInParts(draft.content))
+        let session = try await sendInParts(draft.content, approval: approval)
+        try requireCurrent(approval)
+        outcome = .session(session)
       }
     } catch {
+      guard hasDestination else { destinationChanged(); return }
       let failure = DataTransferFailure(error, during: .importing)
       if !failure.isCancellation { errorMessage = failure.message }
     }
@@ -199,12 +281,15 @@ final class ImportUploadStore {
     await didImport()
   }
 
-  private func sendInParts(_ content: String) async throws -> ImportSession {
+  private func sendInParts(_ content: String, approval: SharingReview) async throws -> ImportSession {
     let chunks = try ImportChunker.split(content, maximumBytes: chunkBytes)
+    let destination = approval.destination
     let key = sessionKey ?? makeID().uuidString.lowercased()
     sessionKey = key
     activity = .uploading(part: 1, of: chunks.count)
-    var session = try await client.openImportSession(clientSessionID: key, expectedChunks: chunks.count)
+    try requireCurrent(approval)
+    var session = try await client.openImportSession(clientSessionID: key, expectedChunks: chunks.count, destination: destination)
+    try requireCurrent(approval)
 
     // Only a session that has not been published still takes parts.
     if session.status == .pending {
@@ -212,22 +297,25 @@ final class ImportUploadStore {
       for (index, chunk) in chunks.enumerated() {
         let sequence = index + 1
         guard !session.uploadedSequences.contains(sequence) else { continue }
-        try Task.checkCancellation()
+        try requireCurrent(approval)
         activity = .uploading(part: sequence, of: chunks.count)
         session = try await client.uploadImportChunk(
-          sessionID: session.id, sequence: sequence, clientChunkID: "\(key)-\(sequence)", content: chunk
+          sessionID: session.id, sequence: sequence, clientChunkID: "\(key)-\(sequence)", content: chunk, destination: destination
         )
       }
       activity = .starting
-      session = try await client.publishImportSession(id: session.id)
+      try requireCurrent(approval)
+      session = try await client.publishImportSession(id: session.id, destination: destination)
+      try requireCurrent(approval)
     }
 
     activity = .waiting
     var attempt = 1
     while !session.isFinished, attempt <= polling.maximumAttempts {
       try await polling.sleep(polling.delay(beforeAttempt: attempt))
-      try Task.checkCancellation()
-      session = try await client.fetchImportSession(id: session.id)
+      try requireCurrent(approval)
+      session = try await client.fetchImportSession(id: session.id, destination: destination)
+      try requireCurrent(approval)
       attempt += 1
     }
     return session

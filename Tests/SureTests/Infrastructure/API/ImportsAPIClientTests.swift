@@ -149,7 +149,7 @@ struct ImportsAPIClientTests {
     draft.numberFormat = .dotThousandsCommaDecimal
     draft.signage = .inflowsNegative
     draft.separator = .semicolon
-    let check = try await ImportsAPIClient(transport: transport(stub)).preflight(draft)
+    let check = try await ImportsAPIClient(transport: transport(stub)).preflight(draft, destination: destination)
 
     #expect(!check.isValid)
     #expect(check.rowsCount == 2)
@@ -186,7 +186,7 @@ struct ImportsAPIClientTests {
     let stub = HTTPDataTransportStub([try .http(json: json)])
     var draft = ImportDraft(kind: .sure, content: "{}\n", accountID: accountID)
     draft.columns.date = "Date"
-    let check = try await ImportsAPIClient(transport: transport(stub)).preflight(draft)
+    let check = try await ImportsAPIClient(transport: transport(stub)).preflight(draft, destination: destination)
 
     #expect(check.isValid && check.validRowsCount == 3 && check.invalidRowsCount == 0)
     #expect(check.headers.isEmpty)
@@ -203,8 +203,8 @@ struct ImportsAPIClientTests {
     ])
     let client = ImportsAPIClient(transport: transport(stub))
     let draft = ImportDraft(kind: .transactions, content: "x")
-    await #expect(throws: SureAPIError.validation) { _ = try await client.preflight(draft) }
-    await #expect(throws: SureAPIError.decoding) { _ = try await client.preflight(draft) }
+    await #expect(throws: SureAPIError.validation) { _ = try await client.preflight(draft, destination: destination) }
+    await #expect(throws: SureAPIError.decoding) { _ = try await client.preflight(draft, destination: destination) }
   }
 
   @Test("Creating uploads the file and asks Sure to start at once")
@@ -213,7 +213,7 @@ struct ImportsAPIClientTests {
     var draft = ImportDraft(kind: .transactions, content: "Date,Amount\n", accountID: accountID)
     draft.columns = ImportDraft.Columns(date: "Date", amount: "Amount", name: "Payee", category: "Cat",
       tags: "Tags", notes: "Memo", account: "Acct", currency: "Cur")
-    let detail = try await ImportsAPIClient(transport: transport(stub)).create(draft)
+    let detail = try await ImportsAPIClient(transport: transport(stub)).create(draft, destination: destination)
 
     #expect(detail.record.id == importID)
     let request = try #require(await stub.requests().first)
@@ -242,17 +242,64 @@ struct ImportsAPIClientTests {
     ])
     let client = ImportsAPIClient(transport: transport(stub))
     let draft = ImportDraft(kind: .transactions, content: "x")
-    await #expect(throws: SureAPIError.validation) { _ = try await client.create(draft) }
-    await #expect(throws: SureAPIError.server(500)) { _ = try await client.create(draft) }
-    await #expect(throws: SureAPIError.forbidden) { _ = try await client.create(draft) }
-    await #expect(throws: SureAPIError.decoding) { _ = try await client.create(draft) }
+    await #expect(throws: SureAPIError.validation) { _ = try await client.create(draft, destination: destination) }
+    await #expect(throws: SureAPIError.server(500)) { _ = try await client.create(draft, destination: destination) }
+    await #expect(throws: SureAPIError.forbidden) { _ = try await client.create(draft, destination: destination) }
+    await #expect(throws: SureAPIError.decoding) { _ = try await client.create(draft, destination: destination) }
   }
 
+  @Test("The transport refuses all upload steps under a different server or family", arguments: [true, false])
+  func mismatchedDestination(_ sameServer: Bool) async throws {
+    let current = try SureRequestContext(
+      baseURL: sameServer ? destination.serverURL : URL(string: "https://demo.sure.am")!,
+      authorization: nil, connectionID: sameServer ? "other" : destination.connectionID)
+    let stub = HTTPDataTransportStub([])
+    let transport = SureAPITransport(session: SureSession(context: current), dataTransport: stub)
+    let draft = ImportDraft(kind: .transactions, content: "Date,Amount\n2026-01-01,1\n")
+    let files = ImportsAPIClient(transport: transport)
+    let parts = ImportSessionsAPIClient(transport: transport)
+    await #expect(throws: CancellationError.self) { try await files.preflight(draft, destination: destination) }
+    await #expect(throws: CancellationError.self) { try await files.create(draft, destination: destination) }
+    await #expect(throws: CancellationError.self) {
+      try await parts.create(clientSessionID: "sample", expectedChunks: 1, destination: destination)
+    }
+    await #expect(throws: CancellationError.self) {
+      try await parts.uploadChunk(sessionID: importID, sequence: 1, clientChunkID: "sample-1",
+        content: "{}", destination: destination)
+    }
+    await #expect(throws: CancellationError.self) { try await parts.publish(id: importID, destination: destination) }
+    await #expect(throws: CancellationError.self) { try await parts.fetch(id: importID, destination: destination) }
+    #expect(await stub.requests().isEmpty)
+  }
+
+  @Test("Authorization recovery cannot forward a reviewed file to a new login")
+  func recoveryChangesDestination() async throws {
+    let context = try SureRequestContext(baseURL: destination.serverURL, authorization: nil, connectionID: destination.connectionID)
+    let session = SureSession(context: context)
+    let stub = HTTPDataTransportStub([try .http(status: 401)])
+    let refresh = UploadRecovery(session: session)
+    let files = ImportsAPIClient(transport: SureAPITransport(session: session, dataTransport: stub, unauthorizedRecovery: refresh))
+    let draft = ImportDraft(kind: .transactions, content: "Date,Amount\n2026-01-01,1\n")
+    await #expect(throws: CancellationError.self) { try await files.preflight(draft, destination: destination) }
+    #expect(await stub.requests().count == 1)
+  }
+
+  private struct UploadRecovery: UnauthorizedRequestRecovering {
+    let session: SureSession
+
+    func recoverUnauthorizedRequest(for context: SureRequestContext) async throws -> SureRequestContext? {
+      let other = try SureRequestContext(baseURL: context.baseURL, authorization: nil, connectionID: "new")
+      await session.replaceContext(with: other)
+      return other
+    }
+  }
+
+  private let destination = UploadDestination(serverURL: URL(string: "https://sure.example")!, connectionID: "fixture")
+
   private func transport(_ stub: HTTPDataTransportStub) -> SureAPITransport {
-    SureAPITransport(
-      baseURL: URL(string: "https://sure.example")!, dataTransport: stub,
-      authorizer: UnauthenticatedRequestAuthorizer()
-    )
+    let context = try! SureRequestContext(baseURL: destination.serverURL, authorization: nil,
+      connectionID: destination.connectionID)
+    return SureAPITransport(session: SureSession(context: context), dataTransport: stub)
   }
 
   private func fields(_ request: URLRequest) throws -> [String: Any] {

@@ -20,29 +20,29 @@ struct DataTransferRepository: ImportsClient, ExportsClient, FamilySettingsClien
   func fetchImportRows(id: UUID, page: Int) async throws -> ImportRowPage {
     try await session.liveSession { try await imports.fetchRows(id: id, page: page) }
   }
-  func checkImport(_ draft: ImportDraft) async throws -> ImportCheck {
-    try await session.liveSession { try await imports.preflight(draft) }
+  func checkImport(_ draft: ImportDraft, destination: UploadDestination) async throws -> ImportCheck {
+    try await session.liveSession { try await imports.preflight(draft, destination: destination) }
   }
-  func createImport(_ draft: ImportDraft) async throws -> ImportDetail {
-    try await session.liveSession { try await imports.create(draft) }
+  func createImport(_ draft: ImportDraft, destination: UploadDestination) async throws -> ImportDetail {
+    try await session.liveSession { try await imports.create(draft, destination: destination) }
   }
-  func openImportSession(clientSessionID: String, expectedChunks: Int) async throws -> ImportSession {
+  func openImportSession(clientSessionID: String, expectedChunks: Int, destination: UploadDestination) async throws -> ImportSession {
     try await session.liveSession {
-      try await importSessions.create(clientSessionID: clientSessionID, expectedChunks: expectedChunks)
+      try await importSessions.create(clientSessionID: clientSessionID, expectedChunks: expectedChunks, destination: destination)
     }
   }
-  func fetchImportSession(id: UUID) async throws -> ImportSession {
-    try await session.liveSession { try await importSessions.fetch(id: id) }
+  func fetchImportSession(id: UUID, destination: UploadDestination) async throws -> ImportSession {
+    try await session.liveSession { try await importSessions.fetch(id: id, destination: destination) }
   }
-  func uploadImportChunk(sessionID: UUID, sequence: Int, clientChunkID: String, content: String) async throws -> ImportSession {
+  func uploadImportChunk(sessionID: UUID, sequence: Int, clientChunkID: String, content: String, destination: UploadDestination) async throws -> ImportSession {
     try await session.liveSession {
       try await importSessions.uploadChunk(
-        sessionID: sessionID, sequence: sequence, clientChunkID: clientChunkID, content: content
+        sessionID: sessionID, sequence: sequence, clientChunkID: clientChunkID, content: content, destination: destination
       )
     }
   }
-  func publishImportSession(id: UUID) async throws -> ImportSession {
-    try await session.liveSession { try await importSessions.publish(id: id) }
+  func publishImportSession(id: UUID, destination: UploadDestination) async throws -> ImportSession {
+    try await session.liveSession { try await importSessions.publish(id: id, destination: destination) }
   }
 
   func fetchExports() async throws -> [DataExport] {

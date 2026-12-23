@@ -46,8 +46,16 @@ struct DataTransferAssembly {
     let exportFiles = TemporaryExportFileStore()
     // A file left behind by an earlier run is of no further use.
     Task { await exportFiles.removeAll() }
+    let connection = services.connection
+    let gate = services.accessGate
     imports = ImportsStore(
-      client: client, settings: client, reader: SecurityScopedImportFileReader(), accounts: accounts
+      client: client, settings: client, reader: SecurityScopedImportFileReader(),
+      destination: { [weak connection] in
+        guard let server = connection?.connectedServerURL, let id = connection?.connectedSnapshotIdentity,
+              !id.isEmpty, gate.isAllowed(for: server) else { return nil }
+        return UploadDestination(serverURL: server, connectionID: id)
+      },
+      accounts: accounts
     )
     exports = ExportsStore(client: client, files: exportFiles)
   }

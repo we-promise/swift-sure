@@ -66,12 +66,12 @@ struct ImportsAPIClient {
   }
 
   /// Asks Sure what it makes of a file. Nothing is saved by asking.
-  func preflight(_ draft: ImportDraft) async throws -> ImportCheck {
+  func preflight(_ draft: ImportDraft, destination: UploadDestination) async throws -> ImportCheck {
     let data = try await transport.send(APIRequest<ImportPreflightResponseDTO>(
       method: .post,
       pathComponents: Self.path + ["preflight"],
       body: ImportRequestDTO(draft, publish: false)
-    )).data
+    ).forUpload(to: destination)).data
     guard data.stats.rowsCount >= 0 else { throw SureAPIError.decoding }
     return ImportCheck(
       isValid: data.valid,
@@ -87,13 +87,13 @@ struct ImportsAPIClient {
   }
 
   /// Uploads the file and asks Sure to start importing it at once.
-  func create(_ draft: ImportDraft) async throws -> ImportDetail {
+  func create(_ draft: ImportDraft, destination: UploadDestination) async throws -> ImportDetail {
     try Self.detail(await transport.send(APIRequest<ImportResponseDTO>(
       method: .post,
       pathComponents: Self.path,
       body: ImportRequestDTO(draft, publish: true),
       expectedStatusCodes: [201]
-    )).data)
+    ).forUpload(to: destination)).data)
   }
 
   private static func record(_ dto: ImportSummaryDTO) throws -> ImportRecord {

@@ -54,6 +54,13 @@ The [protected publisher state](FinanceKitSyncArchitecture.md#sharing-and-withdr
 The preference alone cannot start an upload.
 A device flag without an owner cannot authorize sharing.
 
+An upload review belongs to the full committed server address and connection
+ID. Checks, writes, multipart sessions and Wallet enrollment carry both values
+to the transport. It checks them before sending and again on any authentication
+retry. A new login on the same host invalidates the review. A token rotation
+within that login keeps the same identity. File contents stay in memory and
+no upload is queued for a later connection.
+
 Every backend request passes the final `BackendAccessGate` transport check.
 `CachedFinanceRepository` applies offline-read policy above endpoint clients.
 Candidate verification always uses the live gated path, never cached reads.

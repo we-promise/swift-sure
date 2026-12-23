@@ -1,4 +1,5 @@
 import Foundation
+import SureKit
 import Testing
 @testable import Sure
 
@@ -9,7 +10,128 @@ struct ImportUploadStoreTests {
   private let csv = ImportFile(name: "bank.csv", content: "Date,Amount,Description\n2026-01-02,-4.50,Cafe\n")
   private let export = ImportFile(name: "all.ndjson", content: "{\"n\":1}\n{\"n\":2}\n{\"n\":3}\n")
 
-  @Test("Picking a CSV asks Sure to check it, matches its columns, and checks again")
+  @Test("Picking a file cannot send personal content before sharing is confirmed")
+  func localOnlyUntilConsent() async {
+    let client = ImportsClientFake()
+    client.checks = [ImportFixture.check(headers: ["Date", "Amount", "Description"])]
+    let store = makeStore(client, file: csv)
+    await store.pick(url)
+    #expect(store.kind == .transactions)
+    #expect(client.checkedDrafts.isEmpty)
+    #expect(!store.canCheck)
+    #expect(!store.canImport)
+    await store.runCheck()
+    await store.send()
+    #expect(client.checkedDrafts.isEmpty)
+    #expect(client.created.isEmpty)
+    #expect(client.calls.isEmpty)
+  }
+
+  @Test("A multipart export still requires sharing consent even without preflight")
+  func largeExportNeedsConsent() async {
+    let client = ImportsClientFake()
+    let line = String(repeating: "x", count: 1024 * 1024 - 1) + "\n"
+    let large = ImportFile(name: "all.ndjson", content: String(repeating: line, count: 11))
+    let store = makeStore(client, file: large)
+    await store.pick(url)
+    #expect(store.skipsCheck)
+    #expect(!store.canImport)
+    await store.send()
+    #expect(client.calls.isEmpty)
+    let chunks = client.chunkContents.count
+    #expect(chunks == 0)
+  }
+
+  @Test("A demo or private file requires its own approval before either check and a separate Import",
+    arguments: [SureDemoServer.baseURL, ImportFixture.destination.serverURL])
+  func sharingIsPerFile(_ server: URL) async throws {
+    let destination = UploadDestination(serverURL: server, connectionID: "original")
+    let client = ImportsClientFake()
+    client.checks = [ImportFixture.check(headers: ["Date", "Amount", "Description"])]
+    let store = makeStore(client, file: csv, destination: { destination })
+    await store.pick(url)
+    let cancelled = try #require(store.pendingReview)
+    #expect(cancelled.destination == destination)
+    #expect(cancelled.destination.isPublicDemo == (server == SureDemoServer.baseURL))
+    store.discard()
+    #expect(store.file == nil && !store.canImport)
+    await store.pick(url)
+    await store.confirmSharing(cancelled)
+    #expect(client.checkedDrafts.isEmpty)
+    let current = try #require(store.pendingReview)
+    await store.confirmSharing(current)
+    #expect(client.checkedDrafts.map(\.content) == [csv.content, csv.content])
+    #expect(client.created.isEmpty)
+    #expect(store.canImport)
+    await store.send()
+    #expect(client.created.map(\.content) == [csv.content])
+    #expect(client.destinations == [destination, destination, destination])
+    await store.pick(url)
+    #expect(!store.canImport && !store.canCheck && store.pendingReview != nil)
+    await store.send()
+    #expect(client.created.count == 1)
+  }
+
+  @Test("A changed connection or lost permission cancels a pending review or an already checked file",
+    arguments: ["demo-private", "private-demo", "new-family", "expired"], [true, false])
+  func changedDestination(_ change: String, afterCheck: Bool) async throws {
+    let demo = UploadDestination(serverURL: SureDemoServer.baseURL, connectionID: "demo")
+    let other = UploadDestination(serverURL: ImportFixture.destination.serverURL, connectionID: "other")
+    var live: UploadDestination? = change == "demo-private" ? demo : ImportFixture.destination
+    let client = ImportsClientFake()
+    let store = makeStore(client, file: csv, destination: { live })
+    await store.pick(url)
+    let review = try #require(store.pendingReview)
+    if afterCheck { await store.confirmSharing(review) }
+    live = switch change {
+    case "demo-private": ImportFixture.destination
+    case "private-demo": demo
+    case "new-family": other
+    default: nil
+    }
+    #expect(!store.canCheck && !store.canImport)
+    await store.confirmSharing(review)
+    await store.send()
+    #expect(store.file == nil && store.check == nil && store.errorMessage != nil)
+    live = review.destination
+    await store.confirmSharing(review)
+    #expect(client.checkedDrafts.count == (afterCheck ? 1 : 0))
+    #expect(client.created.isEmpty && client.calls.isEmpty)
+  }
+
+  @Test("Changing server during column matching prevents the second check")
+  func changedWhileChecking() async {
+    var live = UploadDestination(serverURL: SureDemoServer.baseURL, connectionID: "demo")
+    let client = ImportsClientFake()
+    client.checks = [ImportFixture.check(headers: ["Date", "Amount", "Description"])]
+    client.onRequest = { live = ImportFixture.destination }
+    let store = makeStore(client, file: csv, destination: { live })
+    await pickAndShare(store)
+    #expect(client.checkedDrafts.count == 1)
+    #expect(store.file == nil && store.check == nil && store.headers.isEmpty && !store.canImport)
+    #expect(client.created.isEmpty)
+  }
+
+  @Test("A session switch while opening or uploading a part stops later parts and publishing", arguments: [0, 1, 3])
+  func switchedDuringMultipart(_ cutoff: Int) async {
+    var live = UploadDestination(serverURL: SureDemoServer.baseURL, connectionID: "demo")
+    let original = live
+    let client = ImportsClientFake()
+    let store = makeStore(client, file: export, chunkBytes: 8, destination: { live })
+    await pickAndShare(store)
+    var sent = 0
+    client.onRequest = {
+      if sent == cutoff { live = ImportFixture.destination }
+      sent += 1
+    }
+    await store.send()
+    #expect(client.chunkContents.count == cutoff)
+    #expect(!client.calls.contains("publish"))
+    #expect(client.destinations.allSatisfy { $0 == original })
+    #expect(store.outcome == nil && store.file == nil)
+  }
+
+  @Test("Confirming a CSV asks Sure to check it, matches its columns, and checks again")
   func pickCSV() async {
     let client = ImportsClientFake()
     client.checks = [
@@ -18,7 +140,7 @@ struct ImportUploadStoreTests {
     ]
     let store = makeStore(client, file: csv)
     #expect(!store.canImport)
-    await store.pick(url)
+    await pickAndShare(store)
 
     #expect(store.kind == .transactions)
     #expect(store.headers == ["Date", "Amount", "Description"])
@@ -36,7 +158,7 @@ struct ImportUploadStoreTests {
   func settingsInvalidate() async {
     let client = ImportsClientFake()
     let store = makeStore(client, file: csv)
-    await store.pick(url)
+    await pickAndShare(store)
     #expect(store.canImport)
 
     store.signage = .inflowsNegative
@@ -57,7 +179,7 @@ struct ImportUploadStoreTests {
     let client = ImportsClientFake()
     client.checks = [ImportFixture.check(valid: false)]
     let store = makeStore(client, file: csv)
-    await store.pick(url)
+    await pickAndShare(store)
     #expect(store.check?.isValid == false)
     #expect(!store.canImport)
     await store.send()
@@ -82,7 +204,7 @@ struct ImportUploadStoreTests {
     let refusing = ImportsClientFake()
     refusing.checkFailure = SureAPIError.validation
     let unchecked = makeStore(refusing, file: csv)
-    await unchecked.pick(url)
+    await pickAndShare(unchecked)
     #expect(unchecked.errorMessage?.isEmpty == false)
     #expect(unchecked.check == nil && !unchecked.canImport && unchecked.canCheck)
   }
@@ -93,7 +215,7 @@ struct ImportUploadStoreTests {
     client.checks = [ImportFixture.check(rows: 1)]
     var reloaded = 0
     let store = makeStore(client, file: csv, didImport: { reloaded += 1 })
-    await store.pick(url)
+    await pickAndShare(store)
     store.accountID = ImportFixture.account
     store.columns.date = "Date"
     await store.runCheck()
@@ -118,7 +240,7 @@ struct ImportUploadStoreTests {
     client.createFailure = SureAPIError.forbidden
     var reloaded = 0
     let store = makeStore(client, file: csv, didImport: { reloaded += 1 })
-    await store.pick(url)
+    await pickAndShare(store)
     await store.send()
 
     #expect(store.outcome == nil)
@@ -135,7 +257,7 @@ struct ImportUploadStoreTests {
     let recorder = TransferSleepRecorder()
     // Each line is 8 bytes with its line break, so each part holds one line.
     let store = makeStore(client, file: export, recorder: recorder, chunkBytes: 8)
-    await store.pick(url)
+    await pickAndShare(store)
     #expect(store.kind == .sure)
     #expect(client.checkedDrafts.first?.kind == .sure)
     await store.send()
@@ -155,7 +277,7 @@ struct ImportUploadStoreTests {
     let client = ImportsClientFake()
     client.failingSequences = [2]
     let store = makeStore(client, file: export, chunkBytes: 8)
-    await store.pick(url)
+    await pickAndShare(store)
     await store.send()
 
     #expect(store.outcome == nil)
@@ -176,7 +298,7 @@ struct ImportUploadStoreTests {
     let client = ImportsClientFake()
     client.session = ImportFixture.session(.importing, uploaded: [1, 2, 3])
     let store = makeStore(client, file: export, chunkBytes: 8)
-    await store.pick(url)
+    await pickAndShare(store)
     await store.send()
     let key = ImportFixture.key.uuidString.lowercased()
     #expect(client.calls == ["open \(key) 3", "status"])
@@ -188,7 +310,7 @@ struct ImportUploadStoreTests {
     client.statuses = [.importing]
     let recorder = TransferSleepRecorder()
     let store = makeStore(client, file: export, recorder: recorder)
-    await store.pick(url)
+    await pickAndShare(store)
     await store.send()
 
     #expect(client.calls.filter { $0 == "status" }.count == 3)
@@ -203,7 +325,7 @@ struct ImportUploadStoreTests {
     let big = ImportFile(name: "all.jsonl", content: String(repeating: line, count: 11))
     let client = ImportsClientFake()
     let store = makeStore(client, file: big)
-    await store.pick(url)
+    await pickAndShare(store)
 
     #expect(store.skipsCheck)
     #expect(client.checkedDrafts.isEmpty)
@@ -224,12 +346,20 @@ struct ImportUploadStoreTests {
     #expect(columns.category == nil && columns.currency == nil)
   }
 
+  private func pickAndShare(_ store: ImportUploadStore) async {
+    await store.pick(url)
+    guard let review = store.pendingReview else { Issue.record("Missing review"); return }
+    await store.confirmSharing(review)
+  }
+
   private func makeStore(
     _ client: ImportsClientFake, file: ImportFile?, recorder: TransferSleepRecorder? = nil,
-    chunkBytes: Int = ImportDraft.chunkBytes, didImport: @escaping () async -> Void = { }
+    chunkBytes: Int = ImportDraft.chunkBytes,
+    destination: @escaping () -> UploadDestination? = { ImportFixture.destination },
+    didImport: @escaping () async -> Void = { }
   ) -> ImportUploadStore {
     ImportUploadStore(
-      client: client, reader: ImportFileReaderFake(file: file),
+      client: client, reader: ImportFileReaderFake(file: file), destination: destination,
       polling: (recorder ?? TransferSleepRecorder()).policy(),
       makeID: { ImportFixture.key }, chunkBytes: chunkBytes, didImport: didImport
     )
