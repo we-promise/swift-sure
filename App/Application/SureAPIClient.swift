@@ -143,9 +143,9 @@ struct SureAPIClient {
     )
   }
 
-  func updateTransaction(id: UUID, _ draft: TransactionDraft) async throws -> FinanceTransaction {
+  func updateTransaction(id: UUID, _ changes: TransactionUpdate) async throws -> FinanceTransaction {
     try FinancePresentationMapping.transaction(
-      from: await TransactionsAPIClient(transport: transport).update(id: id, draft)
+      from: await TransactionsAPIClient(transport: transport).update(id: id, changes)
     )
   }
 

@@ -42,7 +42,7 @@ struct TransactionEditorView: View {
     self.existing = existing
     if case .new(let id) = target { _accountID = State(initialValue: id) }
     _name = State(initialValue: existing?.merchant ?? "")
-    _amountText = State(initialValue: existing.map { "\($0.amount.decimalValue)" } ?? "")
+    _amountText = State(initialValue: existing.map { "\($0.editingAmount)" } ?? "")
     _isIncome = State(initialValue: existing?.kind == .income)
     _date = State(initialValue: existing.flatMap { transaction in
       Calendar.current.date(from: DateComponents(
@@ -61,8 +61,13 @@ struct TransactionEditorView: View {
 
   private var trimmedName: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
 
+  private var enteredAmount: Decimal? {
+    if let existing, amountText == "\(existing.editingAmount)" { return existing.editingAmount }
+    return AmountParser.parse(amountText)
+  }
+
   private var canSave: Bool {
-    !trimmedName.isEmpty && AmountParser.parse(amountText) != nil && currency != nil && !isWorking
+    !trimmedName.isEmpty && enteredAmount != nil && currency != nil && !isWorking
   }
 
   /// Every category, plus the one already set if the list could not be loaded.
@@ -140,6 +145,7 @@ struct TransactionEditorView: View {
             Text("Income").tag(true)
           }
           .pickerStyle(.segmented)
+          .disabled(existing?.permitsAmountChange == false)
           fields
           if let errorMessage { Notice(errorMessage) }
           if existing != nil {
@@ -218,10 +224,13 @@ struct TransactionEditorView: View {
       FormRow("Amount") {
         HStack(spacing: 6) {
           TextField("0.00", text: $amountText)
+            .accessibilityLabel("Amount")
+            .disabled(existing?.permitsAmountChange == false)
             .multilineTextAlignment(.trailing)
             .monospacedDigit()
             .keyboardType(.decimalPad)
             .accessibilityIdentifier("transaction-amount-field")
+            .amountPrivacy(existing?.permitsAmountChange == false)
           if let currency {
             Text(currency.rawValue).foregroundStyle(SureTheme.muted)
           }
@@ -230,13 +239,14 @@ struct TransactionEditorView: View {
       RowRule(inset: .text)
       FormRow("Date") {
         DatePicker("Date", selection: $date, displayedComponents: .date)
+          .disabled(existing?.detail.isSplitParent == true)
           .labelsHidden()
       }
       RowRule(inset: .text)
       FormRow("Category") {
         Menu {
           Picker("Category", selection: $categoryID) {
-            Text("None").tag(UUID?.none)
+            if existing?.detail.categoryID == nil { Text("None").tag(UUID?.none) }
             ForEach(categories) { category in
               Text(category.name).tag(UUID?.some(category.id))
             }
@@ -277,6 +287,7 @@ struct TransactionEditorView: View {
         RowRule(inset: .text)
       }
       TextField("Notes", text: $notes, axis: .vertical)
+        .accessibilityIdentifier("transaction-notes-field")
         .lineLimit(1...5)
         .padding(.horizontal, 16)
         .padding(.vertical, 16)
@@ -322,24 +333,32 @@ struct TransactionEditorView: View {
   }
 
   private func save() {
-    guard canSave, let decimal = AmountParser.parse(amountText), let currency else { return }
-    guard let amount = Money(decimalValue: decimal, currency: currency),
-          let day = try? LocalDate(date, in: .current) else {
+    guard canSave, let decimal = enteredAmount, let currency,
+          let day = try? LocalDate(date, in: .current) else { return }
+    let direction: TransactionClassification = isIncome ? .income : .expense
+    let note = notes.trimmingCharacters(in: .whitespacesAndNewlines)
+    if let existing {
+      guard let changes = TransactionUpdate(
+        editing: existing, name: trimmedName, amount: decimal, classification: direction,
+        date: day, categoryID: categoryID, notes: note, merchantID: merchantID, tagIDs: tagIDs
+      ) else {
+        errorMessage = String(localized: "That amount has more decimal places than \(currency.rawValue) uses.")
+        return
+      }
+      guard changes != TransactionUpdate() else { dismiss(); return }
+      run { .saved(try await store.update(id: existing.id, changes)) }
+      return
+    }
+    guard let amount = Money(decimalValue: decimal, currency: currency) else {
       errorMessage = String(localized: "That amount has more decimal places than \(currency.rawValue) uses.")
       return
     }
     let draft = TransactionDraft(
-      name: trimmedName, amount: amount, classification: isIncome ? .income : .expense,
-      date: day, categoryID: categoryID, notes: notes.trimmingCharacters(in: .whitespacesAndNewlines),
-      // Sent only when changed here, so an edit never drops a merchant or
-      // tags this screen did not know about.
-      merchantID: merchantID == existing?.detail.merchantID ? nil : merchantID,
-      tagIDs: tagIDs == Set(existing?.detail.tagIDs ?? []) ? nil : tagIDs.sorted { $0.uuidString < $1.uuidString }
+      name: trimmedName, amount: amount, classification: direction,
+      date: day, categoryID: categoryID, notes: note, merchantID: merchantID,
+      tagIDs: tagIDs.isEmpty ? nil : tagIDs.sorted { $0.uuidString < $1.uuidString }
     )
     run { [accountID] in
-      if let existing {
-        return .saved(try await store.update(id: existing.id, draft))
-      }
       guard let accountID else { return nil }
       lastAccountID = accountID.uuidString
       let saved = try await store.create(draft, accountID: accountID)

@@ -223,10 +223,9 @@ struct TransactionEnrichmentAPIClientTests {
       name: "Cafe", amount: Money(minorUnits: 1_250, currency: CurrencyCode("USD")!), classification: .expense,
       date: try LocalDate(year: 2026, month: 8, day: 27), categoryID: nil, notes: ""
     )
-    _ = try await client.update(id: transactionID, draft)
+    _ = try await client.update(id: transactionID, TransactionUpdate(notes: "Changed"))
     draft.merchantID = merchantID
-    draft.tagIDs = []
-    _ = try await client.update(id: transactionID, draft)
+    _ = try await client.update(id: transactionID, TransactionUpdate(merchantID: merchantID, tagIDs: []))
     draft.tagIDs = [workTag]
     _ = try await client.create(draft, accountID: accountID)
 

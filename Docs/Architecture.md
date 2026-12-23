@@ -13,11 +13,10 @@ The app has three data paths. This document covers the first.
 ## Sure server data
 
 For a connected session, Sure is the system of record. The client presents
-server resources and maintains a private local cache. Server financial data is
-read-only in the client. The writes it makes are authentication and token
-lifecycle, push subscriptions, insight acknowledgment
-([InsightAcknowledgment.md](InsightAcknowledgment.md)) and the Wallet
-publisher's uploads.
+server resources and maintains a private local cache. The client waits for
+Sure to confirm each financial write. See the
+[contract baseline](SureContractBaseline.md) for the supported operations
+and [insight acknowledgment](InsightAcknowledgment.md) for dismissals.
 
 The only on-device aggregation is the separately labeled Wallet local preview,
 available before the first Sure connection and after explicit logout.
@@ -110,7 +109,10 @@ screens request 31 days. Browsing historical summaries does not expand those
 windows.
 
 Activity sorts transaction positions by date and uses UUID order for ties.
-It copies each transaction into the result once.
+It copies each transaction into the result once. Downloaded transaction
+detail retains the exact entry magnitude separately from its displayed
+minor units, along with any split-parent and transfer restrictions. The
+editor compares the draft with the opening record and sends only changes.
 
 `cash_flow` reuses IncomeStatement's user/account scope, exclusions, and
 FX behavior. Amounts remain Decimal, including sub-minor-unit FX precision. The

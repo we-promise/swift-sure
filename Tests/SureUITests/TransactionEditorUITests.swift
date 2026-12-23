@@ -2,6 +2,31 @@ import XCTest
 
 final class TransactionEditorUITests: XCTestCase {
   @MainActor
+  func testAnnotatingASplitParentPreservesItsStoredAmount() throws {
+    continueAfterFailure = false
+    let app = XCUIApplication()
+    app.launchEnvironment["SURE_SCENARIO"] = "transaction-note"
+    app.launchArguments = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityM"]
+    app.launch()
+    let amount = app.textFields["transaction-amount-field"]
+    XCTAssertTrue(amount.waitForExistence(timeout: 10))
+    XCTAssertEqual(amount.value as? String, "12.3456")
+    XCTAssertFalse(amount.isEnabled)
+    XCTAssertFalse(app.buttons["Income"].isEnabled)
+    try app.performAccessibilityAudit(for: .sufficientElementDescription)
+    let shot = XCTAttachment(screenshot: app.screenshot())
+    shot.name = "Preserved split parent amount"
+    shot.lifetime = .keepAlways
+    add(shot)
+    let note = app.descendants(matching: .any).matching(identifier: "transaction-notes-field").firstMatch
+    if !note.isHittable { app.swipeUp() }
+    note.tap()
+    note.typeText("Reviewed")
+    app.buttons["Save"].tap()
+    XCTAssertTrue(app.staticTexts["Reviewed"].waitForExistence(timeout: 6))
+  }
+
+  @MainActor
   func testChangingAccountUsesItsCurrencyAndShowsAConfirmedMismatchOnce() throws {
     continueAfterFailure = false
     let app = XCUIApplication()

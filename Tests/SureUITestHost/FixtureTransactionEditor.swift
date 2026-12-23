@@ -3,6 +3,18 @@ import SureKit
 
 /// A USD family with a second account in EUR. The server deliberately returns USD.
 struct FixtureTransactionEditor: View {
+  let editing: Bool
+  @State private var confirmed: FinanceTransaction?
+
+  private var target: TransactionEditorView.Target {
+    guard editing else { return .new(accountID: Self.accounts[0].id) }
+    var row = FixtureActivity.transactions[1]
+    row.amount = Money(minorUnits: 1_235, currency: CurrencyCode("USD")!)
+    row.detail = TransactionDetail(source: .sure, categoryID: Self.accounts[0].id,
+      storedMagnitude: Decimal(string: "12.3456"), isSplitParent: true)
+    return .existing(row)
+  }
+
   private static let accounts: [FinanceAccount] = {
     var accounts = Array(FixtureBankConnections.accounts.prefix(2))
     accounts[1].name = "Euro account"
@@ -18,14 +30,33 @@ struct FixtureTransactionEditor: View {
   )
 
   var body: some View {
-    TransactionEditorView(store: store, target: .new(accountID: Self.accounts[0].id))
+    if let confirmed, editing {
+      Text(confirmed.detail.notes ?? "")
+    } else {
+      TransactionEditorView(store: store, target: target) { result in
+        if case .saved(let saved) = result { confirmed = saved }
+      }
+    }
   }
 }
 
 private struct CurrencyResponse: HTTPDataTransport {
   func data(for request: URLRequest) async throws -> (Data, URLResponse) {
-    guard request.httpMethod == "POST", let url = request.url,
+    guard let url = request.url,
           let data = request.httpBody else { throw URLError(.unsupportedURL) }
+    if request.httpMethod == "PATCH" {
+      let fields = try JSONDecoder().decode([String: [String: String]].self, from: data)
+      guard fields == ["transaction": ["notes": "Reviewed"]] else { throw URLError(.badServerResponse) }
+      let answer = """
+      {"id":"\(url.lastPathComponent)","date":"2024-02-15","amount":"$12.35","amount_cents":1235,
+       "currency":"USD","amount_decimal":"12.3456","split_parent":true,"notes":"Reviewed",
+       "name":"Whole Foods","classification":"expense","tags":[],
+       "account":{"id":"\(FixtureActivity.transactions[1].accountID)","name":"Checking","account_type":"depository"},
+       "created_at":"2024-02-15T10:00:00Z","updated_at":"2024-02-15T12:00:00Z"}
+      """
+      return (Data(answer.utf8), HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: nil)!)
+    }
+    guard request.httpMethod == "POST" else { throw URLError(.unsupportedURL) }
     struct Input: Decodable {
       struct Fields: Decodable {
         let currency: String

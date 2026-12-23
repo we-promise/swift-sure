@@ -105,8 +105,8 @@ final class TransactionEditingStore {
     try await saved { try await client.createTransaction(draft, accountID: accountID) }
   }
 
-  func update(id: UUID, _ draft: TransactionDraft) async throws -> FinanceTransaction {
-    try await saved { try await client.updateTransaction(id: id, draft) }
+  func update(id: UUID, _ changes: TransactionUpdate) async throws -> FinanceTransaction {
+    try await saved { try await client.updateTransaction(id: id, changes) }
   }
 
   func setCategory(_ category: TransactionCategory, for transaction: FinanceTransaction) async throws -> FinanceTransaction {

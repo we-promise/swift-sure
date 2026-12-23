@@ -17,4 +17,8 @@ struct TransactionRecord: Equatable, Sendable {
   var merchantID: UUID? = nil
   /// One for each of `tags`, in the same order.
   var tagIDs: [UUID] = []
+  /// Unrounded magnitude in this transaction's currency. Direction comes from classification.
+  var storedMagnitude: Decimal?
+  var isSplitParent = false
+  var isTransfer = false
 }

@@ -84,18 +84,78 @@ struct LedgerWritesAPIClientTests {
     #expect(record.accountID == accountID)
   }
 
-  @Test("An edit clears a blank note and category instead of leaving them")
+  @Test("A note-only PATCH preserves the unrounded amount and annotation permissions",
+    arguments: [false, true], ["", #""split_parent":true,"#, #""transfer":{"id":"00000000-0000-4000-8000-000000000521"},"#])
+  func noteOnly(income: Bool, flags: String) async throws {
+    let direction: TransactionClassification = income ? .income : .expense
+    let row = """
+    {"id":"\(transactionID)","date":"2026-08-27","amount":"$12.35","amount_cents":1235,
+     "currency":"USD","amount_decimal":"\(income ? "-" : "")12.3456","name":"Cafe",\(flags)
+     "classification":"\(direction.rawValue)","tags":[],"notes":"Old",
+     "account":{"id":"\(accountID)","name":"Checking","account_type":"depository"},
+     "created_at":"2026-08-27T10:00:00Z","updated_at":"2026-08-27T10:00:00Z"}
+    """
+    let page = #"{"transactions":[\#(row)],"pagination":{"page":1,"per_page":100,"total_count":1,"total_pages":1}}"#
+    let stub = HTTPDataTransportStub([try .http(json: page), try .http(json: row.replacingOccurrences(of: "Old", with: "New"))])
+    let client = TransactionsAPIClient(transport: transport(stub))
+    let record = try #require(try await client.fetchAll().first)
+    let original = try FinancePresentationMapping.transaction(from: record)
+    let codec = FinanceDataSnapshotCodec()
+    let data = try codec.encode(FinanceDataSnapshot(serverURL: URL(string: "https://sure.example")!,
+      connectionIdentity: "fixture", accounts: [], transactions: [original], budgets: [], insights: []))
+    let saved = try #require(try codec.decode(data).transactions.first)
+    #expect(saved.amount.minorUnits == 1235)
+    #expect(saved.editingAmount == Decimal(string: "12.3456"))
+    #expect(saved.permitsAmountChange == flags.isEmpty)
+    let edit = try #require(TransactionUpdate(editing: saved, name: saved.merchant, amount: saved.editingAmount,
+      classification: direction, date: saved.date, categoryID: nil, notes: "New", merchantID: nil, tagIDs: []))
+    let confirmed = try await client.update(id: transactionID, edit)
+    let request = try #require(await stub.requests().last)
+    #expect(try body(request, "transaction") as? [String: String] == ["notes": "New"])
+    #expect(confirmed.notes == "New")
+    #expect(confirmed.storedMagnitude == saved.editingAmount)
+    #expect(confirmed.classification == direction)
+  }
+
+  @Test("Intentional changes stay sparse and income keeps its sign")
+  func deliberateEdit() async throws {
+    var original = BillFixture.payment(1, day: 10, income: true)
+    original.detail.storedMagnitude = Decimal(string: "12.3456")
+    func changes(_ value: Decimal, _ kind: TransactionClassification, category: UUID? = nil) throws -> TransactionUpdate {
+      try #require(TransactionUpdate(editing: original, name: original.merchant, amount: value, classification: kind,
+        date: original.date, categoryID: category, notes: "", merchantID: nil, tagIDs: []))
+    }
+    #expect(try changes(original.editingAmount, .income) == TransactionUpdate())
+    #expect(try changes(original.editingAmount, .expense) == TransactionUpdate(classification: .expense))
+    #expect(try changes(original.editingAmount, .income, category: categoryID) == TransactionUpdate(categoryID: categoryID))
+    let amount = try changes(13, .income)
+    #expect(amount.amount?.decimalValue == 13)
+    #expect(amount.classification == .income)
+    original.detail.isSplitParent = true
+    #expect(try changes(13, .expense) == TransactionUpdate())
+  }
+
+  @Test("Sure can reject a split child even for a note. Propagate validation without retrying.")
+  func splitChild() async throws {
+    let stub = HTTPDataTransportStub([try .http(json: #"{"error":"validation_failed"}"#, status: 422)])
+    await #expect(throws: SureAPIError.validation) {
+      _ = try await TransactionsAPIClient(transport: transport(stub)).update(id: transactionID, .init(notes: "New"))
+    }
+    #expect(await stub.requests().count == 1)
+  }
+
+  @Test("Clearing a note sends only the empty note")
   func updateClearsBlanks() async throws {
     let stub = HTTPDataTransportStub([try .http(json: transactionJSON)])
     _ = try await TransactionsAPIClient(transport: transport(stub))
-      .update(id: transactionID, try draft(categoryID: nil, notes: ""))
+      .update(id: transactionID, TransactionUpdate(notes: ""))
 
     let request = try #require(await stub.requests().first)
     #expect(request.httpMethod == "PATCH")
     #expect(request.url?.path == "/api/v1/transactions/\(transactionID.uuidString.lowercased())")
     let fields = try body(request, "transaction")
     #expect(fields["notes"] as? String == "")
-    #expect(fields["category_id"] is NSNull)
+    #expect(fields.keys.sorted() == ["notes"])
     #expect(fields["currency"] == nil)
     #expect(fields["account_id"] == nil)
   }

@@ -10,6 +10,11 @@ struct TransactionCollectionDTO: Decodable {
     var amount: String
     var amountCents: Int64?
     var signedAmountCents: Int64?
+    var amountDecimal: String?
+    var splitParent: Bool?
+    var transfer: TransferDTO?
+
+    struct TransferDTO: Decodable { var id: UUID }
     var currency: String
     var name: String
     var notes: String?
@@ -30,6 +35,9 @@ struct TransactionCollectionDTO: Decodable {
       case amount
       case amountCents = "amount_cents"
       case signedAmountCents = "signed_amount_cents"
+      case amountDecimal = "amount_decimal"
+      case splitParent = "split_parent"
+      case transfer
       case currency
       case name
       case notes
