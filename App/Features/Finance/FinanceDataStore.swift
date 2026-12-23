@@ -22,6 +22,7 @@ final class FinanceDataStore {
   private var hasRequestedSessionRefresh = false
   private var disconnected = false
   private var generation = 0
+  private var transactionRevision = 0
   private(set) var acknowledgingInsightIDs: Set<String> = []
   private(set) var insightAcknowledgmentError: String?
 
@@ -121,7 +122,14 @@ final class FinanceDataStore {
 
   func refreshIfNeeded() async { if !hasRequestedSessionRefresh { await refresh() } }
 
-  func refresh() async {
+  func apply(_ change: TransactionListChange) {
+    guard connection.isConfigured, !disconnected, let window = try? recentWindow() else { return }
+    transactionRevision &+= 1
+    transactionsResource.suspend()
+    change.apply(to: &transactionsResource.value, accountID: nil, window: window)
+  }
+
+  func refresh(afterWrite: Bool = false) async {
     guard connection.isConfigured else { return }
     let request = generation
     disconnected = false
@@ -138,7 +146,7 @@ final class FinanceDataStore {
         if live { syncInsights(insights) }
       },
       { [self] in await loadSummary() }
-    ])
+    ], coalesceIfBusy: !afterWrite)
   }
 
   func refreshAccounts() async {
@@ -187,6 +195,7 @@ final class FinanceDataStore {
 
   func restoreSnapshotIfAvailable() async {
     let request = generation
+    let revision = transactionRevision
     guard connection.isConfigured, let snapshot = await client.cachedSnapshot(), request == generation,
           connection.isConfigured else { return }
     let balance = await client.readMetadata(for: "balance-sheet")
@@ -195,7 +204,7 @@ final class FinanceDataStore {
     let insights = await client.readMetadata(for: "insights")
     let preview = await client.readMetadata(for: "legacy-preview")
     guard request == generation, connection.isConfigured else { return }
-    if let preview, let window = try? recentWindow() {
+    if revision == transactionRevision, let preview, let window = try? recentWindow() {
       transactionsResource.restore(snapshot.transactions.filter { window.contains($0.date) }, metadata: preview)
     }
     if let balance { balanceSheetResource.restore(snapshot.balanceSheet, metadata: balance) }

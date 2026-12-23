@@ -1,4 +1,5 @@
 import Foundation
+import SureKit
 import Testing
 @testable import Sure
 
@@ -111,6 +112,55 @@ struct AssistantStoreTests {
       "Why is dining higher?",
       "Three extra restaurant visits drove the increase."
     ])
+  }
+
+  @Test("A delayed list or selection cannot undo a confirmed chat change",
+    arguments: [true, false], [true, false])
+  func delayedReads(delete: Bool, cached: Bool) async throws {
+    let directory = URL.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let chat = AssistantConversation(id: deterministicUUID(7), title: "Original", updatedAt: testReadDate)
+    let remote = RemoteAssistantSpy(conversations: [chat], details: [chat.id: .init(conversation: chat, messages: [])])
+    let gate = BackendAccessGate(now: { testReadDate })
+    gate.update(expiration: .distantFuture)
+    func repository() -> CachedFinanceRepository {
+      let reads = FinanceReadFake()
+      return CachedFinanceRepository(base: reads, history: reads, summaries: reads,
+        cache: ServerReadCache(directory: directory), gate: gate, identity: { (URL(string: "https://sure.example")!, "fixture") },
+        now: { testReadDate }, remote: remote)
+    }
+    let client: any RemoteAssistantClient = cached ? repository() : remote
+    let store = makeStore(connection: AssistantConnectionStub(isConfigured: true), remoteAssistant: client)
+    await store.refreshConversations()
+    _ = try await client.fetchConversation(id: chat.id)
+    let lists = ReadBarrier<[AssistantConversation]>()
+    let details = ReadBarrier<AssistantConversationDetail>()
+    await remote.delay(lists: lists, details: details)
+    let refresh = Task { await store.refreshConversations() }
+    let selection = Task { await store.selectConversation(chat) }
+    await lists.started()
+    await details.started()
+    if delete {
+      #expect(await store.delete(chat.id, isLocal: false))
+    } else {
+      #expect(await store.rename(chat.id, isLocal: false, to: "Updated"))
+    }
+    await lists.finish([chat])
+    await details.finish(.init(conversation: chat, messages: []))
+    await refresh.value
+    await selection.value
+    #expect(store.conversations.map(\.title) == (delete ? [] : ["Updated"]))
+    #expect(store.selectedConversationID == nil)
+    #expect(!store.isLoadingConversation)
+    #expect(!store.isLoadingConversations)
+    #expect(store.conversationErrorMessage == nil)
+    if cached {
+      gate.update(expiration: nil)
+      let reopened = repository()
+      #expect(try await reopened.fetchConversations() == store.conversations)
+      let detail = try? await reopened.fetchConversation(id: chat.id)
+      #expect(detail?.conversation.title == (delete ? nil : "Updated"))
+    }
   }
 
   @Test("A Sure chat can be renamed and deleted, and deleting the open one starts a new chat")
@@ -539,6 +589,13 @@ private actor RemoteAssistantSpy: RemoteAssistantClient {
   private var titles: [String] = []
   private var conversations: [AssistantConversation]
   private var details: [UUID: AssistantConversationDetail]
+  private var listsBarrier: ReadBarrier<[AssistantConversation]>?
+  private var detailsBarrier: ReadBarrier<AssistantConversationDetail>?
+
+  func delay(lists: ReadBarrier<[AssistantConversation]>, details: ReadBarrier<AssistantConversationDetail>) {
+    listsBarrier = lists
+    detailsBarrier = details
+  }
 
   init(
     conversations: [AssistantConversation] = [],
@@ -549,10 +606,11 @@ private actor RemoteAssistantSpy: RemoteAssistantClient {
   }
 
   func fetchConversations() async throws -> [AssistantConversation] {
-    conversations
+    await listsBarrier?.wait() ?? conversations
   }
 
   func fetchConversation(id: UUID) async throws -> AssistantConversationDetail {
+    if let detailsBarrier { return await detailsBarrier.wait() }
     guard let detail = details[id] else { throw AssistantTestFailure.expected }
     return detail
   }

@@ -40,6 +40,7 @@ final class FinanceReadFake: FinanceDataClient, TransactionHistoryClient, CashFl
   var windows: [TransactionDateWindow] = []
   var accountCalls = 0
   var historyFailure: Error?
+  var transactionOperation: (() async throws -> [FinanceTransaction])?
   func fetchBalanceSheet() async throws -> BalanceSheetRecord {
     let money = DecimalMoney(amount: 100, currency: CurrencyCode("USD")!)
     return BalanceSheetRecord(currency: money.currency, netWorth: money, assets: money, liabilities: .init(amount: 0, currency: money.currency))
@@ -55,7 +56,7 @@ final class FinanceReadFake: FinanceDataClient, TransactionHistoryClient, CashFl
   func fetchTransactions(_ request: TransactionHistoryRequest) async throws -> [FinanceTransaction] {
     windows.append(request.dateWindow)
     if let historyFailure { throw historyFailure }
-    return transactions
+    return try await transactionOperation?() ?? transactions
   }
   func fetchBudgetCategories() async throws -> [BudgetCategory] {
     if let budgetFailure { throw budgetFailure }

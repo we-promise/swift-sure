@@ -160,6 +160,66 @@ struct FinanceDataStoreTests {
     #expect(store.state == .loaded)
   }
 
+  @Test("A confirmed deletion wins over a pending overview, then runs a fresh pass")
+  func postWriteRefresh() async {
+    let client = FinanceReadFake()
+    let store = makeStore(client)
+    await store.refresh()
+    let barrier = ReadBarrier<[FinanceTransaction]>()
+    client.transactionOperation = { await barrier.wait() }
+    let first = Task { await store.refresh() }
+    await barrier.started()
+    store.apply(.transaction(.deleted(testReadTransaction.id)))
+    #expect(store.transactions.isEmpty)
+    client.transactions = []
+    client.transactionOperation = nil
+    let release = Task { await barrier.finish([testReadTransaction]) }
+    await store.refresh(afterWrite: true)
+    await release.value
+    await first.value
+    #expect(client.windows.count == 3)
+    #expect(store.transactions.isEmpty)
+    #expect(store.transactionsResource.hasValue)
+  }
+
+  @Test("A burst of writes schedules one pass after the running one")
+  func postWriteCoalescing() async {
+    let coordinator = FinanceSyncCoordinator()
+    var events: [String] = []
+    let barrier = ReadBarrier<String>()
+    let first = Task { await coordinator.refresh([{
+      let result = await barrier.wait()
+      events.append(result)
+    }]) }
+    await barrier.started()
+    let second = Task { await coordinator.refresh([{ events.append("after") }]) }
+    let release = Task { await barrier.finish("before") }
+    await coordinator.refresh([{ events.append("after") }])
+    await first.value
+    await second.value
+    await release.value
+    #expect(events == ["before", "after"])
+    #expect(!coordinator.isLoading)
+  }
+
+  @Test("Cancelling also drops queued post-write work")
+  func cancellingFollowUp() async {
+    let coordinator = FinanceSyncCoordinator()
+    var events: [String] = []
+    let barrier = ReadBarrier<Void>()
+    let first = Task { await coordinator.refresh([{ await barrier.wait() }]) }
+    await barrier.started()
+    let stop = Task {
+      coordinator.cancel()
+      await barrier.finish(())
+    }
+    await coordinator.refresh([{ events.append("old") }])
+    await first.value
+    await stop.value
+    await coordinator.refresh([{ events.append("new") }])
+    #expect(events == ["new"])
+  }
+
   @Test("Month navigation fetches a summary without downloading historical transactions")
   func monthNavigation() async {
     let client = FinanceReadFake()

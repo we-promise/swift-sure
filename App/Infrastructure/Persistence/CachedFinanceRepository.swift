@@ -43,49 +43,68 @@ final class CachedFinanceRepository: RemoteAssistantClient, FinanceDataClient, T
       encode: { try JSONEncoder().encode($0) }, decode: { try JSONDecoder().decode(AssistantConversationDetail.self, from: $0) })
   }
   func createChat(title: String) async throws -> UUID {
-    guard let remote else { throw DataFailure.unavailable }
-    let permit = try gate.permit(for: identity()?.0)
-    let scope = currentScope
-    let id = try await remote.createChat(title: title)
-    try gate.validate(permit, for: identity()?.0)
-    guard scope == currentScope else { throw CancellationError() }
-    return id
-  }
-  func renameChat(id: UUID, title: String) async throws {
-    guard let remote else { throw DataFailure.unavailable }
-    let permit = try gate.permit(for: identity()?.0)
-    try await remote.renameChat(id: id, title: title)
-    try gate.validate(permit, for: identity()?.0)
-  }
-  func deleteChat(id: UUID) async throws {
-    guard let remote else { throw DataFailure.unavailable }
-    let permit = try gate.permit(for: identity()?.0)
-    try await remote.deleteChat(id: id)
-    try gate.validate(permit, for: identity()?.0)
-  }
-  func sendMessage(_ content: String, chatID: UUID) async throws -> String {
-    guard let remote else { throw DataFailure.unavailable }
-    let permit = try gate.permit(for: identity()?.0)
-    let scope = currentScope
-    let response = try await remote.sendMessage(content, chatID: chatID)
-    try gate.validate(permit, for: identity()?.0)
-    guard scope == currentScope else { throw CancellationError() }
-    return response
+    try await writeChat({ try await $0.createChat(title: title) }, change: { .refresh($0) })
   }
 
-  // Transactions and bills are read and written live: nothing here is cached,
-  // so a failed write can never look as if it went through.
+  func renameChat(id: UUID, title: String) async throws {
+    try await writeChat({ try await $0.renameChat(id: id, title: title) }, change: { .renamed(id, title) })
+  }
+
+  func deleteChat(id: UUID) async throws {
+    try await writeChat({ try await $0.deleteChat(id: id) }, change: { .deleted(id) })
+  }
+
+  func sendMessage(_ content: String, chatID: UUID) async throws -> String {
+    try await writeChat({ try await $0.sendMessage(content, chatID: chatID) }, change: { _ in .refresh(chatID) })
+  }
+
+  private func writeChat<Value>(_ call: (any RemoteAssistantClient) async throws -> Value,
+                                change: (Value) -> ChatDownloadChange) async throws -> Value {
+    guard let remote else { throw DataFailure.unavailable }
+    guard let scope = currentScope else { throw DataFailure.authentication }
+    let request = generation
+    let result = try await liveSession { try await call(remote) }
+    guard request == generation, scope == currentScope else { throw CancellationError() }
+    let update = change(result)
+    resourceRevisions["chats", default: 0] &+= 1
+    resourceRevisions["chat/" + update.id.uuidString, default: 0] &+= 1
+    await cache.apply(update, scope: scope)
+    guard request == generation, scope == currentScope else { throw CancellationError() }
+    return result
+  }
+
+  // Send the write first. Only a confirmed result may change downloads.
+  private func writeTransaction<Value>(_ call: (any TransactionEditingClient & BillsClient & BankConnectionsClient) async throws -> Value,
+                                       change: (Value) -> TransactionListChange) async throws -> Value {
+    guard let scope = currentScope else { throw DataFailure.authentication }
+    let request = generation
+    let result = try await live(call)
+    guard request == generation, scope == currentScope else { throw CancellationError() }
+    let update = change(result)
+    resourceRevisions["transactions", default: 0] &+= 1
+    for read in transactionReads where read.scope == scope { read.changes.append(update) }
+    await cache.apply(update, scope: scope)
+    guard request == generation, scope == currentScope else { throw CancellationError() }
+    return result
+  }
+
+  private func saveTransaction(_ call: (any TransactionEditingClient) async throws -> FinanceTransaction) async throws -> FinanceTransaction {
+    try await writeTransaction({ try await call($0) }, change: { .transaction(.saved($0)) })
+  }
+
   func fetchCategories() async throws -> [TransactionCategory] { try await live { try await $0.fetchCategories() } }
   func createTransaction(_ draft: TransactionDraft, accountID: UUID, externalID: UUID) async throws -> FinanceTransaction {
-    try await live { try await $0.createTransaction(draft, accountID: accountID, externalID: externalID) }
+    try await saveTransaction { try await $0.createTransaction(draft, accountID: accountID, externalID: externalID) }
   }
   func updateTransaction(id: UUID, _ changes: TransactionUpdate) async throws -> FinanceTransaction {
-    try await live { try await $0.updateTransaction(id: id, changes) }
+    try await saveTransaction { try await $0.updateTransaction(id: id, changes) }
   }
   func setTransactionCategory(id: UUID, categoryID: UUID) async throws -> FinanceTransaction {
-    try await live { try await $0.setTransactionCategory(id: id, categoryID: categoryID) }
+    try await saveTransaction { try await $0.setTransactionCategory(id: id, categoryID: categoryID) }
   }
-  func deleteTransaction(id: UUID) async throws { try await live { try await $0.deleteTransaction(id: id) } }
+  func deleteTransaction(id: UUID) async throws {
+    try await writeTransaction({ try await $0.deleteTransaction(id: id) }, change: { .transaction(.deleted(id)) })
+  }
   func fetchBills() async throws -> [Bill] { try await live { try await $0.fetchBills() } }
   func createBill(_ draft: BillDraft) async throws -> Bill { try await live { try await $0.createBill(draft) } }
   func setBill(id: UUID, tracked: Bool) async throws { try await live { try await $0.setBill(id: id, tracked: tracked) } }
@@ -95,15 +114,19 @@ final class CachedFinanceRepository: RemoteAssistantClient, FinanceDataClient, T
   // Tags, merchants, new categories and transfers are live for the same reason as transactions.
   func createCategory(name: String) async throws -> TransactionCategory { try await live { try await $0.createCategory(name: name) } }
   func setTransactionTags(id: UUID, tagIDs: [UUID]) async throws -> FinanceTransaction {
-    try await live { try await $0.setTransactionTags(id: id, tagIDs: tagIDs) }
+    try await saveTransaction { try await $0.setTransactionTags(id: id, tagIDs: tagIDs) }
   }
   func setTransactionMerchant(id: UUID, merchantID: UUID) async throws -> FinanceTransaction {
-    try await live { try await $0.setTransactionMerchant(id: id, merchantID: merchantID) }
+    try await saveTransaction { try await $0.setTransactionMerchant(id: id, merchantID: merchantID) }
   }
   func fetchTags() async throws -> [TransactionTag] { try await live { try await $0.fetchTags() } }
   func createTag(name: String) async throws -> TransactionTag { try await live { try await $0.createTag(name: name) } }
-  func renameTag(id: UUID, name: String) async throws -> TransactionTag { try await live { try await $0.renameTag(id: id, name: name) } }
-  func deleteTag(id: UUID) async throws { try await live { try await $0.deleteTag(id: id) } }
+  func renameTag(id: UUID, name: String) async throws -> TransactionTag {
+    try await writeTransaction({ try await $0.renameTag(id: id, name: name) }, change: { .tag(.renamed($0)) })
+  }
+  func deleteTag(id: UUID) async throws {
+    try await writeTransaction({ try await $0.deleteTag(id: id) }, change: { .tag(.removed(id)) })
+  }
   func fetchMerchants() async throws -> [TransactionMerchant] { try await live { try await $0.fetchMerchants() } }
   func fetchTransfers() async throws -> [MatchedTransfer] { try await live { try await $0.fetchTransfers() } }
   func fetchRejectedTransfers() async throws -> [RejectedTransfer] { try await live { try await $0.fetchRejectedTransfers() } }
@@ -181,51 +204,68 @@ final class CachedFinanceRepository: RemoteAssistantClient, FinanceDataClient, T
   }
   func transactionMetadata(for request: TransactionHistoryRequest) async -> ReadMetadata? { await readMetadata(for: Self.transactionKey(request)) }
 
+  /// A read crossing a write may still supply a first screen. Replay only
+  /// confirmed changes on its validated rows and never persist the old reply.
+  private final class TransactionRead {
+    let scope: String
+    var rows: [FinanceTransaction]?
+    var changes: [TransactionListChange] = []
+    init(scope: String) { self.scope = scope }
+  }
+  private var transactionReads: [TransactionRead] = []
+
   func fetchTransactions(_ request: TransactionHistoryRequest) async throws -> [FinanceTransaction] {
-    let scope = currentScope
+    guard let scope = currentScope else { throw DataFailure.authentication }
     let generation = self.generation
     let lease = await cache.lease()
     guard scope == currentScope, generation == self.generation else { throw CancellationError() }
-    let result = try await resource(Self.transactionKey(request), get: {
-      let records = try await history.fetchTransactions(request)
-      guard records.allSatisfy({ request.dateWindow.contains($0.date) && (request.accountID == nil || $0.accountID == request.accountID) }) else {
-        throw DataFailure.malformed
-      }
-      return records
-    },
-      put: { $0.transactions = $1 }, take: { $0.transactions })
-    if let scope, let info = metadata[Self.transactionKey(request)], info.source == .server, info.failure == nil {
-      let pointer = TransactionWindowPointer(accountID: request.accountID, start: request.startDate, end: request.endDate)
-      if let payload = try? JSONEncoder().encode(pointer) {
-        try? await cache.write(.init(fetchedAt: info.fetchedAt, payload: payload), scope: scope,
-          key: Self.latestWindowKey(request.accountID), lease: lease)
-      }
+    let read = TransactionRead(scope: scope)
+    transactionReads.append(read)
+    defer { transactionReads.removeAll { $0 === read } }
+    let pointer = TransactionWindowPointer(request)
+    let key = Self.transactionKey(request)
+    do {
+      read.rows = try await resource(key, window: pointer, get: {
+        let records = try await history.fetchTransactions(request)
+        guard records.allSatisfy({ request.dateWindow.contains($0.date) && (request.accountID == nil || $0.accountID == request.accountID) }) else {
+          throw DataFailure.malformed
+        }
+        read.rows = records
+        return records
+      }, put: { $0.transactions = $1 }, take: { $0.transactions })
+    } catch {
+      guard DataFailure(error) == .cancelled, !read.changes.isEmpty, read.rows != nil else { throw error }
     }
-    guard scope == currentScope, generation == self.generation else { throw CancellationError() }
-    return result
+    if read.changes.isEmpty, let info = metadata[key], info.source == .server, info.failure == nil,
+       let payload = try? JSONEncoder().encode(pointer) {
+      try? await cache.write(.init(fetchedAt: info.fetchedAt, payload: payload), scope: scope,
+        key: Self.latestWindowKey(request.accountID), lease: lease)
+    }
+    try Task.checkCancellation()
+    guard scope == currentScope, generation == self.generation, var rows = read.rows else { throw CancellationError() }
+    for change in read.changes {
+      change.apply(to: &rows, accountID: request.accountID, window: request.dateWindow)
+    }
+    return rows
   }
 
   func latestDownloadedTransactions(accountID: UUID?) async -> DownloadedTransactionWindow? {
     guard let scope = currentScope else { return nil }
     let generation = self.generation
+    let revision = resourceRevisions["transactions", default: 0]
     guard let pointer = try? await cache.read(scope: scope, key: Self.latestWindowKey(accountID)),
           let window = try? JSONDecoder().decode(TransactionWindowPointer.self, from: pointer.payload),
           window.accountID == accountID,
-          let request = try? TransactionHistoryRequest(accountID: accountID,
-            dateWindow: TransactionDateWindow(startDate: window.start, endDate: window.end)),
+          let request = window.request,
           let entry = try? await cache.read(scope: scope, key: Self.transactionKey(request)),
           let snapshot = try? FinanceDataSnapshotCodec().decode(entry.payload),
+          revision == resourceRevisions["transactions", default: 0],
           currentScope == scope, self.generation == generation else { return nil }
     return DownloadedTransactionWindow(request: request, transactions: snapshot.transactions,
       metadata: ReadMetadata(fetchedAt: entry.fetchedAt, source: .cache))
   }
 
-  private static func latestWindowKey(_ accountID: UUID?) -> String { "latest-transactions/" + (accountID?.uuidString ?? "all") }
-  private struct TransactionWindowPointer: Codable {
-    var accountID: UUID?
-    var start: LocalDate
-    var end: LocalDate
-  }
+  nonisolated static func latestWindowKey(_ accountID: UUID?) -> String { "latest-transactions/" + (accountID?.uuidString ?? "all") }
 
   func fetchSummary(for month: SpendingMonth) async throws -> CashFlow {
     if let task = summaryTasks[month] { return try await task.value }
@@ -260,6 +300,7 @@ final class CachedFinanceRepository: RemoteAssistantClient, FinanceDataClient, T
     let scope = server.absoluteString + "\n" + id
     prepareMetadata(scope)
     let request = generation
+    let revision = resourceRevisions["transactions", default: 0]
     let lease = await cache.lease()
     guard generation == request else { return nil }
     if let legacySnapshotURL { try? await cache.migrateLegacySnapshot(at: legacySnapshotURL, server: server, identity: id, lease: lease) }
@@ -284,6 +325,10 @@ final class CachedFinanceRepository: RemoteAssistantClient, FinanceDataClient, T
       metadata["legacy-preview"] = downloaded.metadata
     }
     guard currentScope == scope, generation == request, !metadata.isEmpty else { return nil }
+    if revision != resourceRevisions["transactions", default: 0] {
+      snapshot.transactions = []
+      metadata["legacy-preview"] = nil
+    }
     // A composite snapshot cannot claim that every resource has the newest timestamp.
     snapshot.lastUpdated = metadata.values.map(\.fetchedAt).min()
     return snapshot
@@ -295,7 +340,7 @@ final class CachedFinanceRepository: RemoteAssistantClient, FinanceDataClient, T
     if metadataScope != scope { metadata.removeAll(); metadataScope = scope }
   }
 
-  static func transactionKey(_ request: TransactionHistoryRequest) -> String {
+  nonisolated static func transactionKey(_ request: TransactionHistoryRequest) -> String {
     "transactions/\(request.accountID?.uuidString ?? "all")/\(request.startDate.iso8601String)/\(request.endDate.iso8601String)"
   }
   static func summaryKey(_ month: SpendingMonth) -> String { "summary/\(month.start.iso8601String)" }
@@ -305,39 +350,40 @@ final class CachedFinanceRepository: RemoteAssistantClient, FinanceDataClient, T
     return server.absoluteString + "\n" + id
   }
 
-  private func resource<Value>(_ key: String, get: () async throws -> Value,
+  private func resource<Value>(_ key: String, window: TransactionWindowPointer? = nil, get: () async throws -> Value,
       put: (inout FinanceDataSnapshot, Value) -> Void, take: (FinanceDataSnapshot) throws -> Value) async throws -> Value {
     guard let (server, id) = identity() else { throw DataFailure.authentication }
-    return try await read(key: key, fetch: get, encode: { value in
+    return try await read(key: key, window: window, fetch: get, encode: { value in
       var snapshot = emptySnapshot(server: server, id: id)
       put(&snapshot, value)
       return try FinanceDataSnapshotCodec().encode(snapshot)
     }, decode: { try take(FinanceDataSnapshotCodec().decode($0)) })
   }
 
-  private func read<Value>(key: String, fetch: () async throws -> Value,
+  private func read<Value>(key: String, window: TransactionWindowPointer? = nil, fetch: () async throws -> Value,
       encode: (Value) throws -> Data, decode: (Data) throws -> Value) async throws -> Value {
     guard let scope = currentScope else { throw DataFailure.authentication }
     prepareMetadata(scope)
     let request = generation
-    let revision = resourceRevisions[key, default: 0]
+    let revisionKey = window == nil ? key : "transactions"
+    let revision = resourceRevisions[revisionKey, default: 0]
     let lease = await cache.lease()
-    guard generation == request, revision == resourceRevisions[key, default: 0] else { throw CancellationError() }
+    guard currentScope == scope, generation == request, revision == resourceRevisions[revisionKey, default: 0] else { throw CancellationError() }
     do {
       let permit = try gate.permit(for: identity()?.0)
       let value = try await fetch()
       try Task.checkCancellation()
       try gate.validate(permit, for: identity()?.0)
-      guard currentScope == scope, generation == request, revision == resourceRevisions[key, default: 0] else { throw CancellationError() }
+      guard currentScope == scope, generation == request, revision == resourceRevisions[revisionKey, default: 0] else { throw CancellationError() }
       let fetchedAt = now()
       var storageFailure: DataFailure?
       do {
-        try await cache.write(.init(fetchedAt: fetchedAt, payload: encode(value)), scope: scope, key: key, lease: lease)
+        try await cache.write(.init(fetchedAt: fetchedAt, payload: encode(value), window: window), scope: scope, key: key, lease: lease)
       } catch is CancellationError { throw CancellationError() }
       catch { storageFailure = .persistence }
       try Task.checkCancellation()
       try gate.validate(permit, for: identity()?.0)
-      guard currentScope == scope, generation == request, revision == resourceRevisions[key, default: 0] else { throw CancellationError() }
+      guard currentScope == scope, generation == request, revision == resourceRevisions[revisionKey, default: 0] else { throw CancellationError() }
       metadata[key] = ReadMetadata(fetchedAt: fetchedAt, source: .server, failure: storageFailure)
       return value
     } catch {
@@ -346,7 +392,7 @@ final class CachedFinanceRepository: RemoteAssistantClient, FinanceDataClient, T
       guard let entry = try? await cache.read(scope: scope, key: key) else { throw failure }
       let value = try decode(entry.payload)
       try Task.checkCancellation()
-      guard currentScope == scope, generation == request, revision == resourceRevisions[key, default: 0] else { throw CancellationError() }
+      guard currentScope == scope, generation == request, revision == resourceRevisions[revisionKey, default: 0] else { throw CancellationError() }
       metadata[key] = ReadMetadata(fetchedAt: entry.fetchedAt, source: .cache, failure: failure)
       return value
     }

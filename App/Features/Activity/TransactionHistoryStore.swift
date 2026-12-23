@@ -39,9 +39,11 @@ final class TransactionHistoryStore {
   }
 
   private var isInvalidated = false
+  private var changesDuringLoad: [TransactionListChange] = []
 
   func invalidate() {
     isInvalidated = true
+    changesDuringLoad.removeAll()
     transactions = []
     state = .idle
   }
@@ -54,6 +56,14 @@ final class TransactionHistoryStore {
     let previousTransactions = transactions
     state = .loading
     transactions = []
+    defer {
+      if !isInvalidated, state == .loaded {
+        for change in changesDuringLoad {
+          change.apply(to: &transactions, accountID: scope.accountID, window: downloadedWindow)
+        }
+      }
+      changesDuringLoad.removeAll()
+    }
     let referenceDate = now()
 
     do {
@@ -83,7 +93,12 @@ final class TransactionHistoryStore {
       failure = dataFailure
       if failure?.allowsCachedRead == true,
          let saved = await client.latestDownloadedTransactions(accountID: scope.accountID) {
-        guard !isInvalidated, !Task.isCancelled else { return }
+        guard !isInvalidated else { return }
+        if Task.isCancelled {
+          state = previousState
+          transactions = previousTransactions
+          return
+        }
         transactions = saved.transactions
         metadata = saved.metadata
         downloadedWindow = saved.request.dateWindow
@@ -92,7 +107,7 @@ final class TransactionHistoryStore {
       } else if failure == .cancelled || Self.isCancellation(error) {
         state = previousState
         transactions = previousTransactions
-      } else if !previousTransactions.isEmpty {
+      } else if previousState == .loaded {
         transactions = previousTransactions
         state = .loaded
       } else {
@@ -116,23 +131,21 @@ final class TransactionHistoryStore {
 
   /// Follows a write without loading again, so an open detail screen stays up.
   func apply(_ change: TransactionChange) {
-    guard state == .loaded else { return }
-    switch change {
-    case .deleted(let id):
-      transactions.removeAll { $0.id == id }
-    case .saved(let transaction):
-      transactions.removeAll { $0.id == transaction.id }
-      let inScope = scope.accountID == nil || scope.accountID == transaction.accountID
-      guard inScope, downloadedWindow?.contains(transaction.date) != false else { return }
-      transactions.append(transaction)
-      transactions = transactions.sortedNewestFirst()
-    }
+    reconcile(.transaction(change))
   }
 
   /// Follows a tag being renamed or deleted, on every transaction that has it.
   func apply(_ change: TagChange) {
-    guard state == .loaded else { return }
-    transactions = transactions.map { $0.applying(change) }
+    reconcile(.tag(change))
+  }
+
+  private func reconcile(_ change: TransactionListChange) {
+    guard !isInvalidated else { return }
+    if state == .loading {
+      changesDuringLoad.append(change)
+    } else if state == .loaded {
+      change.apply(to: &transactions, accountID: scope.accountID, window: downloadedWindow)
+    }
   }
 
   private static func isCancellation(_ error: Error) -> Bool {

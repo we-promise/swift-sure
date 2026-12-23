@@ -5,6 +5,56 @@ import Testing
 @MainActor
 @Suite("Transaction history store")
 struct TransactionHistoryStoreTests {
+  enum Outcome: CaseIterable { case response, failure, cancellation }
+
+  @Test("A confirmed deletion survives a late load, an error or cancellation", arguments: Outcome.allCases)
+  func concurrentDeletion(outcome: Outcome) async {
+    let client = FinanceReadFake()
+    let store = TransactionHistoryStore(scope: .allActivity, client: client,
+      calendar: testReadCalendar, now: { testReadDate })
+    if outcome != .response { await store.load() }
+    let barrier = ReadBarrier<[FinanceTransaction]>()
+    client.transactionOperation = {
+      let rows = await barrier.wait()
+      if outcome == .failure { throw DataFailure.unavailable }
+      return rows
+    }
+    let reload = Task { await store.load() }
+    await barrier.started()
+    store.apply(.deleted(testReadTransaction.id))
+    if outcome == .cancellation { reload.cancel() }
+    await barrier.finish([testReadTransaction])
+    await reload.value
+    #expect(store.state == .loaded)
+    #expect(store.transactions.isEmpty)
+  }
+
+  @Test("A pending load applies edits and tag changes in order, within its window")
+  func concurrentChanges() async throws {
+    let client = FinanceReadFake()
+    let store = TransactionHistoryStore(scope: .recentActivity, client: client,
+      calendar: testReadCalendar, now: { testReadDate })
+    let barrier = ReadBarrier<[FinanceTransaction]>()
+    client.transactionOperation = { await barrier.wait() }
+    let reload = Task { await store.load() }
+    await barrier.started()
+    var row = testReadTransaction
+    let tag = TransactionTag(id: testReadAccount.id, name: "Updated")
+    row.detail.tagIDs = [tag.id]
+    row.detail.tags = ["Old"]
+    store.apply(.saved(row))
+    store.apply(.renamed(tag))
+    var moved = row
+    moved.id = testReadAccount.id
+    moved.date = try LocalDate(year: 2024, month: 1, day: 31)
+    store.apply(.saved(moved))
+    await barrier.finish([testReadTransaction])
+    await reload.value
+    #expect(store.transactions.map(\.detail.tags) == [["Updated"]])
+    store.apply(.removed(tag.id))
+    #expect(store.transactions.first?.detail.tags == [])
+  }
+
   @Test("Local Wallet histories load without subscription access", arguments: ["Apple Card", "Apple Cash", "Current Account"])
   func localWalletHistory(accountName: String) async {
     let accountID = UUID(uuidString: "00000000-0000-4000-8000-000000000002")!
