@@ -82,8 +82,13 @@ All of this is in the pinned OpenAPI document.
   the editor locks date, amount and direction. A transfer locks amount and
   direction. The collection does not identify split children. Sure rejects
   edits to them with 422 and the client leaves the previous record intact.
-- Create answers 201, or 200 when the server already has it. Delete answers
-  200 with a message; 204 is accepted too.
+- Each intentional create gets a new `external_id` and the fixed `source`
+  `swift-sure`. The lookup is scoped to the account and source. Sure returns
+  201 for a new entry or 200 for the existing one. Both are confirmations.
+  A dropped reply, including a transport cancellation or a reply discarded
+  after entitlement loss, leaves the original submission available for an
+  explicit retry in the same editor. A new purchase gets its own reference
+  even when its contents match. Nothing is queued. Delete accepts 200 or 204.
 - Categories for the picker come from `GET /api/v1/categories`, every page.
 - Bills come from `GET /api/v1/recurring_transactions`, every page. `status`
   is one of `suggested`, `active`, `paused`, `inactive`, `ended`; an unknown

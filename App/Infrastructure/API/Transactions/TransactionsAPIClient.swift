@@ -50,11 +50,11 @@ struct TransactionsAPIClient {
     return response.pagination.totalCount
   }
 
-  func create(_ draft: TransactionDraft, accountID: UUID) async throws -> TransactionRecord {
+  func create(_ draft: TransactionDraft, accountID: UUID, externalID: UUID) async throws -> TransactionRecord {
     let response = try await transport.send(APIRequest<TransactionCollectionDTO.TransactionDTO>(
       method: .post,
       pathComponents: ["api", "v1", "transactions"],
-      body: TransactionWriteDTO(transaction: .init(draft: draft, accountID: accountID)),
+      body: TransactionWriteDTO(transaction: .init(draft: draft, accountID: accountID, externalID: externalID)),
       expectedStatusCodes: [200, 201]
     ))
     return try Self.map(response)

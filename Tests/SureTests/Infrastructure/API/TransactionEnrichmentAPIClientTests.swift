@@ -227,7 +227,7 @@ struct TransactionEnrichmentAPIClientTests {
     draft.merchantID = merchantID
     _ = try await client.update(id: transactionID, TransactionUpdate(merchantID: merchantID, tagIDs: []))
     draft.tagIDs = [workTag]
-    _ = try await client.create(draft, accountID: accountID)
+    _ = try await client.create(draft, accountID: accountID, externalID: BillFixture.id(901))
 
     let requests = await stub.requests()
     let untouched = try body(requests[0], "transaction")

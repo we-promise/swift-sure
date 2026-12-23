@@ -72,6 +72,13 @@ public final class BackendAccessGate: @unchecked Sendable {
     }
   }
 
+  /// The request reached the transport. Discarding its reply says nothing
+  /// about whether Sure already committed a write.
+  public func validateResponse(_ permit: Permit, for url: URL?) throws {
+    do { try validate(permit, for: url) }
+    catch { throw BackendAccessError.responseDiscarded }
+  }
+
   public func register(_ id: UUID, permit: Permit, for url: URL? = nil,
                 cancel: @escaping @Sendable () -> Void) throws {
     try lock.withLock {
@@ -92,6 +99,7 @@ public final class BackendAccessGate: @unchecked Sendable {
 
 public enum BackendAccessError: LocalizedError {
   case subscriptionRequired
+  case responseDiscarded
   public var errorDescription: String? {
     String(localized: "Sync is paused. Start or restore a subscription to connect to Sure. Downloaded data and local features remain available.")
   }

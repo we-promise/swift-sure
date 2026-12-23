@@ -1,4 +1,5 @@
 import Foundation
+import SureKit
 import Testing
 @testable import Sure
 
@@ -30,7 +31,7 @@ struct LedgerWritesAPIClientTests {
   func create() async throws {
     let stub = HTTPDataTransportStub([try .http(json: transactionJSON, status: 201)])
     let record = try await TransactionsAPIClient(transport: transport(stub))
-      .create(try draft(categoryID: categoryID, notes: ""), accountID: accountID)
+      .create(try draft(categoryID: categoryID, notes: ""), accountID: accountID, externalID: BillFixture.id(901))
 
     #expect(record.id == transactionID)
     #expect(record.categoryID == categoryID)
@@ -42,6 +43,8 @@ struct LedgerWritesAPIClientTests {
     #expect(fields["account_id"] as? String == accountID.uuidString.lowercased())
     #expect(fields["date"] as? String == "2026-08-27")
     #expect(fields["currency"] as? String == "USD")
+    #expect(fields["source"] as? String == "swift-sure")
+    #expect(fields["external_id"] as? String == BillFixture.id(901).uuidString.lowercased())
     #expect((fields["amount"] as? NSNumber)?.decimalValue == Decimal(string: "12.5"))
     #expect(fields["nature"] as? String == "expense")
     #expect(fields["category_id"] as? String == categoryID.uuidString.lowercased())
@@ -73,7 +76,7 @@ struct LedgerWritesAPIClientTests {
      "created_at":"2026-08-27T10:00:00Z","updated_at":"2026-08-27T10:00:00Z"}
     """
     let stub = HTTPDataTransportStub([try .http(json: response, status: 201)])
-    let record = try await TransactionsAPIClient(transport: transport(stub)).create(input, accountID: accountID)
+    let record = try await TransactionsAPIClient(transport: transport(stub)).create(input, accountID: accountID, externalID: BillFixture.id(901))
     let request = try #require(await stub.requests().first)
     let fields = try JSONDecoder().decode(Request.self, from: #require(request.httpBody)).transaction
     #expect(fields.currency == code)
@@ -187,7 +190,7 @@ struct LedgerWritesAPIClientTests {
     let stub = HTTPDataTransportStub([try .http(json: #"{"error":"insufficient_scope"}"#, status: 403)])
     await #expect(throws: SureAPIError.forbidden) {
       _ = try await TransactionsAPIClient(transport: transport(stub))
-        .create(try draft(categoryID: nil, notes: ""), accountID: accountID)
+        .create(try draft(categoryID: nil, notes: ""), accountID: accountID, externalID: BillFixture.id(901))
     }
   }
 
@@ -309,7 +312,114 @@ struct LedgerWritesAPIClientTests {
     #expect(try body(request, "recurring_transaction")["status"] as? String == status)
   }
 
-  private func transport(_ stub: HTTPDataTransportStub) -> SureAPITransport {
+  @MainActor
+  @Test("A committed create with a lost response can be retried, then intentionally repeated",
+    arguments: [URLError.Code.networkConnectionLost, .cancelled])
+  func retryLostResponse(_ interruption: URLError.Code) async throws {
+    let server = CreateServer(response: transactionJSON, interruption: interruption)
+    var changes: [TransactionChange] = []
+    var ids = (901...905).makeIterator()
+    let store = TransactionEditingStore(client: SureAPIClient(transport: transport(server)),
+      accounts: { [] }, makeID: { BillFixture.id(ids.next()!) }, didChange: { changes.append($0) })
+    var input = try draft(categoryID: nil, notes: "")
+    let submitted = store.submission(input, accountID: accountID)
+    do {
+      _ = try await store.create(submitted)
+      Issue.record("The first reply should be lost")
+    } catch let error as TransactionEditingFailure {
+      #expect(error.createOutcomeUnknown)
+      #expect(!error.isCancellation)
+      #expect(error.message.contains("may have saved"))
+    }
+    #expect(await server.attempts == 1)
+    #expect(changes.isEmpty)
+    let confirmed = try await store.create(submitted)
+    #expect(confirmed.id == transactionID)
+    #expect(changes == [.saved(confirmed)])
+    #expect(await server.count == 1)
+
+    let second = store.submission(input, accountID: accountID)
+    let repeated = try await store.create(second)
+    #expect(confirmed.id != repeated.id)
+    #expect(await server.count == 2)
+    #expect(changes == [.saved(confirmed), .saved(repeated)])
+    input.name = "Another"
+    #expect(store.submission(input, accountID: accountID).externalID != submitted.externalID)
+    #expect(store.submission(input, accountID: BillFixture.id(102)).externalID != submitted.externalID)
+    store.reset()
+    await #expect(throws: TransactionEditingFailure.self) { _ = try await store.create(submitted) }
+    #expect(await server.attempts == 3)
+  }
+
+  @MainActor
+  @Test("Access ending after a commit retains the reference, while a blocked or cancelled task sends nothing")
+  func interruptedAccess() async throws {
+    let gate = BackendAccessGate()
+    let server = CreateServer(response: transactionJSON, afterCommit: { gate.update(expiration: nil) })
+    let client = SureAPIClient(transport: transport(SubscriptionHTTPDataTransport(base: server, gate: gate)))
+    var changes: [TransactionChange] = []
+    let store = TransactionEditingStore(client: client, accounts: { [] }, didChange: { changes.append($0) })
+    let request = store.submission(try draft(categoryID: nil, notes: ""), accountID: accountID)
+
+    do {
+      _ = try await store.create(request)
+      Issue.record("A request without access must be blocked")
+    } catch let failure as TransactionEditingFailure {
+      #expect(!failure.createOutcomeUnknown)
+    }
+    gate.update(expiration: .distantFuture)
+    let cancelled = Task { @MainActor in try await store.create(request) }
+    cancelled.cancel()
+    do {
+      _ = try await cancelled.value
+      Issue.record("A cancelled task must not start a purchase")
+    } catch let failure as TransactionEditingFailure {
+      #expect(failure.isCancellation && !failure.createOutcomeUnknown)
+    }
+    #expect(await server.attempts == 0)
+
+    do {
+      _ = try await store.create(request)
+      Issue.record("An expired permit must discard the reply")
+    } catch let failure as TransactionEditingFailure {
+      #expect(failure.createOutcomeUnknown)
+    }
+    #expect(await server.count == 1)
+    #expect(changes.isEmpty)
+    gate.update(expiration: .distantFuture)
+    let confirmed = try await store.create(request)
+    #expect(changes == [.saved(confirmed)])
+    #expect(await server.count == 1)
+    #expect(await server.attempts == 2)
+  }
+
+  @MainActor
+  @Test("A lost response differs from rejection and a blocked request")
+  func createFailures() async throws {
+    for error in [SureAPIError.transport, .responseTimeout, .decoding, .server(500)] {
+      #expect(TransactionEditingFailure(error, creating: true).createOutcomeUnknown)
+    }
+    for error in [DataFailure.validation, .authorization, .subscription, .authentication] {
+      #expect(!TransactionEditingFailure(error, creating: true).createOutcomeUnknown)
+    }
+    let stub = HTTPDataTransportStub([try .http(json: "{}", status: 422)])
+    let blocked = SureAPITransport(baseURL: { throw SureAPIError.unauthorized },
+      dataTransport: stub, authorizer: UnauthenticatedRequestAuthorizer())
+    for transport in [blocked, transport(stub)] {
+      let store = TransactionEditingStore(client: SureAPIClient(transport: transport), accounts: { [] },
+        makeID: { BillFixture.id(501) }, didChange: { _ in Issue.record("No transaction was saved") })
+      let request = store.submission(try draft(categoryID: nil, notes: ""), accountID: accountID)
+      do {
+        _ = try await store.create(request)
+        Issue.record("Expected a refusal")
+      } catch let failure as TransactionEditingFailure {
+        #expect(!failure.createOutcomeUnknown)
+      }
+    }
+    #expect(await stub.requests().count == 1)
+  }
+
+  private func transport(_ stub: any HTTPDataTransport) -> SureAPITransport {
     SureAPITransport(
       baseURL: URL(string: "https://sure.example")!, dataTransport: stub,
       authorizer: UnauthenticatedRequestAuthorizer()
@@ -319,5 +429,47 @@ struct LedgerWritesAPIClientTests {
   private func body(_ request: URLRequest, _ key: String) throws -> [String: Any] {
     let object = try JSONSerialization.jsonObject(with: try #require(request.httpBody)) as? [String: Any]
     return try #require(object?[key] as? [String: Any])
+  }
+}
+
+/// Mirrors the pinned lookup by account, source and external ID. The first
+/// insert succeeds even though its reply never reaches the client.
+private actor CreateServer: HTTPDataTransport {
+  struct Body: Decodable {
+    struct Key: Decodable, Hashable {
+      let account_id: UUID
+      let source: String
+      let external_id: UUID
+    }
+    let transaction: Key
+  }
+
+  private let response: String
+  private var rows: [Body.Key: String] = [:]
+  private(set) var attempts = 0
+  var count: Int { rows.count }
+
+  private let interruption: URLError.Code?
+  private let afterCommit: @Sendable () -> Void
+
+  init(response: String, interruption: URLError.Code? = nil, afterCommit: @escaping @Sendable () -> Void = {}) {
+    self.response = response
+    self.interruption = interruption
+    self.afterCommit = afterCommit
+  }
+
+  func data(for request: URLRequest) async throws -> (Data, URLResponse) {
+    attempts += 1
+    let key = try JSONDecoder().decode(Body.self, from: request.httpBody ?? Data()).transaction
+    let existing = rows[key]
+    let value = existing ?? response.replacingOccurrences(of: "000000000301", with: "00000000030\(rows.count + 1)")
+    rows[key] = value
+    if attempts == 1 {
+      afterCommit()
+      if let interruption { throw URLError(interruption) }
+    }
+    let result = HTTPURLResponse(url: request.url!, statusCode: existing == nil ? 201 : 200,
+      httpVersion: nil, headerFields: nil)!
+    return (Data(value.utf8), result)
   }
 }

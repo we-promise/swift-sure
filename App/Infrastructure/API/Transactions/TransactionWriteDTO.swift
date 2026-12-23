@@ -7,6 +7,7 @@ struct TransactionWriteDTO: Encodable {
 
   struct Fields: Encodable {
     var accountID: UUID?
+    var externalID: UUID?
     var date: LocalDate?
     /// Always positive; `nature` carries the direction.
     var amount: Decimal?
@@ -23,6 +24,8 @@ struct TransactionWriteDTO: Encodable {
 
     enum CodingKeys: String, CodingKey {
       case accountID = "account_id"
+      case externalID = "external_id"
+      case source
       case date, amount, currency, name, nature, notes
       case categoryID = "category_id"
       case merchantID = "merchant_id"
@@ -32,6 +35,10 @@ struct TransactionWriteDTO: Encodable {
     func encode(to encoder: any Encoder) throws {
       var container = encoder.container(keyedBy: CodingKeys.self)
       try container.encodeIfPresent(accountID?.uuidString.lowercased(), forKey: .accountID)
+      if let externalID {
+        try container.encode(externalID.uuidString.lowercased(), forKey: .externalID)
+        try container.encode("swift-sure", forKey: .source)
+      }
       try container.encodeIfPresent(date, forKey: .date)
       try container.encodeIfPresent(amount, forKey: .amount)
       try container.encodeIfPresent(currency, forKey: .currency)
@@ -46,7 +53,8 @@ struct TransactionWriteDTO: Encodable {
 }
 
 extension TransactionWriteDTO.Fields {
-  init(draft: TransactionDraft, accountID: UUID) {
+  init(draft: TransactionDraft, accountID: UUID, externalID: UUID) {
+    self.externalID = externalID
     self.accountID = accountID
     date = draft.date
     amount = draft.amount.decimalValue

@@ -183,7 +183,7 @@ struct AccountValuesStoreTests {
   @Test("A refused write changes nothing and says why", arguments: [
     (SureAPIError.forbidden, "This sign-in can only read. Use an API key that can also write."),
     (SureAPIError.validation, "Sure did not accept that. Check the amount and date."),
-    (SureAPIError.transport, "Couldn’t reach Sure. Nothing was changed.")
+    (SureAPIError.transport, "Couldn’t reach Sure. Check for changes before trying again.")
   ])
   func writeFails(error: SureAPIError, expected: String) async {
     let values = [Self.valuation(1, day: 12)]

@@ -137,9 +137,9 @@ struct SureAPIClient {
     try await CategoriesAPIClient(transport: transport).fetchAll()
   }
 
-  func createTransaction(_ draft: TransactionDraft, accountID: UUID) async throws -> FinanceTransaction {
+  func createTransaction(_ draft: TransactionDraft, accountID: UUID, externalID: UUID) async throws -> FinanceTransaction {
     try FinancePresentationMapping.transaction(
-      from: await TransactionsAPIClient(transport: transport).create(draft, accountID: accountID)
+      from: await TransactionsAPIClient(transport: transport).create(draft, accountID: accountID, externalID: externalID)
     )
   }
 

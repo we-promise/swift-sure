@@ -76,8 +76,8 @@ final class CachedFinanceRepository: RemoteAssistantClient, FinanceDataClient, T
   // Transactions and bills are read and written live: nothing here is cached,
   // so a failed write can never look as if it went through.
   func fetchCategories() async throws -> [TransactionCategory] { try await live { try await $0.fetchCategories() } }
-  func createTransaction(_ draft: TransactionDraft, accountID: UUID) async throws -> FinanceTransaction {
-    try await live { try await $0.createTransaction(draft, accountID: accountID) }
+  func createTransaction(_ draft: TransactionDraft, accountID: UUID, externalID: UUID) async throws -> FinanceTransaction {
+    try await live { try await $0.createTransaction(draft, accountID: accountID, externalID: externalID) }
   }
   func updateTransaction(id: UUID, _ changes: TransactionUpdate) async throws -> FinanceTransaction {
     try await live { try await $0.updateTransaction(id: id, changes) }
@@ -114,7 +114,7 @@ final class CachedFinanceRepository: RemoteAssistantClient, FinanceDataClient, T
     let permit = try gate.permit(for: identity()?.0)
     let scope = currentScope
     let value = try await call(writes)
-    try gate.validate(permit, for: identity()?.0)
+    try gate.validateResponse(permit, for: identity()?.0)
     // The answer belongs to the server that was connected when it was asked.
     guard scope == currentScope else { throw CancellationError() }
     return value
