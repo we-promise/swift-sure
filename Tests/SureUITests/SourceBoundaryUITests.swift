@@ -235,23 +235,65 @@ final class SourceBoundaryUITests: XCTestCase {
 
   @MainActor
   func testLogoutExplainsPrivacyAtLargerSizes() throws {
+    let app = openLogout(at: "UICTContentSizeCategoryAccessibilityM")
+    _ = try checkLogoutConfirmation(in: app, size: "accessibility medium")
+  }
+
+  @MainActor
+  func testLogoutExplanationAndCancelRemainReachableAtLargestTextSize() throws {
+    let app = openLogout(at: "UICTContentSizeCategoryAccessibilityXXXL")
+    let title = app.staticTexts["Log out of Sure?"]
+    XCTAssertTrue(title.waitForExistence(timeout: 5))
+    let scroll = app.scrollViews.containing(.staticText, identifier: "Log out of Sure?").firstMatch
+    XCTAssertTrue(scroll.exists)
+    XCTAssertTrue(scroll.frame.contains(title.frame))
+    let explanation = logoutExplanation(in: app)
+    XCTAssertTrue(explanation.exists)
+    XCTAssertLessThanOrEqual(title.frame.maxY, explanation.frame.minY)
+    let start = XCTAttachment(screenshot: app.screenshot())
+    start.name = "Largest logout text before scrolling"
+    start.lifetime = .keepAlways
+    add(start)
+    let cancel = app.buttons["Cancel"]
+    for _ in 0..<4 where !cancel.isHittable || !scroll.frame.contains(cancel.frame) { scroll.swipeUp() }
+    let confirm = try XCTUnwrap(app.buttons.matching(identifier: "Log Out").allElementsBoundByIndex.first { $0.isHittable })
+    XCTAssertTrue(scroll.frame.contains(confirm.frame))
+    XCTAssertTrue(scroll.frame.contains(cancel.frame))
+    XCTAssertLessThanOrEqual(explanation.frame.maxY, confirm.frame.minY)
+    XCTAssertLessThanOrEqual(confirm.frame.maxY, cancel.frame.minY)
+    let end = XCTAttachment(screenshot: app.screenshot())
+    end.name = "Largest logout text with both actions"
+    end.lifetime = .keepAlways
+    add(end)
+    cancel.tap()
+    XCTAssertTrue(title.waitForNonExistence(timeout: 5))
+    XCTAssertTrue(app.buttons["Log Out"].isEnabled)
+  }
+
+  @MainActor
+  private func openLogout(at size: String) -> XCUIApplication {
     let app = XCUIApplication()
     app.launchEnvironment["SURE_SCENARIO"] = "settings-locked"
-    app.launchArguments = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityM"]
+    app.launchArguments = ["-UIPreferredContentSizeCategoryName", size]
     app.launch()
     let logout = app.buttons["Log Out"]
     XCTAssertTrue(logout.waitForExistence(timeout: 10))
     for _ in 0..<4 where !logout.isHittable { app.swipeUp() }
     logout.tap()
-    _ = try checkLogoutConfirmation(in: app, size: "accessibility medium")
+    return app
+  }
+
+  @MainActor
+  private func logoutExplanation(in app: XCUIApplication) -> XCUIElement {
+    app.staticTexts.matching(NSPredicate(format: "label == %@",
+      "This removes saved account data from this device and starts setup again. Your choices for usage analytics and crash reports stay the same.")).firstMatch
   }
 
   @MainActor
   private func checkLogoutConfirmation(in app: XCUIApplication, size: String) throws -> XCUIElement {
     let title = app.staticTexts["Log out of Sure?"]
     XCTAssertTrue(title.waitForExistence(timeout: 5))
-    let message = app.staticTexts.matching(NSPredicate(format: "label == %@",
-      "This removes saved account data from this device and starts setup again. Your choices for usage analytics and crash reports stay the same.")).firstMatch
+    let message = logoutExplanation(in: app)
     XCTAssertTrue(message.waitForExistence(timeout: 5))
     let confirm = try XCTUnwrap(app.buttons.matching(identifier: "Log Out").allElementsBoundByIndex.first { $0.isHittable })
     let cancel = app.buttons["Cancel"]

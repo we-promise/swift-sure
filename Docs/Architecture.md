@@ -48,6 +48,8 @@ privacy choices and the sign-out state. The app records sign-out and pending
 cleanup before starting removal. If a step fails, Settings offers Log Out
 again after relaunch, even if the saved credentials are already gone. Successful
 cleanup clears the retry flag. Only a verified new connection clears sign-out.
+The logout and deletion sheets explain which choices survive. Their contents
+scroll when larger text leaves too little space for the message and actions.
 A committed connection change or logout resets the active analytics identity.
 
 When the server address changes, `SureConnection` cancels pending authentication and clears sign-in and account drafts.
