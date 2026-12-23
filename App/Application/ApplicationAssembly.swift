@@ -84,7 +84,9 @@ final class ApplicationAssembly {
         await notifications.didConnect()
       }
     } else {
-      if !SureDemoServer.matchesBaseURL(connection.connection.connectedServerURL) {
+      if SureDemoServer.matchesBaseURL(connection.connection.connectedServerURL) {
+        Task { await finance.financeKitPublisher.resumeIfConfigured() }
+      } else {
         finance.financeData.suspendSync()
       }
       if !connection.connection.isDemoServer {

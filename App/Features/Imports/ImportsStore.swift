@@ -20,6 +20,7 @@ final class ImportsStore {
   private let client: any ImportsClient
   private let settings: any FamilySettingsClient
   private let reader: any ImportFileReading
+  private let destination: () -> UploadDestination?
   private let accountsProvider: () -> [FinanceAccount]
   private let polling: TransferPollingPolicy
   private let makeID: () -> UUID
@@ -30,6 +31,7 @@ final class ImportsStore {
     client: any ImportsClient,
     settings: any FamilySettingsClient,
     reader: any ImportFileReading,
+    destination: @escaping () -> UploadDestination?,
     accounts: @escaping () -> [FinanceAccount] = { [] },
     polling: TransferPollingPolicy = .live,
     makeID: @escaping () -> UUID = { UUID() },
@@ -38,6 +40,7 @@ final class ImportsStore {
     self.client = client
     self.settings = settings
     self.reader = reader
+    self.destination = destination
     accountsProvider = accounts
     self.polling = polling
     self.makeID = makeID
@@ -87,15 +90,23 @@ final class ImportsStore {
 
   /// A new upload. When it goes through, the list is loaded again.
   func makeUpload() -> ImportUploadStore {
-    ImportUploadStore(
+    let request = generation
+    return ImportUploadStore(
       client: client,
       reader: reader,
+      destination: { [weak self] in
+        guard let self, self.generation == request else { return nil }
+        return self.destination()
+      },
       accounts: accountsProvider().sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending },
       familyDateFormat: familyDateFormat,
       polling: polling,
       makeID: makeID,
       chunkBytes: chunkBytes,
-      didImport: { [weak self] in await self?.load() }
+      didImport: { [weak self] in
+        guard let self, self.generation == request else { return }
+        await self.load()
+      }
     )
   }
 }

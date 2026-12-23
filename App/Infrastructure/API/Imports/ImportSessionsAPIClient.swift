@@ -10,40 +10,40 @@ struct ImportSessionsAPIClient {
 
   /// Opens a session, or gets back the one already opened under the same
   /// `clientSessionID`.
-  func create(clientSessionID: String, expectedChunks: Int) async throws -> ImportSession {
+  func create(clientSessionID: String, expectedChunks: Int, destination: UploadDestination) async throws -> ImportSession {
     try Self.session(await transport.send(APIRequest<ImportSessionResponseDTO>(
       method: .post,
       pathComponents: Self.path,
       body: CreateBody(type: ImportKind.sure.rawValue, clientSessionID: clientSessionID, expectedChunks: expectedChunks),
       expectedStatusCodes: [201]
-    )).data)
+    ).forUpload(to: destination)).data)
   }
 
-  func fetch(id: UUID) async throws -> ImportSession {
+  func fetch(id: UUID, destination: UploadDestination) async throws -> ImportSession {
     try Self.session(await transport.send(APIRequest<ImportSessionResponseDTO>(
       method: .get,
       pathComponents: Self.path + [id.uuidString.lowercased()]
-    )).data)
+    ).forUpload(to: destination)).data)
   }
 
   /// Attaches one part. Sure treats a repeat of the same sequence, chunk
   /// identifier and content as the same upload.
-  func uploadChunk(sessionID: UUID, sequence: Int, clientChunkID: String, content: String) async throws -> ImportSession {
+  func uploadChunk(sessionID: UUID, sequence: Int, clientChunkID: String, content: String, destination: UploadDestination) async throws -> ImportSession {
     try Self.session(await transport.send(APIRequest<ImportSessionResponseDTO>(
       method: .post,
       pathComponents: Self.path + [sessionID.uuidString.lowercased(), "chunks"],
       body: ChunkBody(sequence: sequence, clientChunkID: clientChunkID, rawFileContent: content),
       expectedStatusCodes: [201]
-    )).data)
+    ).forUpload(to: destination)).data)
   }
 
   /// Queues the session's parts for processing, in order.
-  func publish(id: UUID) async throws -> ImportSession {
+  func publish(id: UUID, destination: UploadDestination) async throws -> ImportSession {
     try Self.session(await transport.send(APIRequest<ImportSessionResponseDTO>(
       method: .post,
       pathComponents: Self.path + [id.uuidString.lowercased(), "publish"],
       expectedStatusCodes: [202]
-    )).data)
+    ).forUpload(to: destination)).data)
   }
 
   private static func session(_ dto: ImportSessionDTO) throws -> ImportSession {

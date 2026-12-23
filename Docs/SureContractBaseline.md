@@ -566,6 +566,13 @@ none is cached.
   contract documents multipart beside it for sessions and preflight, but
   names no file field for `POST /api/v1/imports`, so a binary file (a PDF
   statement) cannot be sent and is not offered.
+- Picking a file is local. The person reviews the exact destination and allows
+  sharing before the first preflight. This covers the original file, automatic
+  column matching and later checks of that selection. Each check sends the
+  entire file. A large Sure export skips preflight and still needs sharing
+  approval. Confirming Import is a separate action for both paths. The app
+  invalidates the review on file, connection or access changes. The destination
+  check is local and adds no fields to Sure's request bodies.
 - The app starts `TransactionImport` and `SureImport` only. The other kinds
   are listed and shown. Trade columns, `rows_to_skip`, `entity_type` and
   the `amount_type_*` fields are not sent.

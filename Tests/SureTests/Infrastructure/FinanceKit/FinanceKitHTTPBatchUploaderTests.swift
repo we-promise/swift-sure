@@ -5,6 +5,27 @@ import SureKit
 
 @Suite("FinanceKit batch uploader")
 struct FinanceKitHTTPBatchUploaderTests {
+  @Test("A free reviewed demo batch uses the demo gate and stops when Wallet permission disappears")
+  func publicDemoBatch() async throws {
+    var demo = try Self.configuration()
+    demo.serverURL = SureDemoServer.baseURL
+    demo.uploadURL = SureDemoServer.baseURL.appending(path: demo.uploadURL.path)
+    let configuration = demo
+    let stub = HTTPDataTransportStub([try .http(fixture: "financekit-receipt-accepted", status: 202, url: demo.uploadURL)])
+    let gate = BackendAccessGate()
+    let uploader = FinanceKitHTTPBatchUploader(dataTransport: SubscriptionHTTPDataTransport(base: stub, gate: gate),
+      credential: "fixture", canUpload: { await stub.requests().isEmpty })
+    _ = try await uploader.upload(Self.batch, configuration: configuration)
+    await #expect(throws: FinanceKitBatchUploadError.publisherRevoked) {
+      try await uploader.upload(Self.batch, configuration: configuration)
+    }
+    await #expect(throws: FinanceKitBatchUploadError.publisherRevoked) {
+      try await uploader.status(Self.batch, configuration: configuration)
+    }
+    #expect(!gate.isAllowed)
+    #expect(await stub.requests().map(\.url) == [configuration.uploadURL])
+  }
+
   @Test("Uploads and receipts use the publisher credential unchanged")
   func publisherAuthorization() async throws {
     let stub = HTTPDataTransportStub([

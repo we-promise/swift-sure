@@ -29,7 +29,7 @@ Local Wallet access and remote upload are separate decisions:
 
 - FinanceKit authorization continues to power the free on-device Wallet preview
   without a Sure login, trial, or subscription.
-- Upload requires a verified Sure connection, active backend entitlement,
+- Upload requires a verified Sure connection, access to that destination,
   supported publisher capability, an explicit set of mapped accounts, and a
   separate consent screen. Consent must explain that selected Wallet account,
   balance, merchant, and transaction data becomes visible to the user's Sure
@@ -38,7 +38,7 @@ Local Wallet access and remote upload are separate decisions:
   credential and protected outbox. Authorized local Wallet accounts remain
   accessible independently of the Sure session. It does not claim to delete records already
   accepted by Sure.
-- Entitlement loss disables delivery and the final HTTP gate. It preserves the
+- For private servers entitlement loss disables delivery and the final HTTP gate. It preserves the
   publisher configuration and unacknowledged outbox so verified access can
   resume without changing source identity.
 - Wallet revocation stops collection. Missing accounts, a narrower authorization
@@ -54,6 +54,12 @@ server address, each eligible account, family visibility, potential processing
 by the server's enrichment providers, and the request for hourly delivery on
 supported devices. iOS controls the schedule. Selection starts empty, including
 after an earlier Apple grant. Cancel leaves local access alone and sends nothing.
+
+The [public demo decision](PurchaseAccessPlan.md) keeps the demo free. Sharing
+there requires a warning that other demo visitors may see the data and a
+specific **Share with the public demo** action. An earlier review without that
+warning cannot enable a demo publisher, even with a subscription. The extra
+acknowledgment stays in protected local state. The server consent format is unchanged.
 
 Only “Share selected accounts” authorizes the current connection and up to 20
 selected source IDs. The device checks the live selection before enrollment,
@@ -209,8 +215,11 @@ an import that resumes by itself.
 
 The iOS 26 background-delivery extension subscribes to account, balance, and
 transaction changes hourly. The frequency is a system request, not a freshness
-promise. Every wake also checks a verified StoreKit entitlement and sends through
-`BackendAccessGate` plus `SubscriptionHTTPDataTransport`.
+promise. Every wake checks the reviewed destination, the current Apple grant
+and that Wallet still shares all selected accounts. The uploader rechecks
+permission before each batch and receipt request, including retained batches.
+Private servers require a verified StoreKit entitlement. Both demo and private
+requests pass through `BackendAccessGate` and `SubscriptionHTTPDataTransport`.
 
 App and extension share only:
 

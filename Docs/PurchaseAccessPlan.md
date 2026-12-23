@@ -77,6 +77,13 @@ The line below gives the renewal price and billing period for the selected plan.
 - Only the canonical HTTPS `demo.sure.am` host is available before an active
   trial or paid/shared entitlement. No other production bypass exists for
   development/TestFlight; test with injected fakes and real sandbox entitlements.
+- **December 23, 2026 decision ([#140](https://github.com/we-promise/swift-sure/issues/140)).**
+  Keep demo browsing and uploads free. Before any personal transfer, show
+  the actual destination and what it receives. Explain that other visitors to
+  the public demo may see the data and recommend sample data. Require explicit
+  confirmation even with a subscription, a prior Apple grant or a previous file.
+  Private servers require the same destination review plus verified access.
+  The Wallet publishing preview remains limited to prerelease builds.
 - Credential entry itself is gated, not just the Connect action. Except for the
   public `https://demo.sure.am` connection, before Apple verifies an active
   trial, paid subscription, or Family Sharing entitlement, do not present

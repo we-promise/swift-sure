@@ -221,6 +221,9 @@ protocols are for meaningful seams and alternate implementations.
   offline-read and entitlement policy in the session repository; keep transport
   enforcement as the final network boundary. Hide credential entry for other
   hosts until an active trial, paid, or Family Sharing entitlement is verified.
+- The public demo stays free. Wallet and file uploads to any destination need
+  an explicit review of the server and data shared. Identify the public demo
+  and explain who else may see the data. Bind consent to the current connection.
 - Cancellation of renewal does not immediately revoke access. Honor Apple's
   verified entitlement end date and warn when sync will stop.
 - Local FinanceKit accounts and transactions, including eligible Apple Card and
@@ -597,9 +600,10 @@ protocols are for meaningful seams and alternate implementations.
 - Imports and Exports (`App/Features/Imports`, `App/Features/Exports`) are
   rows in More under "Your data", for a connected Sure server only. An
   import is a CSV of transactions or a Sure export (NDJSON), picked with the
-  system file picker and read off the main actor. Sure checks the file
-  first (preflight) and the screen shows its answer; changing a setting
-  discards that answer. Nothing is imported until the person confirms in a
+  system file picker and read off the main actor. Picking stays local. Ask
+  before sending the file for any check, including column matching. For a
+  large export ask before enabling the upload. Changing a setting invalidates
+  the check. Nothing is imported until the person confirms separately in a
   `ConfirmSheet`. A Sure export goes up in ordered parts
   (`ImportChunker`, never splitting a line) under one session identifier,
   so sending again carries on instead of starting over.

@@ -8,13 +8,7 @@ struct WalletSharingChoices: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: 18) {
-      VStack(alignment: .leading, spacing: 4) {
-        Text("Send to").font(SureTheme.smallStrong).foregroundStyle(SureTheme.muted)
-        Text(verbatim: review.serverURL.absoluteString)
-          .font(SureTheme.bodyStrong)
-          .fixedSize(horizontal: false, vertical: true)
-      }
-      .accessibilityElement(children: .combine)
+      UploadDestinationLabel(destination: review.destination)
       VStack(spacing: 0) {
         ForEach(review.accounts) { account in
           if account.id != review.accounts.first?.id { RowRule() }

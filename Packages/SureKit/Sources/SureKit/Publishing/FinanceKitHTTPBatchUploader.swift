@@ -9,7 +9,7 @@ public struct FinanceKitHTTPBatchUploader: FinanceKitBatchUploading {
 
   public var dataTransport: any HTTPDataTransport
   public var credential: String
-  public var canUpload: @Sendable () -> Bool = { true }
+  public var canUpload: @Sendable () async -> Bool
   public var statusAttemptLimit = Self.defaultStatusAttemptLimit
   public var waitBeforeStatusRetry: @Sendable (Int) async throws -> Void = { attempt in
     try await Task.sleep(for: .seconds(min(1 << attempt, 30)))
@@ -18,7 +18,7 @@ public struct FinanceKitHTTPBatchUploader: FinanceKitBatchUploading {
   public init(
     dataTransport: any HTTPDataTransport,
     credential: String,
-    canUpload: @escaping @Sendable () -> Bool = { true },
+    canUpload: @escaping @Sendable () async -> Bool = { true },
     statusAttemptLimit: Int = Self.defaultStatusAttemptLimit,
     waitBeforeStatusRetry: @escaping @Sendable (Int) async throws -> Void = { attempt in
       try await Task.sleep(for: .seconds(min(1 << attempt, 30)))
@@ -35,7 +35,8 @@ public struct FinanceKitHTTPBatchUploader: FinanceKitBatchUploading {
     _ batch: FinanceKitPendingBatch,
     configuration: FinanceKitPublisherConfiguration
   ) async throws -> FinanceKitBatchReceipt {
-    guard canUpload() else { throw FinanceKitBatchUploadError.publisherRevoked }
+    guard await canUpload() else { throw FinanceKitBatchUploadError.publisherRevoked }
+    try Task.checkCancellation()
     var request = URLRequest(url: configuration.uploadURL)
     request.httpMethod = "POST"
     request.timeoutInterval = 30
@@ -53,12 +54,12 @@ public struct FinanceKitHTTPBatchUploader: FinanceKitBatchUploading {
     _ batch: FinanceKitPendingBatch,
     configuration: FinanceKitPublisherConfiguration
   ) async throws -> FinanceKitBatchReceipt {
-    guard canUpload() else { throw FinanceKitBatchUploadError.publisherRevoked }
     let statusURL = configuration.uploadURL.appendingPathComponent(batch.id.uuidString.lowercased())
     for attempt in 0..<statusAttemptLimit {
       if attempt > 0 { try await waitBeforeStatusRetry(attempt) }
       try Task.checkCancellation()
-      guard canUpload() else { throw FinanceKitBatchUploadError.publisherRevoked }
+      guard await canUpload() else { throw FinanceKitBatchUploadError.publisherRevoked }
+      try Task.checkCancellation()
       var request = URLRequest(url: statusURL)
       request.httpMethod = "GET"
       request.timeoutInterval = 30
@@ -93,7 +94,7 @@ public struct FinanceKitHTTPBatchUploader: FinanceKitBatchUploading {
   public static func live(
     gate: BackendAccessGate,
     credential: String,
-    canUpload: @escaping @Sendable () -> Bool = { true }
+    canUpload: @escaping @Sendable () async -> Bool
   ) -> FinanceKitHTTPBatchUploader {
     let configuration = URLSessionConfiguration.ephemeral
     configuration.urlCache = nil

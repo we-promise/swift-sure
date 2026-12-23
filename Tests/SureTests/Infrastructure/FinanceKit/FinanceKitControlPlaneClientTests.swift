@@ -105,10 +105,11 @@ struct FinanceKitControlPlaneClientTests {
   @Test("Decodes the activation contract into a validated publisher configuration")
   func activation() async throws {
     let stub = HTTPDataTransportStub([try .http(fixture: "financekit-activation")])
-    let transport = SureAPITransport(baseURL: URL(string: "https://sure.example")!, dataTransport: stub,
-      authorizer: UnauthenticatedRequestAuthorizer())
+    let destination = UploadDestination(serverURL: URL(string: "https://sure.example")!, connectionID: "fixture")
+    let context = try SureRequestContext(baseURL: destination.serverURL, authorization: nil, connectionID: destination.connectionID)
+    let transport = SureAPITransport(session: SureSession(context: context), dataTransport: stub)
     let value = try await FinanceKitControlPlaneClient(transport: transport)
-      .activate(connectionID: Self.connectionID, serverURL: URL(string: "https://sure.example")!)
+      .activate(connectionID: Self.connectionID, destination: destination)
 
     // Rails returns a plain credential string beside the config fields; there is
     // no crypto envelope to unwrap.

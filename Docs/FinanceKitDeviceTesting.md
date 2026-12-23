@@ -23,8 +23,9 @@ stale profiles when the capabilities are enabled for the App IDs. Check
 
 Use an eligible iPhone on iOS 18 or later with authorized Wallet accounts. The
 app checks FinanceKit availability at runtime. Local Wallet preview remains free;
-remote sync additionally requires a verified subscription, an authenticated Sure
-connection, preview access on the test server, and explicit family-data consent.
+remote sync additionally requires an authenticated Sure connection, preview
+access on the test server, and explicit family-data consent. A private server
+also requires a verified subscription.
 Use a disposable test family with the protocol-2 backend described in
 [the contract baseline](SureContractBaseline.md); the pinned main revision alone
 does not include these experimental endpoints.
@@ -47,6 +48,11 @@ does not include these experimental endpoints.
    including on a background wake before opening the app. Stop and review again.
 5. Verify TestFlight can enter the review. On a production or unverified build,
    verify that a previously configured publisher stays paused and Stop still works.
+6. Use only an offline recording transport for demo tests. With and without paid
+   access, check that the review warns about other demo visitors, Cancel sends
+   nothing, and confirmation targets only the displayed address. Replace the
+   connection or revoke one selected account during a pending capture. Verify
+   no batch leaves after the change. Never send personal data to the public demo.
 
 Keep publishing in preview until these checks and the background delivery checks
 below pass with signing and provisioning for both targets.

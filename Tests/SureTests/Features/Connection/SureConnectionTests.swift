@@ -353,12 +353,12 @@ struct SureConnectionTests {
     #expect(harness.preferences.explicitlySignedOut == false)
     #expect(harness.lifecycle.didConnectCount == 1)
     #expect(harness.lifecycle.events.first == "prepareForConnectionChange")
+    let id = try #require(harness.connection.connectedSnapshotIdentity)
     #expect(await verifier.contexts == [
-      try requestContext(
-        server: "https://new.sure.example",
-        authorization: .apiKey("candidate-key")
-      )
+      try SureRequestContext(baseURL: URL(string: "https://new.sure.example")!,
+        authorization: .apiKey("candidate-key"), connectionID: id)
     ])
+    #expect(try await harness.session.requestContext().connectionID == id)
     #expect(try await harness.session.requestContext().authorization == .apiKey("candidate-key"))
     #expect(harness.oauth.revocations.map(\.token) == ["old-access", "old-refresh"])
   }

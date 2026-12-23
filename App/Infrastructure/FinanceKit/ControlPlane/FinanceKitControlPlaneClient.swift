@@ -8,27 +8,24 @@ struct FinanceKitControlPlaneClient: Sendable {
     try await transport.send(APIRequest(method: .get, pathComponents: path("capabilities")))
   }
 
-  func enroll(_ request: FinanceKitEnrollmentRequest, serverURL: URL) async throws -> FinanceKitConnectionRecord {
-    var call = APIRequest<FinanceKitConnectionRecord>(method: .post, pathComponents: path("connections"), body: request,
+  func enroll(_ request: FinanceKitEnrollmentRequest, destination: UploadDestination) async throws -> FinanceKitConnectionRecord {
+    let call = APIRequest<FinanceKitConnectionRecord>(method: .post, pathComponents: path("connections"), body: request,
       expectedStatusCodes: [200, 201], forbiddenResponse: .previewFeatureUnavailable)
-    call.requiredServerURL = serverURL
-    return try await transport.send(call)
+    return try await transport.send(call.forUpload(to: destination))
   }
 
-  func map(connectionID: UUID, account: FinanceKitAccountMappingRequest, serverURL: URL) async throws -> FinanceKitAccountMappingRecord {
-    var call = APIRequest<FinanceKitAccountMappingRecord>(method: .put,
+  func map(connectionID: UUID, account: FinanceKitAccountMappingRequest, destination: UploadDestination) async throws -> FinanceKitAccountMappingRecord {
+    let call = APIRequest<FinanceKitAccountMappingRecord>(method: .put,
       pathComponents: path("connections", connectionID.uuidString.lowercased(), "account_mappings", account.sourceID.uuidString.lowercased()),
       body: account.body, forbiddenResponse: .previewFeatureUnavailable)
-    call.requiredServerURL = serverURL
-    return try await transport.send(call)
+    return try await transport.send(call.forUpload(to: destination))
   }
 
-  func activate(connectionID: UUID, serverURL: URL) async throws -> FinanceKitActivation {
-    var call = APIRequest<FinanceKitActivation>(method: .post,
+  func activate(connectionID: UUID, destination: UploadDestination) async throws -> FinanceKitActivation {
+    let call = APIRequest<FinanceKitActivation>(method: .post,
       pathComponents: path("connections", connectionID.uuidString.lowercased(), "activate"),
       forbiddenResponse: .previewFeatureUnavailable)
-    call.requiredServerURL = serverURL
-    return try await transport.send(call)
+    return try await transport.send(call.forUpload(to: destination))
   }
 
   func health(connectionID: UUID) async throws -> FinanceKitConnectionRecord {

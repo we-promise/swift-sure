@@ -9,6 +9,7 @@ enum APIForbiddenResponse {
 struct APIRequest<Response> {
   /// Bind deferred work to the server that originally authorized it.
   var requiredServerURL: URL? = nil
+  private(set) var uploadDestination: UploadDestination?
   var method: HTTPMethod
   var pathComponents: [String]
   var queryItems: [URLQueryItem]
@@ -17,6 +18,12 @@ struct APIRequest<Response> {
 
   private var encodedBody: ((JSONEncoder) throws -> Data)?
   private var decodedResponse: (Data, JSONDecoder) throws -> Response
+
+  func forUpload(to destination: UploadDestination) -> Self {
+    var request = self
+    request.uploadDestination = destination
+    return request
+  }
 
   func encodeBody(using encoder: JSONEncoder) throws -> Data? {
     try encodedBody?(encoder)

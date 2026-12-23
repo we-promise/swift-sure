@@ -9,6 +9,7 @@ public actor FinanceKitPublisherController: FinanceKitPublisherLifecycleHandling
     configuration: FinanceKitPublisherConfiguration, credential: String
   )
 
+  private let walletPermission: @Sendable ([UUID]) async -> Bool
   private let previewAvailable: @Sendable () async -> Bool
   private let makeCollector: @Sendable () -> any FinanceKitChangeCollecting
   private let syncTracking: FinanceKitSyncTracking
@@ -23,6 +24,7 @@ public actor FinanceKitPublisherController: FinanceKitPublisherLifecycleHandling
     gate: BackendAccessGate,
     syncTracking: FinanceKitSyncTracking = .init(),
     previewAvailable: @escaping @Sendable () async -> Bool = { await PrereleaseBuild.detect() },
+    walletPermission: @escaping @Sendable ([UUID]) async -> Bool = { await FinanceKitSharingPermission.allows($0) },
     makeCollector: @escaping @Sendable () -> any FinanceKitChangeCollecting = { FinanceKitHistoryChangeCollector() },
     makeEnvironment: @escaping @Sendable () throws -> FinanceKitPublisherEnvironment = {
       try FinanceKitPublisherEnvironment.live()
@@ -35,6 +37,7 @@ public actor FinanceKitPublisherController: FinanceKitPublisherLifecycleHandling
     remoteDisconnect: @escaping @Sendable (FinanceKitDisconnectTarget) async throws -> Void = { _ in }
   ) {
     self.previewAvailable = previewAvailable
+    self.walletPermission = walletPermission
     self.makeCollector = makeCollector
     self.syncTracking = syncTracking
     self.remoteRenew = remoteRenew
@@ -51,8 +54,10 @@ public actor FinanceKitPublisherController: FinanceKitPublisherLifecycleHandling
     approval: FinanceKitSharingApproval
   ) async throws {
     try Task.checkCancellation()
-    guard approval.matches(configuration), await previewAvailable() else { throw FinanceKitSyncError.invalidState }
-    try gate.check()
+    guard approval.matches(configuration), await previewAvailable(),
+          await walletPermission(approval.consent.selectedSourceAccountIDs) else { throw FinanceKitSyncError.invalidState }
+    try Task.checkCancellation()
+    try gate.check(for: configuration.serverURL)
     let environment = try makeEnvironment()
     let stateStore = FinanceKitPublisherStateFileStore(fileURL: environment.stateURL)
     let credentialStore = makeCredentialStore(environment.keychainAccessGroup)
@@ -99,7 +104,6 @@ public actor FinanceKitPublisherController: FinanceKitPublisherLifecycleHandling
 
   private func updatePublisher(_ operation: PublisherUpdate) async throws {
     guard await previewAvailable() else { throw FinanceKitSyncError.invalidState }
-    try gate.check()
     let environment = try makeEnvironment()
     // Rotation invalidates the server's previous credential immediately. Hold the
     // same lock as uploads BEFORE the control-plane request, through installation.
@@ -109,20 +113,22 @@ public actor FinanceKitPublisherController: FinanceKitPublisherLifecycleHandling
     guard !revocation.isRevoked else { throw FinanceKitBatchUploadError.publisherRevoked }
     let store = FinanceKitPublisherStateFileStore(fileURL: environment.stateURL)
     var state = try await store.load()
-    guard let previous = state.approvedConfiguration, let approval = state.sharingApproval else {
+    guard let previous = state.approvedConfiguration, let approval = state.sharingApproval,
+          await walletPermission(approval.consent.selectedSourceAccountIDs) else {
       throw FinanceKitSyncError.invalidState
     }
+    try gate.check(for: previous.serverURL)
     if operation == .repair {
       // If repair succeeds remotely but local installation fails, do not send
       // the retained outbox into the replacement stream. A later repair can retry.
       state.requiresRepair = true
       try await store.save(state)
     }
-    try gate.check()
+    try gate.check(for: previous.serverURL)
     guard !revocation.isRevoked else { throw FinanceKitBatchUploadError.publisherRevoked }
     let update = try await (operation == .repair ? remoteRepair : remoteRenew)(previous.connectionID)
     try Task.checkCancellation()
-    try gate.check()
+    try gate.check(for: previous.serverURL)
     guard !revocation.isRevoked else { throw FinanceKitBatchUploadError.publisherRevoked }
     let configuration = update.configuration
     guard configuration.connectionID == previous.connectionID,
@@ -193,11 +199,8 @@ public actor FinanceKitPublisherController: FinanceKitPublisherLifecycleHandling
   }
 
   public func resumeIfConfigured() async {
-    guard gate.isAllowed else {
-      await suspend()
-      return
-    }
     let environment: FinanceKitPublisherEnvironment
+    let approved: FinanceKitPublisherConfiguration
     let stateStore: FinanceKitPublisherStateFileStore
     let revocationStore: FinanceKitPublisherRevocationStore
     let credentialStore: any FinanceKitPublisherCredentialStoring
@@ -210,8 +213,11 @@ public actor FinanceKitPublisherController: FinanceKitPublisherLifecycleHandling
       stateStore = FinanceKitPublisherStateFileStore(fileURL: environment.stateURL)
       let state = try await stateStore.load()
       credentialStore = makeCredentialStore(environment.keychainAccessGroup)
-      guard state.approvedConfiguration != nil, await previewAvailable(),
+      guard let configuration = state.approvedConfiguration,
+            gate.isAllowed(for: configuration.serverURL), await previewAvailable(),
+            await walletPermission(configuration.consent.selectedSourceAccountIDs),
             !revocationStore.isRevoked else { throw FinanceKitSyncError.invalidState }
+      approved = configuration
     } catch {
       disableBackgroundDelivery()
       return
@@ -219,11 +225,15 @@ public actor FinanceKitPublisherController: FinanceKitPublisherLifecycleHandling
 
     enableBackgroundDelivery()
     let uploadGate = gate
+    let permission = walletPermission
     do {
       let engine = FinanceKitSyncEngine(
         stateStore: stateStore,
         collector: makeCollector(),
         makeUploader: { configuration in
+          // The engine reloads protected state under the process lock.
+          guard configuration == approved else { throw CancellationError() }
+          try uploadGate.check(for: configuration.serverURL)
           guard !revocationStore.isRevoked else { throw FinanceKitBatchUploadError.publisherRevoked }
           guard let credential = try credentialStore.credential(for: configuration.publisherID) else {
             throw FinanceKitSyncError.invalidState
@@ -232,7 +242,8 @@ public actor FinanceKitPublisherController: FinanceKitPublisherLifecycleHandling
             gate: uploadGate,
             credential: credential,
             canUpload: {
-              !revocationStore.isRevoked &&
+              guard await permission(configuration.consent.selectedSourceAccountIDs) else { return false }
+              return !revocationStore.isRevoked &&
                 (try? credentialStore.credential(for: configuration.publisherID)) == credential
             }
           )

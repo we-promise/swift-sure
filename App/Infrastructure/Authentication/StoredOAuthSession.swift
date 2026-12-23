@@ -42,7 +42,8 @@ struct StoredOAuthSession: Codable, Equatable, Sendable {
   func requestContext() throws -> SureRequestContext {
     try SureRequestContext(
       baseURL: serverURL,
-      authorization: .bearer(credentials.accessToken)
+      authorization: .bearer(credentials.accessToken),
+      connectionID: connectionID
     )
   }
 

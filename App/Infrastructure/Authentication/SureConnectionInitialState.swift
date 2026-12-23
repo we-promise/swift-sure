@@ -33,15 +33,9 @@ struct SureConnectionInitialState {
     do {
       let storedContext: SureRequestContext?
       if let oauth = credentials.oauthSession, oauth.isVerified {
-        storedContext = try SureRequestContext(
-          baseURL: oauth.serverURL,
-          authorization: .bearer(oauth.credentials.accessToken)
-        )
+        storedContext = try oauth.requestContext()
       } else if let apiKey = credentials.apiKeySession, apiKey.isVerified {
-        storedContext = try SureRequestContext(
-          baseURL: apiKey.serverURL,
-          authorization: .apiKey(apiKey.apiKey)
-        )
+        storedContext = try apiKey.requestContext()
       } else {
         storedContext = nil
       }

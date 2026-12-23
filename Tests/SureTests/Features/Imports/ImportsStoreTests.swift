@@ -70,13 +70,30 @@ struct ImportsStoreTests {
     let upload = store.makeUpload()
     #expect(upload.dateFormat == "%d.%m.%Y")
     await upload.pick(URL(fileURLWithPath: "/bank.csv"))
+    guard let review = upload.pendingReview else { Issue.record("Missing sharing review"); return }
+    await upload.confirmSharing(review)
     await upload.send()
     #expect(client.created.count == 1)
     #expect(client.loads == loads + 1)
   }
 
+  @Test("Reset invalidates an open sharing screen even if the old address is restored")
+  func resetUpload() async throws {
+    let client = ImportsClientFake()
+    let reader = ImportFileReaderFake(file: ImportFile(name: "sample.csv", content: "Date,Amount\n2026-01-02,1\n"))
+    let store = makeStore(client, reader: reader)
+    let upload = store.makeUpload()
+    await upload.pick(URL(fileURLWithPath: "/sample.csv"))
+    let review = try #require(upload.pendingReview)
+    store.reset()
+    await upload.confirmSharing(review)
+    #expect(client.checkedDrafts.isEmpty && !upload.hasDestination)
+    #expect(upload.file == nil)
+  }
+
   private func makeStore(_ client: ImportsClientFake, reader: ImportFileReaderFake = ImportFileReaderFake()) -> ImportsStore {
-    ImportsStore(client: client, settings: client, reader: reader, polling: TransferSleepRecorder().policy(),
+    ImportsStore(client: client, settings: client, reader: reader, destination: { ImportFixture.destination },
+      polling: TransferSleepRecorder().policy(),
       makeID: { ImportFixture.key })
   }
 }

@@ -1,8 +1,7 @@
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// Brings one file into Sure: choose it, see what Sure makes of it, say
-/// which column is which, then confirm.
+/// File sharing and importing records are two separate decisions.
 struct ImportUploadView: View {
   @Bindable var store: ImportUploadStore
 
@@ -36,19 +35,26 @@ struct ImportUploadView: View {
     NavigationStack {
       ScrollView {
         VStack(alignment: .leading, spacing: SureTheme.gap) {
-          if let outcome = store.outcome {
+          if !store.hasDestination {
+            Notice("The connection or access changed. Close this screen and choose the file again.")
+          } else if let outcome = store.outcome {
             finished(outcome)
           } else {
+            if let destination = store.destination { UploadDestinationLabel(destination: destination) }
             fileGroup
-            if store.kind == .transactions, store.file != nil {
-              SectionHeading("How to read it")
-              settings
+            if let review = store.pendingReview {
+              sharing(review)
+            } else {
+              if store.kind == .transactions, store.file != nil {
+                SectionHeading("How to read it")
+                settings
+              }
+              progress
+              checkResult
+              actions
             }
-            progress
-            checkResult
-            actions
           }
-          if let message = store.errorMessage { Notice(message) }
+          if store.hasDestination, let message = store.errorMessage { Notice(message) }
         }
         .frame(maxWidth: 640, alignment: .leading)
         .frame(maxWidth: .infinity)
@@ -60,11 +66,20 @@ struct ImportUploadView: View {
       .navigationBarTitleDisplayMode(.inline)
       .toolbar {
         ToolbarItem(placement: .cancellationAction) {
-          Button(store.outcome == nil ? "Cancel" : "Done") { dismiss() }
+          Button(store.outcome == nil ? "Cancel" : "Done") {
+            if store.pendingReview != nil { store.discard() }
+            dismiss()
+          }
             .disabled(store.isBusy)
         }
       }
       .interactiveDismissDisabled(store.isBusy)
+      .onChange(of: store.hasDestination) { _, available in
+        if !available {
+          isConfirming = false
+          store.destinationChanged()
+        }
+      }
       .fileImporter(isPresented: $isChoosingFile, allowedContentTypes: Self.fileTypes, allowsMultipleSelection: false) { result in
         switch result {
         case .success(let urls):
@@ -77,7 +92,7 @@ struct ImportUploadView: View {
       .sheet(isPresented: $isConfirming) {
         ConfirmSheet(
           title: "Import this file?",
-          message: LocalizedStringKey(store.confirmationMessage),
+          message: "\(store.confirmationMessage)\n\nDestination\n\(store.destination?.serverURL.absoluteString ?? "")",
           action: "Import",
           isDestructive: false
         ) {
@@ -87,21 +102,50 @@ struct ImportUploadView: View {
     }
   }
 
+  private func sharing(_ review: ImportUploadStore.SharingReview) -> some View {
+    VStack(alignment: .leading, spacing: 14) {
+      if store.skipsCheck {
+        Text("This export is too large to check first. If you allow sharing, the server will receive the entire file in parts only after you confirm Import.")
+      } else {
+        Text("Each check sends the entire file, including financial details, to this server. Sure may check it again to match columns or apply your settings.")
+        Text("You’ll confirm Import separately before Sure changes your records.")
+      }
+      Button(sharingAction(review)) { Task { await store.confirmSharing(review) } }
+        .buttonStyle(SheetButtonStyle(fill: SureTheme.primary, ink: SureTheme.onPrimary))
+      Button("Discard file") { store.discard() }
+        .buttonStyle(SheetButtonStyle(fill: SureTheme.raised, ink: SureTheme.text))
+    }
+    .font(SureTheme.body)
+    .foregroundStyle(SureTheme.text)
+    .disabled(store.isBusy)
+  }
+
+  private func sharingAction(_ review: ImportUploadStore.SharingReview) -> LocalizedStringKey {
+    if store.skipsCheck {
+      return review.destination.isPublicDemo ? "Allow sharing with the demo" : "Allow file sharing"
+    }
+    return review.destination.isPublicDemo ? "Send to demo for checking" : "Send for checking"
+  }
+
   private var fileGroup: some View {
     VStack(alignment: .leading, spacing: 8) {
       VStack(spacing: 0) {
         if let file = store.file {
           FormRow("File") {
-            Text(file.name)
+            Text(verbatim: file.name)
               .foregroundStyle(SureTheme.text)
-              .lineLimit(1)
-              .truncationMode(.middle)
+              .multilineTextAlignment(.trailing)
+              .fixedSize(horizontal: false, vertical: true)
           }
+          .accessibilityElement(children: .combine)
           RowRule(inset: .text)
           FormRow("Kind") {
             Text(file.kind == .sure ? "Sure export" : "Transactions (CSV)")
               .foregroundStyle(SureTheme.text)
+              .multilineTextAlignment(.trailing)
+              .fixedSize(horizontal: false, vertical: true)
           }
+          .accessibilityElement(children: .combine)
           RowRule(inset: .text)
         }
         Button {
@@ -124,7 +168,7 @@ struct ImportUploadView: View {
       .font(SureTheme.body)
       .rowGroup()
       if store.file == nil {
-        Text("Choose a CSV of transactions, up to 10 MB, or a Sure export (.ndjson). Sure checks the file before anything is imported.")
+        Text("Choose a CSV of transactions up to 10 MB or a Sure export (.ndjson). You’ll review the destination before the file leaves this device.")
           .font(SureTheme.small)
           .foregroundStyle(SureTheme.muted)
           .padding(.horizontal, 4)

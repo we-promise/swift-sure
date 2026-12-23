@@ -27,7 +27,7 @@ struct ImportSessionsAPIClientTests {
   func create() async throws {
     let stub = HTTPDataTransportStub([try .http(json: session(chunks: [1]), status: 201)])
     let opened = try await ImportSessionsAPIClient(transport: transport(stub))
-      .create(clientSessionID: "key", expectedChunks: 2)
+      .create(clientSessionID: "key", expectedChunks: 2, destination: destination)
 
     #expect(opened.id == sessionID)
     #expect(opened.status == .pending)
@@ -48,7 +48,7 @@ struct ImportSessionsAPIClientTests {
   func uploadChunk() async throws {
     let stub = HTTPDataTransportStub([try .http(json: session(chunks: [2, 1]), status: 201)])
     let updated = try await ImportSessionsAPIClient(transport: transport(stub))
-      .uploadChunk(sessionID: sessionID, sequence: 2, clientChunkID: "key-2", content: "{\"a\":1}\n")
+      .uploadChunk(sessionID: sessionID, sequence: 2, clientChunkID: "key-2", content: "{\"a\":1}\n", destination: destination)
 
     #expect(updated.uploadedSequences == [1, 2])
     let request = try #require(await stub.requests().first)
@@ -69,9 +69,9 @@ struct ImportSessionsAPIClientTests {
       try .http(json: session(status: "complete", chunks: [1, 2]))
     ])
     let client = ImportSessionsAPIClient(transport: transport(stub))
-    let published = try await client.publish(id: sessionID)
+    let published = try await client.publish(id: sessionID, destination: destination)
     #expect(published.status == .importing)
-    let fetched = try await client.fetch(id: sessionID)
+    let fetched = try await client.fetch(id: sessionID, destination: destination)
     #expect(fetched.status == .complete && fetched.isFinished)
 
     let requests = await stub.requests()
@@ -94,20 +94,21 @@ struct ImportSessionsAPIClientTests {
     ])
     let client = ImportSessionsAPIClient(transport: transport(stub))
     await #expect(throws: SureAPIError.unexpectedStatus(409)) {
-      _ = try await client.uploadChunk(sessionID: sessionID, sequence: 1, clientChunkID: "key-1", content: "x")
+      _ = try await client.uploadChunk(sessionID: sessionID, sequence: 1, clientChunkID: "key-1", content: "x", destination: destination)
     }
-    await #expect(throws: SureAPIError.forbidden) { _ = try await client.create(clientSessionID: "key", expectedChunks: 1) }
-    await #expect(throws: SureAPIError.validation) { _ = try await client.publish(id: sessionID) }
-    await #expect(throws: SureAPIError.server(503)) { _ = try await client.publish(id: sessionID) }
-    await #expect(throws: SureAPIError.decoding) { _ = try await client.fetch(id: sessionID) }
-    await #expect(throws: SureAPIError.decoding) { _ = try await client.fetch(id: sessionID) }
+    await #expect(throws: SureAPIError.forbidden) { _ = try await client.create(clientSessionID: "key", expectedChunks: 1, destination: destination) }
+    await #expect(throws: SureAPIError.validation) { _ = try await client.publish(id: sessionID, destination: destination) }
+    await #expect(throws: SureAPIError.server(503)) { _ = try await client.publish(id: sessionID, destination: destination) }
+    await #expect(throws: SureAPIError.decoding) { _ = try await client.fetch(id: sessionID, destination: destination) }
+    await #expect(throws: SureAPIError.decoding) { _ = try await client.fetch(id: sessionID, destination: destination) }
   }
 
+  private let destination = UploadDestination(serverURL: URL(string: "https://sure.example")!, connectionID: "fixture")
+
   private func transport(_ stub: HTTPDataTransportStub) -> SureAPITransport {
-    SureAPITransport(
-      baseURL: URL(string: "https://sure.example")!, dataTransport: stub,
-      authorizer: UnauthenticatedRequestAuthorizer()
-    )
+    let context = try! SureRequestContext(baseURL: destination.serverURL, authorization: nil,
+      connectionID: destination.connectionID)
+    return SureAPITransport(session: SureSession(context: context), dataTransport: stub)
   }
 
   private func fields(_ request: URLRequest) throws -> [String: Any] {

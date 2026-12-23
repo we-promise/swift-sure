@@ -2,6 +2,7 @@ import Foundation
 @testable import Sure
 
 enum ImportFixture {
+  static let destination = UploadDestination(serverURL: URL(string: "https://sure.example")!, connectionID: "fixture")
   static let account = UUID(uuidString: "00000000-0000-4000-8000-000000000101")!
   static let sessionID = UUID(uuidString: "00000000-0000-4000-8000-000000000901")!
   static let key = UUID(uuidString: "00000000-0000-4000-8000-00000000AAAA")!
@@ -61,6 +62,8 @@ final class ImportsClientFake: ImportsClient, FamilySettingsClient {
   var checks: [ImportCheck] = [ImportFixture.check()]
   var checkFailure: (any Error)?
   var checkedDrafts: [ImportDraft] = []
+  var destinations: [UploadDestination] = []
+  var onRequest: (() -> Void)?
   var created: [ImportDraft] = []
   var createFailure: (any Error)?
 
@@ -95,30 +98,40 @@ final class ImportsClientFake: ImportsClient, FamilySettingsClient {
     return rows
   }
 
-  func checkImport(_ draft: ImportDraft) async throws -> ImportCheck {
+  func checkImport(_ draft: ImportDraft, destination: UploadDestination) async throws -> ImportCheck {
+    destinations.append(destination)
+    onRequest?()
     checkedDrafts.append(draft)
     if let checkFailure { throw checkFailure }
     return checks.count > 1 ? checks.removeFirst() : checks[0]
   }
 
-  func createImport(_ draft: ImportDraft) async throws -> ImportDetail {
+  func createImport(_ draft: ImportDraft, destination: UploadDestination) async throws -> ImportDetail {
+    destinations.append(destination)
+    onRequest?()
     if let createFailure { throw createFailure }
     created.append(draft)
     return ImportFixture.detail()
   }
 
-  func openImportSession(clientSessionID: String, expectedChunks: Int) async throws -> ImportSession {
+  func openImportSession(clientSessionID: String, expectedChunks: Int, destination: UploadDestination) async throws -> ImportSession {
+    destinations.append(destination)
+    onRequest?()
     calls.append("open \(clientSessionID) \(expectedChunks)")
     return session
   }
 
-  func fetchImportSession(id: UUID) async throws -> ImportSession {
+  func fetchImportSession(id: UUID, destination: UploadDestination) async throws -> ImportSession {
+    destinations.append(destination)
+    onRequest?()
     calls.append("status")
     session.status = statuses.count > 1 ? statuses.removeFirst() : statuses[0]
     return session
   }
 
-  func uploadImportChunk(sessionID: UUID, sequence: Int, clientChunkID: String, content: String) async throws -> ImportSession {
+  func uploadImportChunk(sessionID: UUID, sequence: Int, clientChunkID: String, content: String, destination: UploadDestination) async throws -> ImportSession {
+    destinations.append(destination)
+    onRequest?()
     calls.append("chunk \(sequence) \(clientChunkID)")
     if failingSequences.remove(sequence) != nil { throw SureAPIError.transport }
     chunkContents.append(content)
@@ -126,7 +139,9 @@ final class ImportsClientFake: ImportsClient, FamilySettingsClient {
     return session
   }
 
-  func publishImportSession(id: UUID) async throws -> ImportSession {
+  func publishImportSession(id: UUID, destination: UploadDestination) async throws -> ImportSession {
+    destinations.append(destination)
+    onRequest?()
     calls.append("publish")
     session.status = .importing
     return session

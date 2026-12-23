@@ -9,7 +9,7 @@ struct FixtureFinanceKitSyncScreen: View {
   private let accounts: (FinanceDataStore, TransactionHistoryStoreFactory)?
   private let hasSyncAccess: Bool
 
-  init(rejection: FinanceKitBatchRejection? = nil, persistConsent: Bool = false,
+  init(rejection: FinanceKitBatchRejection? = nil, persistConsent: Bool = false, demo: Bool = false,
        accounts: (FinanceDataStore, TransactionHistoryStoreFactory)? = nil, hasAccess: Bool = true) {
     self.accounts = accounts
     self.hasSyncAccess = hasAccess
@@ -27,13 +27,14 @@ struct FixtureFinanceKitSyncScreen: View {
     }
     let gate = FixtureEnrollmentGate()
     self.gate = gate
+    let destination = demo ? SureDemoServer.baseURL : URL(string: "https://sure.example")!
     _sync = State(initialValue: FinanceKitSyncStore(
       client: FinanceKitControlPlaneClient(transport: SureAPITransport(
-        baseURL: URL(string: "https://sure.example")!, dataTransport: FixtureUnusedTransport(),
+        baseURL: destination, dataTransport: FixtureUnusedTransport(),
         authorizer: UnauthenticatedRequestAuthorizer())),
       publisher: FixturePublisher(rejection: rejection), preferences: preferences,
-      previewAvailable: true, serverURL: { URL(string: "https://sure.example") }, sessionID: { "fixture" },
-      entitlementExpiration: { persistConsent ? nil : await gate.wait() },
+      previewAvailable: true, serverURL: { destination }, sessionID: { "fixture" },
+      walletPermission: { _ in true }, entitlementExpiration: { persistConsent ? nil : await gate.wait() },
       runSync: { _ in .notConfigured }))
   }
 

@@ -50,7 +50,9 @@ struct SetupWalletCheckStep: View {
         detail: "Wallet sync preview. Choose the accounts to send.",
         content: { WalletSharingChoices(review: review, selected: $selected) },
         actions: {
-          SetupPrimaryButton(title: "Share selected accounts") { store.shareWallet(selected) }
+          SetupPrimaryButton(title: review.destination.isPublicDemo ? "Share with the public demo" : "Share selected accounts") {
+            store.shareWallet(selected)
+          }
             .disabled(selected.isEmpty)
           SetupQuietButton(title: "Continue without sharing", action: store.skipWalletSharing)
         }

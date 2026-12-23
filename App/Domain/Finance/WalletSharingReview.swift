@@ -7,6 +7,7 @@ struct WalletSharingReview: Equatable, Identifiable, Sendable {
   let connectionID: String
   let accounts: [LocalFinancialAccount]
   var id: String { connectionID }
+  var destination: UploadDestination { UploadDestination(serverURL: serverURL, connectionID: connectionID) }
 
   func selection(_ ids: Set<UUID>, from current: [LocalFinancialAccount]) -> [LocalFinancialAccount]? {
     guard !ids.isEmpty else { return nil }

@@ -30,7 +30,8 @@ struct StoredAPIKeySession: Codable, Equatable, Sendable {
   func requestContext() throws -> SureRequestContext {
     try SureRequestContext(
       baseURL: serverURL,
-      authorization: .apiKey(apiKey)
+      authorization: .apiKey(apiKey),
+      connectionID: connectionID
     )
   }
 
