@@ -125,7 +125,8 @@ final class ActivitySearchUITests: XCTestCase {
     XCTAssertTrue(app.staticTexts["With Sam"].waitForExistence(timeout: 5))
     app.buttons["Move beyond window"].tap()
     XCTAssertTrue(app.staticTexts["With Sam"].exists)
-    app.navigationBars["Transaction"].buttons.firstMatch.tap()
+    // The back button lives in the side strip on iPhone Duo.
+    app.buttons["BackButton"].tap()
     XCTAssertTrue(app.staticTexts["Whole Foods"].waitForExistence(timeout: 5))
     XCTAssertFalse(row.exists)
   }
