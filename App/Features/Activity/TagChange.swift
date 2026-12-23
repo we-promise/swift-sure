@@ -1,7 +1,7 @@
 import Foundation
 
 /// What a write did to one tag, so transactions already on screen can follow.
-enum TagChange: Equatable {
+enum TagChange: Equatable, Sendable {
   case renamed(TransactionTag)
   /// Deleted on the server, so it comes off every transaction.
   case removed(UUID)

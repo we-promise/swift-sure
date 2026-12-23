@@ -106,9 +106,10 @@ struct FinanceAssembly {
       accounts: { financeData.accounts },
       didChange: { change in
         transactionHistoryStoreFactory.apply(change)
+        financeData.apply(.transaction(change))
         // Balances, budgets and whether a bill is paid all follow transactions.
         Task {
-          await financeData.refresh()
+          await financeData.refresh(afterWrite: true)
           if bills.state != .idle { await bills.load() }
         }
       }
@@ -118,17 +119,21 @@ struct FinanceAssembly {
     investments = InvestmentsStore(client: repository, calendar: .autoupdatingCurrent, now: { .now },
       accounts: { financeData.accounts },
       // Balances follow trades.
-      didChange: { Task { await financeData.refresh() } })
+      didChange: { Task { await financeData.refresh(afterWrite: true) } })
     rules = RulesStore(client: repository, accounts: { financeData.accounts })
     budgetOverview = BudgetOverviewStore(client: repository)
     accountValues = AccountValuesStoreFactory(client: repository, calendar: .autoupdatingCurrent, now: { .now },
       accounts: { financeData.accounts },
       // A recorded value moves the account's balance and net worth.
-      didChange: { Task { await financeData.refresh() } })
+      didChange: { Task { await financeData.refresh(afterWrite: true) } })
     syncStatus = SyncStatusStore(client: repository)
     accountManagement = Self.makeAccountManagement(connection: services)
     // A renamed or deleted tag is followed by the lists already on screen.
-    let tags = TagsStore(client: repository, didChange: { transactionHistoryStoreFactory.apply($0) })
+    let tags = TagsStore(client: repository, didChange: { change in
+      transactionHistoryStoreFactory.apply(change)
+      financeData.apply(.tag(change))
+      Task { await financeData.refresh(afterWrite: true) }
+    })
     transactionEditing.tagsStore = tags
     self.tags = tags
     transfers = TransfersStore(client: repository)

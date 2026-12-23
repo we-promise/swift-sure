@@ -83,6 +83,21 @@ transaction coverage is usable only as a display preview, never as proof that a
 requested window is complete. Old response archives are removed on logout or a
 committed connection change.
 
+A confirmed transaction or tag write revises every affected window in
+the same connection, including a window whose last row disappeared. Version
+2 entries record the account and date range inside the protected file. Older
+entries without coverage can remove a row or edit it in place, but cannot
+infer new membership. Reconciliation preserves the fetch date. The cache
+actor also edits the downloaded chat list and transcript together on rename,
+and drops the transcript on deletion. Creating a chat or sending a message
+invalidates the incomplete list and affected transcript until a complete read.
+
+A read that crosses a confirmed write cannot save its earlier answer. An open
+transaction list follows confirmed changes in order, including while loading
+or returning to its previous contents after cancellation. A late chat list or
+selection cannot restore an old name or reopen a deleted conversation.
+Rejected writes leave the downloads unchanged.
+
 Only connectivity failure or entitlement suspension permits cached fallback.
 Authentication, scope, malformed-response, validation, and server errors remain
 distinct. Each resource exposes typed failure, source, and fetch date. A partial
@@ -102,7 +117,9 @@ the finance data and reloads every open transaction list.
 
 `FinanceResource` owns one resource's value and loading/failure/freshness state.
 `FinanceSyncCoordinator` coalesces screen refreshes while allowing independent
-publication. `ReportingPeriodStore` owns Gregorian month selection.
+publication. A confirmed write during a refresh reserves one more pass after
+the active pass finishes. Multiple writes before that pass share it. A session
+reset cancels both passes. `ReportingPeriodStore` owns Gregorian month selection.
 `FinanceDataStore` exposes a screen projection rather than deriving financial
 reporting rules. Overview requests seven days of recent transactions; account
 screens request 31 days. Browsing historical summaries does not expand those

@@ -28,6 +28,7 @@ final class AssistantStore {
   private(set) var activeDestination: AssistantDestination?
   private var conversationLoadGeneration = 0
   private var selectionGeneration = 0
+  private var loadingChatID: UUID?
   private let connection: any ConnectionStateProviding
   private let sessionGeneration: Int
   private let remoteAssistant: any RemoteAssistantClient
@@ -146,7 +147,8 @@ final class AssistantStore {
       guard !Task.isCancelled, requestGeneration == conversationLoadGeneration, isCurrentSession else { return }
       conversations = fetched.sorted { $0.updatedAt > $1.updatedAt }
     } catch {
-      guard !Self.isCancellation(error), requestGeneration == conversationLoadGeneration, isCurrentSession else { return }
+      guard !Self.isCancellation(error), DataFailure(error) != .cancelled,
+            requestGeneration == conversationLoadGeneration, isCurrentSession else { return }
       historyErrorMessage = error.localizedDescription
     }
   }
@@ -156,6 +158,7 @@ final class AssistantStore {
     selectionGeneration += 1
     let requestGeneration = selectionGeneration
     isLoadingConversation = true
+    loadingChatID = conversation.id
     conversationErrorMessage = nil
     errorMessage = nil
 
@@ -177,9 +180,12 @@ final class AssistantStore {
       lastActivity = now()
     } catch {
       guard requestGeneration == selectionGeneration, isCurrentSession else { return }
-      conversationErrorMessage = error.localizedDescription
+      if !Self.isCancellation(error) && DataFailure(error) != .cancelled {
+        conversationErrorMessage = error.localizedDescription
+      }
     }
     if requestGeneration == selectionGeneration {
+      loadingChatID = nil
       isLoadingConversation = false
     }
   }
@@ -196,6 +202,7 @@ final class AssistantStore {
   func startNewConversation() {
     guard isCurrentSession, !isResponding else { return }
     selectionGeneration += 1
+    loadingChatID = nil
     activeDestination = nil
     latestReplyID = nil
     chatID = nil
@@ -257,6 +264,17 @@ final class AssistantStore {
 
   // MARK: Renaming and deleting
 
+  /// An older list or a pending selection of this chat cannot undo a write.
+  private func confirmedRemoteChange(_ id: UUID) {
+    conversationLoadGeneration += 1
+    isLoadingConversations = false
+    if loadingChatID == id {
+      selectionGeneration += 1
+      loadingChatID = nil
+      isLoadingConversation = false
+    }
+  }
+
   /// Gives a chat a new name, on this device or on Sure. Returns whether it worked.
   @discardableResult
   func rename(_ id: UUID, isLocal: Bool, to newTitle: String) async -> Bool {
@@ -276,6 +294,7 @@ final class AssistantStore {
       } else {
         try await remoteAssistant.renameChat(id: id, title: title)
         guard isCurrentSession else { return false }
+        confirmedRemoteChange(id)
         if let index = conversations.firstIndex(where: { $0.id == id }) {
           conversations[index].title = title
         }
@@ -305,6 +324,7 @@ final class AssistantStore {
       } else {
         try await remoteAssistant.deleteChat(id: id)
         guard isCurrentSession else { return false }
+        confirmedRemoteChange(id)
         conversations.removeAll { $0.id == id }
         if selectedConversationID == id || chatID == id { startNewConversation() }
       }
@@ -356,6 +376,7 @@ final class AssistantStore {
       guard isCurrentSession, connection.isConfigured else {
         throw CancellationError()
       }
+      confirmedRemoteChange(identifier)
       selectedConversationID = identifier
       replaceConversation(
         AssistantConversation(id: identifier, title: title, updatedAt: now())
@@ -367,6 +388,7 @@ final class AssistantStore {
       chatID = nil
       throw CancellationError()
     }
+    confirmedRemoteChange(identifier)
     if let index = conversations.firstIndex(where: { $0.id == identifier }) {
       var conversation = conversations.remove(at: index)
       conversation.updatedAt = now()

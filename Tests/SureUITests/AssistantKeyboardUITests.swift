@@ -14,7 +14,8 @@ final class AssistantKeyboardUITests: XCTestCase {
     app.buttons["Answer with"].tap()
     app.buttons["On this device"].tap()
     starter.tap()
-    let answer = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "On-device fixture response"))
+    let transcript = app.scrollViews["assistant-transcript"]
+    let answer = transcript.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "On-device fixture response"))
     XCTAssertTrue(answer.firstMatch.waitForExistence(timeout: 5))
 
     let composer = app.descendants(matching: .any)["assistant-composer"].firstMatch
@@ -22,16 +23,17 @@ final class AssistantKeyboardUITests: XCTestCase {
     composer.tap()
     composer.typeText("Compare that to last month")
     app.buttons["Send"].tap()
-    XCTAssertTrue(answer.element(boundBy: 1).waitForExistence(timeout: 5))
+    let secondReply = answer.element(boundBy: 1)
+    XCTAssertTrue(secondReply.waitForExistence(timeout: 5))
 
     composer.tap()
     composer.typeText("An unsent follow-up")
     let keyboard = app.keyboards.firstMatch
     XCTAssertTrue(keyboard.waitForExistence(timeout: 5))
 
-    let transcript = app.scrollViews["assistant-transcript"]
-    XCTAssertTrue(transcript.isHittable)
-    transcript.swipeDown()
+    // The keyboard can cover the transcript's midpoint on shorter screens.
+    XCTAssertTrue(secondReply.isHittable)
+    secondReply.swipeDown()
 
     XCTAssertTrue(keyboard.waitForNonExistence(timeout: 5))
     XCTAssertEqual(composer.value as? String, "An unsent follow-up")
@@ -47,6 +49,6 @@ final class AssistantKeyboardUITests: XCTestCase {
       "assistant-history-", "Which subscriptions am I paying for?", "On this device"
     )).firstMatch
     XCTAssertTrue(localChat.waitForExistence(timeout: 5))
-    XCTAssertTrue(app.buttons["Assistant"].isHittable)
+    XCTAssertNotNil(app.tappableTab("Assistant"))
   }
 }

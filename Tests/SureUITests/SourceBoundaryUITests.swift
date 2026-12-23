@@ -65,14 +65,22 @@ final class SourceBoundaryUITests: XCTestCase {
   }
 
   @MainActor
+  private func dismissInsight(_ row: XCUIElement) {
+    // A system swipe can fall short of one third of the row on a wide screen.
+    let start = row.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.5))
+    let end = row.coordinate(withNormalizedOffset: CGVector(dx: 0.35, dy: 0.5))
+    start.press(forDuration: 0.1, thenDragTo: end)
+  }
+
+  @MainActor
   func testSwipeDismissesOnlyTheSelectedInsight() throws {
     for scenario in ["insight-dismissal", "insight-dismissal-dark"] {
       let app = launch(scenario)
       let row = app.descendants(matching: .any)["insight-00000000-0000-4000-8000-000000000601"].firstMatch
       XCTAssertTrue(row.waitForExistence(timeout: 10))
-      row.swipeLeft()
+      dismissInsight(row)
       XCTAssertTrue(row.waitForNonExistence(timeout: 5))
-      XCTAssertTrue(app.tabBars.buttons["Overview"].isSelected)
+      XCTAssertEqual(app.tappableTab("Overview")?.isSelected, true)
       XCTAssertTrue(app.descendants(matching: .any)["insight-00000000-0000-4000-8000-000000000602"].firstMatch.exists)
       try app.performAccessibilityAudit(for: .sufficientElementDescription)
       app.terminate()
@@ -84,10 +92,10 @@ final class SourceBoundaryUITests: XCTestCase {
     let app = launch("insight-dismissal-failure")
     let row = app.descendants(matching: .any)["insight-00000000-0000-4000-8000-000000000601"].firstMatch
     XCTAssertTrue(row.waitForExistence(timeout: 10))
-    row.swipeLeft()
+    dismissInsight(row)
     XCTAssertTrue(app.staticTexts["insight-dismissal-error"].waitForExistence(timeout: 5))
     XCTAssertTrue(row.exists)
-    XCTAssertTrue(app.tabBars.buttons["Overview"].isSelected)
+    XCTAssertEqual(app.tappableTab("Overview")?.isSelected, true)
     XCTAssertTrue(app.descendants(matching: .any)["insight-00000000-0000-4000-8000-000000000602"].firstMatch.exists)
   }
 
@@ -105,11 +113,11 @@ final class SourceBoundaryUITests: XCTestCase {
     XCTAssertTrue(finish.waitForExistence(timeout: 5))
     XCTAssertTrue(row.waitForNonExistence(timeout: 5))
     XCTAssertTrue(app.descendants(matching: .any)["insight-00000000-0000-4000-8000-000000000602"].firstMatch.exists)
-    XCTAssertTrue(app.tabBars.buttons["Overview"].isSelected)
+    XCTAssertEqual(app.tappableTab("Overview")?.isSelected, true)
     finish.tap()
     XCTAssertTrue(row.waitForExistence(timeout: 5))
     XCTAssertTrue(app.staticTexts["insight-dismissal-error"].exists)
-    XCTAssertTrue(app.tabBars.buttons["Overview"].isSelected)
+    XCTAssertEqual(app.tappableTab("Overview")?.isSelected, true)
   }
 
   @MainActor
@@ -117,14 +125,14 @@ final class SourceBoundaryUITests: XCTestCase {
     let app = launch("insight-dismissal-pending")
     let row = app.descendants(matching: .any)["insight-00000000-0000-4000-8000-000000000601"].firstMatch
     XCTAssertTrue(row.waitForExistence(timeout: 10))
-    row.swipeLeft()
+    dismissInsight(row)
     let finish = app.buttons["Finish insight dismissal"]
     XCTAssertTrue(finish.waitForExistence(timeout: 5))
     XCTAssertTrue(row.waitForNonExistence(timeout: 5))
     finish.tap()
     XCTAssertTrue(finish.waitForNonExistence(timeout: 5))
     XCTAssertFalse(row.exists)
-    XCTAssertTrue(app.tabBars.buttons["Overview"].isSelected)
+    XCTAssertEqual(app.tappableTab("Overview")?.isSelected, true)
   }
 
   @MainActor
@@ -133,15 +141,15 @@ final class SourceBoundaryUITests: XCTestCase {
     let row = app.descendants(matching: .any)["insight-00000000-0000-4000-8000-000000000601"].firstMatch
     XCTAssertTrue(row.waitForExistence(timeout: 10))
     row.swipeRight()
-    XCTAssertTrue(app.tabBars.buttons["Overview"].isSelected)
+    XCTAssertEqual(app.tappableTab("Overview")?.isSelected, true)
     XCTAssertTrue(row.exists)
     app.staticTexts["tab-swipe-area"].swipeLeft()
     XCTAssertTrue(app.staticTexts["Assistant fixture"].waitForExistence(timeout: 5))
     app.staticTexts["Assistant fixture"].swipeRight()
     XCTAssertTrue(row.waitForExistence(timeout: 5))
-    XCTAssertTrue(app.tabBars.buttons["Overview"].isSelected)
+    XCTAssertEqual(app.tappableTab("Overview")?.isSelected, true)
     row.swipeUp()
-    XCTAssertTrue(app.tabBars.buttons["Overview"].isSelected)
+    XCTAssertEqual(app.tappableTab("Overview")?.isSelected, true)
     XCTAssertTrue(app.staticTexts["End of overview"].isHittable)
   }
 
