@@ -211,15 +211,17 @@ final class SourceBoundaryUITests: XCTestCase {
     XCTAssertTrue(app.navigationBars["Privacy"].waitForExistence(timeout: 10))
     XCTAssertTrue(app.switches["Usage analytics"].exists)
     XCTAssertTrue(app.switches["Crash reports"].exists)
-    app.navigationBars.buttons.firstMatch.tap()
+    // The back button lives in the side strip on iPhone Duo.
+    let back = app.buttons["BackButton"]
+    back.tap()
     app.buttons["Appearance"].tap()
     XCTAssertTrue(app.switches["Hide amounts"].waitForExistence(timeout: 10))
-    app.navigationBars.buttons.firstMatch.tap()
+    back.tap()
     app.buttons["Server"].tap()
     app.buttons["API key access"].firstMatch.tap()
     XCTAssertFalse(app.secureTextFields["settings-api-key"].exists)
     try app.performAccessibilityAudit(for: .sufficientElementDescription)
-    app.navigationBars.buttons.firstMatch.tap()
+    back.tap()
     let logout = app.buttons["Log Out"]
     for _ in 0..<3 where !logout.isHittable { app.swipeUp() }
     logout.tap()
