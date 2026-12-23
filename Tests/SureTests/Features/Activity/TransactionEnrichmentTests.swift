@@ -206,7 +206,7 @@ struct TransactionEnrichmentTests {
     transaction.detail.tags = ["Work"]
     transaction.detail.tagIDs = [work.id]
     facts = TransactionFacts(transaction: transaction, accountName: nil, isEditable: true).facts
-    #expect(facts.first { $0.isMerchant }?.value == "Payment")
+    #expect(facts.first { $0.isMerchant }?.value == transaction.merchant)
     #expect(facts.first { $0.isTags }?.value == "Work")
     #expect(transaction.knownTags == [work])
   }

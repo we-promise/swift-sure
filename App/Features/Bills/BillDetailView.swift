@@ -54,9 +54,11 @@ struct BillDetailView: View {
     ScrollView {
       VStack(alignment: .leading, spacing: SureTheme.gap) {
         summary
-        if let url = bill.paymentURL, status?.isPaid != true {
+        if let url = bill.paymentLink(for: status) {
           Link(destination: url) {
             Label("Pay on the biller’s site", systemImage: "arrow.up.right")
+              .fixedSize(horizontal: false, vertical: true)
+              .padding(.horizontal, 12)
           }
           .buttonStyle(SheetButtonStyle(fill: SureTheme.primary, ink: SureTheme.onPrimary))
         }
@@ -145,6 +147,7 @@ struct BillDetailView: View {
         .fixedSize(horizontal: false, vertical: true)
       }
       MoneyText(amount: bill.displayAmount, color: bill.isIncome ? SureTheme.positive : SureTheme.text)
+        .accessibilityLabel("Expected amount, \(bill.displayAmount)")
       if let status {
         Text(status.line)
           .font(SureTheme.small)

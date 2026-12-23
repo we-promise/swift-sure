@@ -90,6 +90,12 @@ All of this is in the pinned OpenAPI document.
   status fails the read. `bill_type` is optional and an unknown one is shown
   as a plain repeating payment. An empty `recurrence_rules` means monthly on
   `expected_day_of_month`.
+- The recurring transaction's optional `merchant` retains its ID and name
+  even when `name` is also present. Bill matching excludes paired transfers
+  and all four transfer kinds in the pinned `Transaction::TRANSFER_KINDS`
+  (`funds_movement`, `cc_payment`, `loan_payment`, `investment_contribution`).
+  A kind can be present without a linked transfer. Only the link controls
+  the editor's amount restriction. A split parent's children carry its value.
 - A bill entered by hand is posted `active` and `manual`, with a positive
   `amount`, its account, and both `last_occurrence_date` and
   `next_expected_date`, which the server requires: the next time its day

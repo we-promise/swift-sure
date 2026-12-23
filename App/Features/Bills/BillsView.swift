@@ -102,10 +102,14 @@ struct BillsView: View {
           .foregroundStyle(SureTheme.muted)
         if let total = BillsStore.Snapshot.total(snapshot.unpaid) {
           MoneyText(amount: total)
-        } else {
+        } else if snapshot.unpaid.isEmpty {
           Text("Every bill is paid")
             .font(SureTheme.section)
             .foregroundStyle(SureTheme.text)
+        } else {
+          Text("Total unavailable")
+            .font(SureTheme.small)
+            .foregroundStyle(SureTheme.muted)
         }
       }
       VStack(spacing: 12) {

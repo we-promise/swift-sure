@@ -4,8 +4,8 @@ import Foundation
 /// transactions around them.
 ///
 /// Sure records when it last matched a payment, but that record can lag the
-/// bank feed by weeks. So the app looks for the payment itself: same account,
-/// about the usual amount, near the usual day.
+/// bank feed by weeks. Dates and amounts narrow the search. A payment still
+/// needs an unambiguous merchant match across the whole schedule.
 enum BillSchedule {
   /// How many days before and after the usual day a payment still counts.
   static let daysEarly = 7
@@ -69,14 +69,13 @@ enum BillSchedule {
   ) -> [BillStatus] {
     let calendar = gregorian(calendar)
     guard let today = try? LocalDate(now, in: calendar) else { return [] }
-    var used: Set<UUID> = []
-    var result: [BillStatus] = []
     let monthly = bills
       .filter { $0.status == .active && $0.isMonthly }
       .sorted { ($0.expectedDayOfMonth, $0.id) < ($1.expectedDayOfMonth, $1.id) }
 
     guard !monthly.isEmpty else { return [] }
     let payments = Payments(transactions)
+    var matcher = BillPaymentMatcher(transactions)
 
     // A clock change can move local noon. Whole-day counts through a third
     // date need not add up to the direct count between two dates.
@@ -101,24 +100,28 @@ enum BillSchedule {
       let day = bill.expectedDayOfMonth
       guard let due = dueDates[day] ?? dueDate(day: day, inMonthOf: now, calendar: calendar) else { continue }
       dueDates[day] = due
-      var best: (distance: Int, id: UUID, index: Int)?
+      guard bill.kind != .transfer, let group = matcher.register(bill) else { continue }
       for candidate in payments.candidates(for: bill) {
         let transaction = transactions[candidate.index]
         guard bill.accountID == nil || bill.accountID == transaction.accountID,
               (transaction.kind == .income) == bill.isIncome,
               transaction.amount.currency == bill.amount.currency,
-              !used.contains(transaction.id),
+              !transaction.detail.isPending, !transaction.detail.isTransfer,
+              !transaction.detail.movesBetweenAccounts, !transaction.detail.isSplitParent,
+              transaction.date <= today,
               let distance = days(from: due, to: transaction.date),
               (-daysEarly...daysLate).contains(distance) else { continue }
-        let rank = (abs(distance), transaction.id, candidate.index)
-        if let best, best <= rank { continue }
-        best = rank
+        matcher.consider(candidate.index, for: group, days: distance)
       }
+    }
 
+    let matches = matcher.matches()
+    var result: [BillStatus] = []
+    for bill in monthly {
+      guard let due = dueDates[bill.expectedDayOfMonth] else { continue }
       let state: BillStatus.State
-      if let best {
-        used.insert(best.id)
-        state = .paid(transactions[best.index])
+      if let payment = matches[bill.id] {
+        state = .paid(payment)
       } else {
         let days = days(from: today, to: due) ?? 0
         state = days >= 0 ? .due(daysAway: days) : .late(daysAgo: -days)

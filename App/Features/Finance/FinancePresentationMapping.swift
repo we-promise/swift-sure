@@ -52,7 +52,8 @@ enum FinancePresentationMapping {
         tagIDs: record.tagIDs,
         storedMagnitude: record.storedMagnitude,
         isSplitParent: record.isSplitParent,
-        isTransfer: record.isTransfer
+        isTransfer: record.isTransfer,
+        movesBetweenAccounts: record.movesBetweenAccounts
       )
     )
   }

@@ -181,7 +181,8 @@ struct TransactionsAPIClient {
       tagIDs: dto.tags.map(\.id),
       storedMagnitude: try dto.amountDecimal.map(Self.storedMagnitude),
       isSplitParent: dto.splitParent == true,
-      isTransfer: dto.transfer != nil
+      isTransfer: dto.transfer != nil,
+      movesBetweenAccounts: dto.kind?.movesBetweenAccounts == true
     )
   }
 

@@ -1,5 +1,11 @@
 import Foundation
 
+extension Bill {
+  func paymentLink(for status: BillStatus?) -> URL? {
+    status?.isPaid == true ? nil : paymentURL
+  }
+}
+
 /// Where one bill stands in the current month.
 struct BillStatus: Equatable, Identifiable {
   enum State: Equatable {

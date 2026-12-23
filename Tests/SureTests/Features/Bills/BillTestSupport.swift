@@ -31,7 +31,7 @@ enum BillFixture {
 
   static func payment(_ number: Int, cents: Int64 = 10_000, day: Int, month: Int = 8, income: Bool = false) -> FinanceTransaction {
     FinanceTransaction(
-      id: id(1_000 + number), merchant: "Payment", category: "Bills", symbol: "creditcard.fill",
+      id: id(1_000 + number), merchant: "Rent", category: "Bills", symbol: "creditcard.fill",
       date: try! LocalDate(year: 2026, month: month, day: day),
       amount: Money(minorUnits: cents, currency: usd), kind: income ? .income : .expense,
       accountID: account, detail: TransactionDetail(source: .sure)

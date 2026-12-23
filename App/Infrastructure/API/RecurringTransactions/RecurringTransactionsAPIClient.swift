@@ -127,6 +127,8 @@ struct RecurringTransactionsAPIClient {
       paymentURL: paymentURL,
       accountID: dto.account?.id,
       accountName: dto.account?.name,
+      merchantID: dto.merchant?.id,
+      merchantName: dto.merchant?.name,
       amountRange: min(low, high, usual)...max(low, high, usual),
       occurrenceCount: dto.occurrenceCount
     )

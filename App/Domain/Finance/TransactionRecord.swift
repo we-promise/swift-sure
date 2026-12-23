@@ -21,4 +21,6 @@ struct TransactionRecord: Equatable, Sendable {
   var storedMagnitude: Decimal?
   var isSplitParent = false
   var isTransfer = false
+  /// Sure can classify a movement even without a paired transfer object.
+  var movesBetweenAccounts = false
 }
