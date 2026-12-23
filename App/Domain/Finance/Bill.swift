@@ -32,6 +32,8 @@ struct Bill: Equatable, Identifiable, Sendable {
   var paymentURL: URL?
   var accountID: UUID?
   var accountName: String?
+  var merchantID: UUID?
+  var merchantName: String?
   /// The smallest and largest a payment has been, in minor units without a sign.
   var amountRange: ClosedRange<Int64>
   var occurrenceCount = 0

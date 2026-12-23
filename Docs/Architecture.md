@@ -127,8 +127,20 @@ The store reuses a completed history request even when it returned no payments.
 `BillSchedule` sorts payment amounts once and searches the allowed range for each bill.
 It counts days directly between each pair of dates and reuses the result.
 This preserves the payment window when a clock change shifts local noon.
-The nearest eligible payment wins.
-The lowest UUID breaks a tie. Each payment can cover only one bill.
+A payment needs evidence of the payee. Equal merchant IDs take priority,
+and conflicting IDs disqualify the payment. When either ID is missing,
+the account must be known and the merchant names must match after case and
+whitespace normalization. Only a missing merchant name allows the original
+title to stand in. Empty names and generic labels such as “Payment” cannot
+prove a match. Pending and future rows, transfers, split parents and the
+opposite direction of money never count.
+
+Each transaction can settle at most one bill. Among eligible claims, a
+merchant ID match comes first, then an explicit account, nearest day and
+closest amount. Ties between distinct obligations remain open. Identical
+bills need enough distinct payments to cover the entire group. An unresolved
+tie at the cutoff stays payable. Identifiers order interchangeable payments
+only after the group qualifies. An unpaid bill keeps its biller link.
 
 ## Other session boundaries
 

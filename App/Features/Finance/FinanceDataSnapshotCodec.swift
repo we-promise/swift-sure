@@ -206,6 +206,7 @@ private struct TransactionPayload: Codable {
     var storedMagnitude: Decimal?
     var isSplitParent: Bool?
     var isTransfer: Bool?
+    var movesBetweenAccounts: Bool?
   }
 
   init(_ transaction: FinanceTransaction) {
@@ -235,7 +236,8 @@ private struct TransactionPayload: Codable {
       tagIDs: source.tagIDs.isEmpty ? nil : source.tagIDs,
       storedMagnitude: source.storedMagnitude,
       isSplitParent: source.isSplitParent ? true : nil,
-      isTransfer: source.isTransfer ? true : nil
+      isTransfer: source.isTransfer ? true : nil,
+      movesBetweenAccounts: source.movesBetweenAccounts ? true : nil
     )
   }
 
@@ -270,7 +272,8 @@ private struct TransactionPayload: Codable {
           tagIDs: payload.tagIDs ?? [],
           storedMagnitude: payload.storedMagnitude,
           isSplitParent: payload.isSplitParent ?? false,
-          isTransfer: payload.isTransfer ?? false
+          isTransfer: payload.isTransfer ?? false,
+          movesBetweenAccounts: payload.movesBetweenAccounts ?? false
         )
       } ?? TransactionDetail()
     )

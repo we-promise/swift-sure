@@ -214,6 +214,23 @@ struct LedgerWritesAPIClientTests {
     }
   }
 
+  @Test("All movement kinds remain distinguishable without a linked transfer",
+        arguments: ["funds_movement", "cc_payment", "loan_payment", "investment_contribution", "standard", "one_time"])
+  func movementKinds(_ kind: String) async throws {
+    let row = transactionJSON.replacingOccurrences(of: #""name":"Cafe""#, with: #""name":"Cafe","kind":"\#(kind)""#)
+    let page = #"{"transactions":[\#(row)],"pagination":{"page":1,"per_page":100,"total_count":1,"total_pages":1}}"#
+    let stub = HTTPDataTransportStub([try .http(json: page)])
+    let client = TransactionsAPIClient(transport: transport(stub))
+    let record = try #require(try await client.fetchAll().first)
+    let original = try FinancePresentationMapping.transaction(from: record)
+    let codec = FinanceDataSnapshotCodec()
+    let data = try codec.encode(FinanceDataSnapshot(serverURL: URL(string: "https://sure.example")!,
+      connectionIdentity: "fixture", accounts: [], transactions: [original], budgets: [], insights: []))
+    let saved = try #require(try codec.decode(data).transactions.first)
+    #expect(saved.detail.movesBetweenAccounts == (kind != "standard" && kind != "one_time"))
+    #expect(!saved.detail.isTransfer)
+  }
+
   @Test("Repeating payments map amount, schedule, range and the merchant's name")
   func bills() async throws {
     let json = """
@@ -237,6 +254,8 @@ struct LedgerWritesAPIClientTests {
     let bills = try await RecurringTransactionsAPIClient(transport: transport(stub)).fetchAll()
 
     #expect(bills[0].name == "Streamly")
+    #expect(bills[0].merchantID == UUID(uuidString: "00000000-0000-4000-8000-000000000501"))
+    #expect(bills[0].merchantName == "Streamly")
     #expect(bills[0].status == .suggested)
     #expect(bills[0].amount.minorUnits == 1_599)
     #expect(bills[0].amountRange == 1_499...1_699)

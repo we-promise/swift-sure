@@ -13,6 +13,23 @@ struct TransactionCollectionDTO: Decodable {
     var amountDecimal: String?
     var splitParent: Bool?
     var transfer: TransferDTO?
+    var kind: EntryKind?
+
+    enum EntryKind: String, Decodable {
+      case standard
+      case oneTime = "one_time"
+      case fundsMovement = "funds_movement"
+      case cardPayment = "cc_payment"
+      case loanPayment = "loan_payment"
+      case investmentContribution = "investment_contribution"
+
+      var movesBetweenAccounts: Bool {
+        switch self {
+        case .standard, .oneTime: false
+        case .fundsMovement, .cardPayment, .loanPayment, .investmentContribution: true
+        }
+      }
+    }
 
     struct TransferDTO: Decodable { var id: UUID }
     var currency: String
@@ -37,7 +54,7 @@ struct TransactionCollectionDTO: Decodable {
       case signedAmountCents = "signed_amount_cents"
       case amountDecimal = "amount_decimal"
       case splitParent = "split_parent"
-      case transfer
+      case transfer, kind
       case currency
       case name
       case notes

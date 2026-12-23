@@ -11,6 +11,22 @@ struct BillScheduleTests {
     BillSchedule.statuses(bills: bills, transactions: transactions, now: now, calendar: calendar)
   }
 
+  @Test("A supermarket expense does not settle insurance at the same price on the same day")
+  @MainActor
+  func unrelatedMerchant() throws {
+    var insurance = BillFixture.bill(1, "Insurance")
+    insurance.paymentURL = URL(string: "https://biller.example/pay")
+    var groceries = BillFixture.payment(1, day: 10)
+    groceries.merchant = "Supermarket"
+    groceries.category = "Groceries"
+    let snapshot = BillsStore.Snapshot(statuses: statuses([insurance], [groceries]), others: [], suggestions: [])
+    let status = try #require(snapshot.statuses.first)
+    #expect(!status.isPaid)
+    #expect(insurance.paymentLink(for: status) == insurance.paymentURL)
+    #expect(snapshot.unpaid.map(\.id) == [insurance.id])
+    #expect(BillsStore.Snapshot.total(snapshot.unpaid) == FinanceFormatters.currency(insurance.amount))
+  }
+
   @Test("A payment near the day, in the account, for about the amount marks the bill paid")
   func paid() {
     let bill = BillFixture.bill(1, day: 10, range: 9_500...10_500)
@@ -36,7 +52,7 @@ struct BillScheduleTests {
     #expect(result[2].state == .due(daysAway: 5))
   }
 
-  @Test("Matching uses the nearest day, then UUID, regardless of amount order")
+  @Test("The two nearest payments cover two identical bills regardless of order")
   func ties() {
     let first = BillFixture.bill(1, day: 10)
     let second = BillFixture.bill(2, day: 10)
@@ -68,7 +84,10 @@ struct BillScheduleTests {
     #expect(statuses([bill], excluded + [late]).first?.state == .paid(late))
     var anyAccount = bill
     anyAccount.accountID = nil
-    #expect(statuses([anyAccount], excluded).first?.state == .paid(other))
+    #expect(statuses([anyAccount], excluded).first?.isPaid == false)
+    anyAccount.merchantID = BillFixture.id(80)
+    other.detail.merchantID = anyAccount.merchantID
+    #expect(statuses([anyAccount], [other]).first?.state == .paid(other))
   }
 
   @Test("The spring clock change counts as one calendar day")
@@ -77,7 +96,7 @@ struct BillScheduleTests {
     local.timeZone = try #require(TimeZone(identifier: "America/Los_Angeles"))
     let march = try #require(local.date(from: DateComponents(year: 2026, month: 3, day: 20)))
     let payment = BillFixture.payment(1, day: 3, month: 3)
-    let bills = [BillFixture.bill(1, day: 10), BillFixture.bill(2, day: 10)]
+    let bills = [BillFixture.bill(1, day: 10), BillFixture.bill(2, "Utility", day: 10)]
     let result = BillSchedule.statuses(bills: bills, transactions: [payment], now: march, calendar: local)
     #expect(result.map(\.state) == [.paid(payment), .late(daysAgo: 10)])
   }

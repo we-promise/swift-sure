@@ -91,6 +91,8 @@ struct UITestApp: App {
         FixtureInsightTabs(finance: finance, client: client)
         .preferredColorScheme(scenario.hasSuffix("dark") ? .dark : .light)
         .task { await finance.refresh() }
+      } else if scenario == "bills-due" || scenario == "bills-paid" {
+        FixtureBills(paid: scenario == "bills-paid")
       } else if scenario == "merchant-logos" {
         FixtureMerchantLogos()
       } else if scenario == "assistant-history" {
