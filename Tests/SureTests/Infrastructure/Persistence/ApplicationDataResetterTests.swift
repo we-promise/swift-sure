@@ -38,10 +38,15 @@ struct ApplicationDataResetterTests {
     let defaults = try #require(UserDefaults(suiteName: domain))
     defer { defaults.removePersistentDomain(forName: domain) }
     defaults.set(true, forKey: "sureFirstRunCompleted")
+    let preferences = UserDefaultsConnectionPreferences(defaults: defaults)
+    preferences.setExplicitlySignedOut(true)
     let resetter = ApplicationDataResetter(defaults: defaults, domain: domain,
-      clearSecrets: { throw DataFailure.cleanup })
+      appSupportDirectory: URL.temporaryDirectory.appendingPathComponent(domain), clearSecrets: { throw DataFailure.cleanup })
 
     #expect(throws: DataFailure.cleanup) { try resetter.reset() }
     #expect(!defaults.bool(forKey: "sureFirstRunCompleted"))
+    #expect(preferences.isExplicitlySignedOut())
+    #expect(defaults.object(forKey: UserDefaultsAnalyticsPreferences.storageKey) == nil)
+    #expect(defaults.object(forKey: UserDefaultsDiagnosticsPreferences.storageKey) == nil)
   }
 }

@@ -36,8 +36,9 @@ or response, raw error text, financial value, or transaction. Sentry adds an
 installation-scoped identifier, app/device/OS metadata,
 and, for crashes, stack traces and device state at the time of the crash.
 
-Collection is enabled by default. The persistent opt-out is at More → Settings →
-Privacy → Crash reports.
+Collection is enabled by default. The opt-out at More → Settings →
+Privacy → Crash reports stays on this device across server changes, logout
+and account deletion, independently of the usage analytics switch.
 
 The app does not identify users to Sentry and sends no Sure IDs, server
 addresses, credentials, financial content, or conversations. `sendDefaultPii` is

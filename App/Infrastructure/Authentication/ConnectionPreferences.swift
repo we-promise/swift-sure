@@ -5,6 +5,7 @@ protocol ConnectionPreferences: Sendable {
   func setServerURL(_ serverURL: String)
   func isExplicitlySignedOut() -> Bool
   func setExplicitlySignedOut(_ isSignedOut: Bool)
+  var logoutCleanupPending: Bool { get nonmutating set }
   func hasConnectedToSure() -> Bool
   func setHasConnectedToSure(_ connected: Bool)
 }
@@ -32,11 +33,22 @@ struct UserDefaultsConnectionPreferences: ConnectionPreferences, @unchecked Send
     defaults.set(isSignedOut, forKey: StorageKey.isExplicitlySignedOut)
   }
 
+  var logoutCleanupPending: Bool {
+    get { defaults.bool(forKey: StorageKey.logoutCleanupPending) }
+    nonmutating set {
+      if newValue { defaults.set(true, forKey: StorageKey.logoutCleanupPending) }
+      else { defaults.removeObject(forKey: StorageKey.logoutCleanupPending) }
+    }
+  }
+
+  static let logoutKeys: Set<String> = [StorageKey.isExplicitlySignedOut, StorageKey.logoutCleanupPending]
+
   func hasConnectedToSure() -> Bool { defaults.bool(forKey: "sureHasConnected") }
   func setHasConnectedToSure(_ connected: Bool) { defaults.set(connected, forKey: "sureHasConnected") }
 
   private enum StorageKey {
     static let serverURL = "sureServerURL"
     static let isExplicitlySignedOut = "sureExplicitlySignedOut"
+    static let logoutCleanupPending = "sureLogoutCleanupPending"
   }
 }

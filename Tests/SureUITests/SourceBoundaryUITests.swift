@@ -223,7 +223,51 @@ final class SourceBoundaryUITests: XCTestCase {
     let logout = app.buttons["Log Out"]
     for _ in 0..<3 where !logout.isHittable { app.swipeUp() }
     logout.tap()
+    let explanation = try checkLogoutConfirmation(in: app, size: "default")
+    app.buttons["Cancel"].tap()
+    XCTAssertTrue(explanation.waitForNonExistence(timeout: 5))
+    XCTAssertTrue(logout.isEnabled)
+    logout.tap()
+    XCTAssertTrue(explanation.waitForExistence(timeout: 5))
+    try XCTUnwrap(app.buttons.matching(identifier: "Log Out").allElementsBoundByIndex.first { $0.isHittable }).tap()
     XCTAssertTrue(logout.waitForNonExistence(timeout: 10))
+  }
+
+  @MainActor
+  func testLogoutExplainsPrivacyAtLargerSizes() throws {
+    let app = XCUIApplication()
+    app.launchEnvironment["SURE_SCENARIO"] = "settings-locked"
+    app.launchArguments = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityM"]
+    app.launch()
+    let logout = app.buttons["Log Out"]
+    XCTAssertTrue(logout.waitForExistence(timeout: 10))
+    for _ in 0..<4 where !logout.isHittable { app.swipeUp() }
+    logout.tap()
+    _ = try checkLogoutConfirmation(in: app, size: "accessibility medium")
+  }
+
+  @MainActor
+  private func checkLogoutConfirmation(in app: XCUIApplication, size: String) throws -> XCUIElement {
+    let title = app.staticTexts["Log out of Sure?"]
+    XCTAssertTrue(title.waitForExistence(timeout: 5))
+    let message = app.staticTexts.matching(NSPredicate(format: "label == %@",
+      "This removes saved account data from this device and starts setup again. Your choices for usage analytics and crash reports stay the same.")).firstMatch
+    XCTAssertTrue(message.waitForExistence(timeout: 5))
+    let confirm = try XCTUnwrap(app.buttons.matching(identifier: "Log Out").allElementsBoundByIndex.first { $0.isHittable })
+    let cancel = app.buttons["Cancel"]
+    XCTAssertTrue(cancel.isHittable)
+    for element in [title, message, confirm, cancel] {
+      XCTAssertTrue(app.frame.contains(element.frame))
+    }
+    XCTAssertLessThanOrEqual(title.frame.maxY, message.frame.minY)
+    XCTAssertLessThanOrEqual(message.frame.maxY, confirm.frame.minY)
+    XCTAssertLessThanOrEqual(confirm.frame.maxY, cancel.frame.minY)
+    try app.performAccessibilityAudit(for: .sufficientElementDescription)
+    let screenshot = XCTAttachment(screenshot: app.screenshot())
+    screenshot.name = "Logout keeps both privacy choices at \(size)"
+    screenshot.lifetime = .keepAlways
+    add(screenshot)
+    return message
   }
 
   @MainActor
