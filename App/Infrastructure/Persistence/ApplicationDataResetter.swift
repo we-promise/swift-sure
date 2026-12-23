@@ -12,7 +12,13 @@ struct ApplicationDataResetter {
   func reset() throws {
     var failure: Error?
     do { try clearSecrets() } catch { failure = error }
-    defaults.removePersistentDomain(forName: domain)
+    // Keep explicit choices and the sign-out state in one domain replacement.
+    // Reading the persistent domain leaves unset preferences unset.
+    let retained = UserDefaultsConnectionPreferences.logoutKeys.union([
+      UserDefaultsAnalyticsPreferences.storageKey, UserDefaultsDiagnosticsPreferences.storageKey
+    ])
+    let saved = defaults.persistentDomain(forName: domain) ?? [:]
+    defaults.setPersistentDomain(saved.filter { retained.contains($0.key) }, forName: domain)
     let appDirectory = appSupportDirectory.appendingPathComponent("am.sure.insights", isDirectory: true)
     if fileManager.fileExists(atPath: appDirectory.path) {
       do { try fileManager.removeItem(at: appDirectory) }

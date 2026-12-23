@@ -42,6 +42,16 @@ Refresh rotation retains the persisted connection ID. A fresh login gets a new
 ID, even for another user on the same server. Legacy sessions derive the previous
 cache namespace once, then persist it through subsequent rotations.
 
+Log Out and confirmed account deletion clear saved account data and restart
+setup. The only preferences kept by the reset are the device’s two independent
+privacy choices and the sign-out state. The app records sign-out and pending
+cleanup before starting removal. If a step fails, Settings offers Log Out
+again after relaunch, even if the saved credentials are already gone. Successful
+cleanup clears the retry flag. Only a verified new connection clears sign-out.
+The logout and deletion sheets explain which choices survive. Their contents
+scroll when larger text leaves too little space for the message and actions.
+A committed connection change or logout resets the active analytics identity.
+
 When the server address changes, `SureConnection` cancels pending authentication and clears sign-in and account drafts.
 Equivalent HTTPS addresses keep the drafts. Invalid edits clear them.
 Different UTF-8 encodings of the same visible path can select different servers, so the app clears drafts when the encoded path changes.

@@ -42,7 +42,7 @@ struct AccountSettingsSection: View {
     .sheet(isPresented: $confirmsDeletion) {
       ConfirmSheet(
         title: "Delete your Sure account?",
-        message: "This closes your account on \(serverName) for good, with the data that goes with it. It cannot be undone. The app then logs out. Apple Wallet on this device is not touched.",
+        message: "This closes your account on \(serverName) for good and logs you out. You’ll lose access to its data. This cannot be undone. Apple Wallet and your choices for usage analytics and crash reports stay the same.",
         action: "Delete account"
       ) {
         Task { await store.deleteAccount() }

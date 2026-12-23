@@ -10,6 +10,7 @@ struct ConnectionSettingsView: View {
   var services: SettingsServices
   @Environment(\.accountManagement) private var accountManagement
   @Environment(\.showsDeveloperSettings) private var showsDeveloperSettings
+  @State private var confirmsLogout = false
 
   private let appBuild = ConnectionTroubleshooting.Build.current()
   private var connection: SureConnection { services.connection }
@@ -117,7 +118,7 @@ struct ConnectionSettingsView: View {
   /// first run with it, so the app goes back to the start of onboarding.
   private var logOut: some View {
     Button(role: .destructive) {
-      Task { await connection.logOut() }
+      confirmsLogout = true
     } label: {
       Text("Log Out")
         .font(SureTheme.body)
@@ -130,5 +131,14 @@ struct ConnectionSettingsView: View {
     .disabled(connection.status == .connecting || accountManagement?.isBusy == true)
     .rowGroup()
     .padding(.top, 8)
+    .sheet(isPresented: $confirmsLogout) {
+      ConfirmSheet(
+        title: "Log out of Sure?",
+        message: "This removes saved account data from this device and starts setup again. Your choices for usage analytics and crash reports stay the same.",
+        action: "Log Out"
+      ) {
+        Task { await connection.logOut() }
+      }
+    }
   }
 }

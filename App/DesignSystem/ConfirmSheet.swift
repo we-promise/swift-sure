@@ -12,6 +12,12 @@ struct ConfirmSheet: View {
   @State private var height: CGFloat = 260
 
   var body: some View {
+    // Measure the full explanation, even when it is taller than the sheet.
+    ScrollView { content }
+      .scrollBounceBehavior(.basedOnSize)
+  }
+
+  private var content: some View {
     VStack(alignment: .leading, spacing: 24) {
       VStack(alignment: .leading, spacing: 8) {
         Text(title)

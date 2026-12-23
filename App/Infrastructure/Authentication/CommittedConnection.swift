@@ -76,6 +76,7 @@ final class CommittedConnection {
         try credentials.replaceSession(candidate)
         preferences.setServerURL(candidateContext.baseURL.absoluteString)
         preferences.setExplicitlySignedOut(false)
+        preferences.logoutCleanupPending = false
         preferences.setHasConnectedToSure(true)
         await session.replaceContext(with: candidateContext)
       } catch {
@@ -104,6 +105,9 @@ final class CommittedConnection {
 
   func logOut() async throws {
     preferences.setExplicitlySignedOut(true)
+    // A relaunch must offer cleanup again even if the credentials are
+    // already gone and a later step failed or was interrupted.
+    preferences.logoutCleanupPending = true
     isSignedOut = true
     generation += 1
     await lifecycle.prepareForLogout()
@@ -125,6 +129,7 @@ final class CommittedConnection {
       throw cleanupFailure
     }
     if let failure { throw failure }
+    preferences.logoutCleanupPending = false
   }
 
   func revoke(_ candidate: StoredOAuthSession) async {

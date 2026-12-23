@@ -8,8 +8,9 @@ label is worked out in [SentryAppPrivacy.md](SentryAppPrivacy.md).
 ## The switch
 
 Diagnostics is on by default. It is turned off under **More → Settings →
-Privacy → Crash reports**, and the choice persists across
-launches.
+Privacy → Crash reports**. This device keeps the choice across launches,
+server changes, logout and account deletion, independently of usage analytics.
+A failed cleanup and its retry also preserve the choice.
 
 Opting out stops collection, flushes what is queued and uninstalls the crash
 handler. It does not delete events Sentry already received.

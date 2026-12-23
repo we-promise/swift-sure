@@ -1304,6 +1304,7 @@ private final class ConnectionPreferencesFake: ConnectionPreferences, @unchecked
   func serverURL() -> String? { savedServerURL }
   func setServerURL(_ serverURL: String) { savedServerURL = serverURL }
   func isExplicitlySignedOut() -> Bool { explicitlySignedOut }
+  var logoutCleanupPending = false
   func setExplicitlySignedOut(_ isSignedOut: Bool) { explicitlySignedOut = isSignedOut }
 }
 

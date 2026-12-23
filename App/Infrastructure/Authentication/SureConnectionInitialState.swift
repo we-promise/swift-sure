@@ -53,7 +53,7 @@ struct SureConnectionInitialState {
         credentials: credentials,
         isExplicitlySignedOut: isSignedOut,
         requestContext: context,
-        initializationError: nil
+        initializationError: isSignedOut && preferences.logoutCleanupPending ? DataFailure.cleanup.localizedDescription : nil
       )
     } catch {
       return SureConnectionInitialState(

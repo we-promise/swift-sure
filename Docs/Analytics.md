@@ -8,9 +8,10 @@ Watch does not initialize PostHog. The rules agents must keep are in
 ## The switch
 
 Analytics is on by default. It is turned off under **More → Settings →
-Privacy → Usage analytics**, and the choice persists
-across launches. The switch stays available when Sure sync is
-subscription-gated.
+Privacy → Usage analytics**. This device keeps the choice across launches,
+server changes, logout and account deletion. Removing account data resets
+the active anonymous identity. It leaves the crash report choice independent.
+The switch stays available when Sure sync is subscription-gated.
 
 Opting out stops collection and shuts down the SDK. It does not delete events
 PostHog already received or recall requests already in flight.
