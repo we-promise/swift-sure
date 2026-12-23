@@ -78,7 +78,7 @@ final class TransactionEditorUITests: XCTestCase {
 
   @MainActor
   func testCloseStartsAReadInsteadOfRetrying() {
-    let app = submit("Interrupted")
+    let app = submit("Cancelled reply")
     let check = app.buttons["Close and check Activity"]
     XCTAssertTrue(check.waitForExistence(timeout: 6))
     check.tap()

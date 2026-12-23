@@ -85,9 +85,10 @@ All of this is in the pinned OpenAPI document.
 - Each intentional create gets a new `external_id` and the fixed `source`
   `swift-sure`. The lookup is scoped to the account and source. Sure returns
   201 for a new entry or 200 for the existing one. Both are confirmations.
-  A dropped reply leaves the original submission available for an explicit
-  retry in the same editor. A new purchase gets its own reference even when
-  its contents match. Nothing is queued. Delete accepts 200 or 204.
+  A dropped reply, including a transport cancellation or a reply discarded
+  after entitlement loss, leaves the original submission available for an
+  explicit retry in the same editor. A new purchase gets its own reference
+  even when its contents match. Nothing is queued. Delete accepts 200 or 204.
 - Categories for the picker come from `GET /api/v1/categories`, every page.
 - Bills come from `GET /api/v1/recurring_transactions`, every page. `status`
   is one of `suggested`, `active`, `paused`, `inactive`, `ended`; an unknown

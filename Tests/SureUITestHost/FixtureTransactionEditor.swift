@@ -79,10 +79,11 @@ private actor CurrencyResponse: HTTPDataTransport {
       let transaction: Fields
     }
     let input = try JSONDecoder().decode(Input.self, from: data)
-    if input.transaction.name == "Interrupted" {
+    let cancelledReply = input.transaction.name == "Cancelled reply"
+    if input.transaction.name == "Interrupted" || cancelledReply {
       guard let lostReference else {
         lostReference = input.transaction.reference
-        throw URLError(.networkConnectionLost)
+        throw URLError(cancelledReply ? .cancelled : .networkConnectionLost)
       }
       guard lostReference == input.transaction.reference else { throw URLError(.badServerResponse) }
     }

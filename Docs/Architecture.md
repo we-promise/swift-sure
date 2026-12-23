@@ -142,6 +142,9 @@ transaction groups. A failed request allows a retry. Logout and committed
 connection changes cancel the request and clear the categories and merchants.
 Each editor owns its submitted create and reference in memory. An uncertain
 result offers Retry with the exact submitted data or a return to Activity.
+A transport cancellation while the editor is still active can follow a
+successful insert. It leaves the same choice as a lost reply. Cancelled
+caller tasks and a replaced session do not reopen the editor.
 Closing the editor discards the retry. A session change invalidates the
 submission, including a late response.
 

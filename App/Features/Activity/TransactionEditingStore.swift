@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import SureKit
 
 /// Adds, edits, deletes and re-files transactions on the Sure server, and
 /// tells the rest of the app what changed.
@@ -117,7 +118,9 @@ final class TransactionEditingStore {
   }
 
   func create(_ submission: Submission) async throws -> FinanceTransaction {
-    guard generation == submission.generation else { throw TransactionEditingFailure(CancellationError()) }
+    guard generation == submission.generation, !Task.isCancelled else {
+      throw TransactionEditingFailure(CancellationError())
+    }
     let saved: FinanceTransaction
     do {
       saved = try await client.createTransaction(submission.draft, accountID: submission.accountID,
@@ -169,7 +172,11 @@ struct TransactionEditingFailure: Error, Equatable {
 
   init(_ error: any Error, creating: Bool = false) {
     let failure = DataFailure(error)
-    if creating, [.offline, .malformed, .server, .unknown].contains(failure) {
+    // A cancelled network reply can follow a successful insert even though
+    // the current editor and its task are still active.
+    let interrupted = failure == .cancelled && !Task.isCancelled
+    let discarded = (error as? BackendAccessError) == .responseDiscarded
+    if creating, interrupted || discarded || [.offline, .malformed, .server, .unknown].contains(failure) {
       createOutcomeUnknown = true
       message = String(localized: "Sure may have saved this transaction. Check Activity or retry the same submission.")
       return

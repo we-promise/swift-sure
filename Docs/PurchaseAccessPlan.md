@@ -87,6 +87,10 @@ The line below gives the renewal price and billing period for the selected plan.
   refresh for non-demo hosts until entitled. Recheck access after asynchronous
   work before committing any session; dismiss credential entry and discard drafts if access
   ends. Keep free local features reachable without entering this flow.
+- Refuse a transaction create before dispatch when access is missing. If
+  access ends after dispatch, discard the reply and keep the submission
+  reference in the open editor. Retrying requires a fresh access check and
+  the person's explicit action. Restoring access alone never sends a write.
 - Defer server cleanup requests after entitlement loss under the strict no-backend
   rule. Suppress backend notification processing and registration, retain pending
   unsubscription cleanup for entitled access, and always permit local logout.
