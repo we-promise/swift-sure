@@ -42,7 +42,8 @@ public actor FinanceKitSyncEngine {
     defer { _ = lock }
 
     var state = try await stateStore.load()
-    guard let configuration = state.configuration else { return .notConfigured }
+    // Also covers a retained batch on an extension wake before the app opens.
+    guard let configuration = state.approvedConfiguration else { return .notConfigured }
     guard !state.requiresRepair else { return .repairRequired }
     // Resolve the credential against this configuration while holding the lock,
     // so neither a renewal nor a repair can leave an uploader with a stale secret.

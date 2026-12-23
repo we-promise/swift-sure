@@ -74,8 +74,10 @@ final class SetupStore {
     var walletAccess: () -> WalletAccess = { .notAsked }
     /// The Wallet accounts this app can read right now, by name.
     var walletAccounts: () -> [String] = { [] }
-    /// Shows the system Wallet sheet; true when accounts were shared.
+    /// True when the device can read Wallet accounts locally.
     var connectWallet: () async -> Bool
+    var reviewWallet: () -> WalletSharingReview? = { nil }
+    var approveWallet: (WalletSharingReview, Set<UUID>) -> Bool = { _, _ in false }
     var allowNotifications: () async -> Bool
     /// Signs in to the demo; false when it did not work.
     var signInToDemo: () async -> Bool
@@ -111,6 +113,7 @@ final class SetupStore {
   private(set) var providers: [SSOProvider] = []
   private(set) var importPhase = ImportPhase.idle
   private(set) var includesWallet: Bool
+  private(set) var walletReview: WalletSharingReview?
   /// The step setup opened on; there is nothing before it to go back to.
   private let firstStep: Step
   private let environment: Environment
@@ -211,6 +214,7 @@ final class SetupStore {
       interruptedImport = false
     } else if step != .subscribe {
       interruptedImport = step == .importing
+      walletReview = nil
       importTask?.cancel()
       isRetryingWallet = false
       importPhase = .idle
@@ -333,27 +337,38 @@ final class SetupStore {
   func allowWallet() async {
     guard step == .wallet, !isBusy else { return }
     isBusy = true
-    includesWallet = await environment.connectWallet()
+    let connected = await environment.connectWallet()
     isBusy = false
-    // Refused: stay, so the step can say where to turn it on.
-    if !includesWallet, environment.walletAccess() == .off { return }
-    // A successful share is confirmed by the account names during import.
-    step = walletAccounts.isEmpty ? .walletCheck : .notifications
+    guard step == .wallet, !Task.isCancelled, environment.hasAccess() else { return }
+    includesWallet = false
+    if !connected, environment.walletAccess() == .off { return }
+    walletReview = connected ? environment.reviewWallet() : nil
+    step = .walletCheck
   }
 
-  /// The accounts the check step lists; empty when Wallet did not connect.
+  /// Only approved accounts appear in the server import.
   var walletAccounts: [String] { includesWallet ? environment.walletAccounts() : [] }
 
-  /// On from the check: with Wallet when it connected, without when not.
-  func confirmWallet() {
+  func shareWallet(_ ids: Set<UUID>) {
+    guard step == .walletCheck, let walletReview, !ids.isEmpty, environment.hasAccess() else { return }
+    guard environment.approveWallet(walletReview, ids) else { retryWallet(); return }
+    self.walletReview = nil
+    includesWallet = true
+    step = .notifications
+  }
+
+  /// Continue without sharing from a failed or cancelled review.
+  func skipWalletSharing() {
     guard step == .walletCheck else { return }
-    includesWallet = includesWallet && !environment.walletAccounts().isEmpty
+    walletReview = nil
+    includesWallet = false
     step = .notifications
   }
 
   /// Back from a check that failed for another go.
   func retryWallet() {
     guard step == .walletCheck else { return }
+    walletReview = nil
     includesWallet = false
     step = .wallet
   }

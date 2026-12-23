@@ -286,10 +286,13 @@ server validation; lack of a local finding is not a claim that the payload is va
 Do not substitute transaction dates for missing posting dates, reclassify booked
 records, or drop financial records to make this contract mismatch disappear.
 
-Wallet consent is now a persisted client preference, with existing configured
-publishers migrated from their already-recorded consent. Withdrawing consent stops
-local delivery before remote disconnection. A failed disconnection retains a
-revoked configuration for retry, and the off choice survives relaunch. The pinned
+Version 1 Wallet consent requires 1–20 distinct source accounts and the three
+acknowledgments. Only explicit confirmation of a destination and selected accounts
+creates that request. The client checks the returned source IDs, connection and
+activation scope against its own review. An older publisher without a saved local
+review stays paused. Withdrawing consent stops local delivery before remote
+disconnection. The protected retry record retains only disconnect targets and
+the pending status, and the off choice survives relaunch. The pinned
 `DELETE /api/v1/financekit/connections/{id}` operation explicitly retains imported
 history. Upstream `main` was also checked for this change and still exposes no
 FinanceKit-specific transaction deletion option. The confirmation dialog therefore

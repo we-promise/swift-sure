@@ -14,7 +14,7 @@ let the person choose a setup path
 | Row | Tag | What it starts |
 | --- | --- | --- |
 | Apple Wallet only | Free, or "Soon" while held back | The system FinanceKit sheet, through `AppleCardConnectionStore.connect()`. Granting access starts setup's Wallet path. |
-| My Sure server | The price, a free trial, or "Included" | Setup's server path: subscribe, server address, sign in, Wallet, alerts, importing. |
+| My Sure server | The price, a free trial, or "Included" | Subscribe, enter the address, sign in, optionally read Wallet and review which accounts to share, choose alerts, and import. |
 | Try the demo | None | Setup's demo path on `https://demo.sure.am`, with sample data. |
 
 Details that are easy to get wrong:
@@ -106,10 +106,10 @@ heavier shade behind the choices.
 
 Apple Wallet on its own, with no Sure server, is not ready for everyone. Until
 it is, the "Apple Wallet only" row in first run is tagged "Soon", says
-"Without a Sure server." and cannot be chosen. The server row
-says "Includes Apple Wallet sync.", so nobody reads "Soon" as "no
-Wallet at all". Likewise
-the Wallet row in Accounts is held back while no Sure server is
+"Without a Sure server." and cannot be chosen. The server row says
+"See Apple Wallet alongside Sure." Local accounts can appear alongside the
+server's accounts. Uploading them remains a separate prerelease preview.
+The Wallet row in Accounts is held back while no Sure server is
 connected. Wallet beside a connected Sure server is never held back, and
 Wallet access someone already gave keeps working.
 

@@ -235,6 +235,8 @@ struct UITestApp: App {
           .environment(\.showsDeveloperSettings, true)
           .task { await subscriptionAccess.refresh() }
           .preferredColorScheme(scenario == "settings-paid-dark" ? .dark : .light)
+      } else if scenario == "wallet-revoked" || scenario == "wallet-expired" {
+        FixtureFinanceKitSyncScreen(accounts: (finance, factory), hasAccess: scenario != "wallet-expired")
       } else if scenario == "wallet-consent" {
         FixtureFinanceKitSyncScreen(persistConsent: true)
       } else if scenario == "wallet-rejection" {

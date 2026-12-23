@@ -108,7 +108,7 @@ struct FinanceKitControlPlaneClientTests {
     let transport = SureAPITransport(baseURL: URL(string: "https://sure.example")!, dataTransport: stub,
       authorizer: UnauthenticatedRequestAuthorizer())
     let value = try await FinanceKitControlPlaneClient(transport: transport)
-      .activate(connectionID: UUID(uuidString: "20000000-0000-4000-8000-000000000001")!)
+      .activate(connectionID: Self.connectionID, serverURL: URL(string: "https://sure.example")!)
 
     // Rails returns a plain credential string beside the config fields; there is
     // no crypto envelope to unwrap.

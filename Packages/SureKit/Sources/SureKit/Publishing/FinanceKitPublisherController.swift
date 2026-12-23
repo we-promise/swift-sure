@@ -9,6 +9,7 @@ public actor FinanceKitPublisherController: FinanceKitPublisherLifecycleHandling
     configuration: FinanceKitPublisherConfiguration, credential: String
   )
 
+  private let previewAvailable: @Sendable () async -> Bool
   private let makeCollector: @Sendable () -> any FinanceKitChangeCollecting
   private let syncTracking: FinanceKitSyncTracking
   private let remoteRenew: RemoteUpdate
@@ -21,6 +22,7 @@ public actor FinanceKitPublisherController: FinanceKitPublisherLifecycleHandling
   public init(
     gate: BackendAccessGate,
     syncTracking: FinanceKitSyncTracking = .init(),
+    previewAvailable: @escaping @Sendable () async -> Bool = { await PrereleaseBuild.detect() },
     makeCollector: @escaping @Sendable () -> any FinanceKitChangeCollecting = { FinanceKitHistoryChangeCollector() },
     makeEnvironment: @escaping @Sendable () throws -> FinanceKitPublisherEnvironment = {
       try FinanceKitPublisherEnvironment.live()
@@ -32,6 +34,7 @@ public actor FinanceKitPublisherController: FinanceKitPublisherLifecycleHandling
     remoteRepair: @escaping RemoteUpdate = { _ in throw FinanceKitSyncError.invalidState },
     remoteDisconnect: @escaping @Sendable (FinanceKitDisconnectTarget) async throws -> Void = { _ in }
   ) {
+    self.previewAvailable = previewAvailable
     self.makeCollector = makeCollector
     self.syncTracking = syncTracking
     self.remoteRenew = remoteRenew
@@ -44,8 +47,11 @@ public actor FinanceKitPublisherController: FinanceKitPublisherLifecycleHandling
 
   public func install(
     configuration: FinanceKitPublisherConfiguration,
-    credential: String
+    credential: String,
+    approval: FinanceKitSharingApproval
   ) async throws {
+    try Task.checkCancellation()
+    guard approval.matches(configuration), await previewAvailable() else { throw FinanceKitSyncError.invalidState }
     try gate.check()
     let environment = try makeEnvironment()
     let stateStore = FinanceKitPublisherStateFileStore(fileURL: environment.stateURL)
@@ -62,10 +68,13 @@ public actor FinanceKitPublisherController: FinanceKitPublisherLifecycleHandling
       try credentialStore.saveCredential(credential, for: configuration.publisherID)
       var state = FinanceKitPublisherState.empty
       state.configuration = configuration
+      state.sharingApproval = approval
       state.pendingDisconnections = pendingDisconnections
       do {
         try await stateStore.save(state)
+        try Task.checkCancellation()
         try revocationStore.clear()
+        try Task.checkCancellation()
       } catch {
         try? credentialStore.removeAllCredentials()
         var cleanup = FinanceKitPublisherState.empty
@@ -89,6 +98,7 @@ public actor FinanceKitPublisherController: FinanceKitPublisherLifecycleHandling
   private enum PublisherUpdate { case renewal, repair }
 
   private func updatePublisher(_ operation: PublisherUpdate) async throws {
+    guard await previewAvailable() else { throw FinanceKitSyncError.invalidState }
     try gate.check()
     let environment = try makeEnvironment()
     // Rotation invalidates the server's previous credential immediately. Hold the
@@ -99,7 +109,9 @@ public actor FinanceKitPublisherController: FinanceKitPublisherLifecycleHandling
     guard !revocation.isRevoked else { throw FinanceKitBatchUploadError.publisherRevoked }
     let store = FinanceKitPublisherStateFileStore(fileURL: environment.stateURL)
     var state = try await store.load()
-    guard let previous = state.configuration else { throw FinanceKitSyncError.invalidState }
+    guard let previous = state.approvedConfiguration, let approval = state.sharingApproval else {
+      throw FinanceKitSyncError.invalidState
+    }
     if operation == .repair {
       // If repair succeeds remotely but local installation fails, do not send
       // the retained outbox into the replacement stream. A later repair can retry.
@@ -115,12 +127,14 @@ public actor FinanceKitPublisherController: FinanceKitPublisherLifecycleHandling
     let configuration = update.configuration
     guard configuration.connectionID == previous.connectionID,
           configuration.publisherID == previous.publisherID,
+          approval.matches(configuration),
           configuration.serverURL == previous.serverURL else { throw FinanceKitSyncError.invalidState }
     if operation == .repair {
       guard configuration.generation > previous.generation,
             configuration.streamID != previous.streamID else { throw FinanceKitSyncError.invalidState }
       let pendingDisconnections = state.pendingDisconnections
       state = .empty
+      state.sharingApproval = approval
       state.pendingDisconnections = pendingDisconnections
     } else {
       guard configuration.generation == previous.generation,
@@ -134,6 +148,14 @@ public actor FinanceKitPublisherController: FinanceKitPublisherLifecycleHandling
     try makeCredentialStore(environment.keychainAccessGroup)
       .saveCredential(update.credential, for: configuration.publisherID)
     try await store.save(state)
+  }
+
+  public func sharingApproval() async -> FinanceKitSharingApproval? {
+    guard let environment = try? makeEnvironment(),
+          !FinanceKitPublisherRevocationStore(fileURL: environment.revocationURL).isRevoked,
+          let state = try? await FinanceKitPublisherStateFileStore(fileURL: environment.stateURL).load(),
+          state.approvedConfiguration != nil else { return nil }
+    return state.sharingApproval
   }
 
   public func configuredConnectionID() async -> UUID? {
@@ -188,7 +210,8 @@ public actor FinanceKitPublisherController: FinanceKitPublisherLifecycleHandling
       stateStore = FinanceKitPublisherStateFileStore(fileURL: environment.stateURL)
       let state = try await stateStore.load()
       credentialStore = makeCredentialStore(environment.keychainAccessGroup)
-      guard state.configuration != nil else { throw FinanceKitSyncError.invalidState }
+      guard state.approvedConfiguration != nil, await previewAvailable(),
+            !revocationStore.isRevoked else { throw FinanceKitSyncError.invalidState }
     } catch {
       disableBackgroundDelivery()
       return

@@ -1,15 +1,13 @@
 import SwiftUI
 
-/// Apple Wallet with a server: allowing it here means its accounts and
-/// transactions are sent to Sure. One step, one decision. iOS asks only the
-/// first time, so the step says so when the answer already exists.
+/// The system grant only lets this device read Wallet.
 struct SetupWalletStep: View {
   @Environment(\.openURL) private var openURL
   var store: SetupStore
 
   var body: some View {
     SetupStepScaffold(
-      title: "Sync Apple Wallet",
+      title: "Apple Wallet",
       detail: detail,
       artwork: { SetupWalletArtwork() },
       content: { EmptyView() },
@@ -17,7 +15,7 @@ struct SetupWalletStep: View {
         if store.walletAccess == .off {
           SetupPrimaryButton(title: "Open Settings", action: openSettings)
         } else {
-          SetupPrimaryButton(title: "Sync Apple Wallet", isBusy: store.isBusy) { Task { await store.allowWallet() } }
+          SetupPrimaryButton(title: "Review Wallet accounts", isBusy: store.isBusy) { Task { await store.allowWallet() } }
             .disabled(store.isBusy)
         }
         SetupQuietButton(title: "Not now", action: store.skipWallet).disabled(store.isBusy)
@@ -28,9 +26,9 @@ struct SetupWalletStep: View {
   private var detail: LocalizedStringKey {
     switch store.walletAccess {
     case .notAsked:
-      "Your selected accounts and transactions will sync to your Sure server. Your Sure family can see them."
+      "Let Sure read Wallet on this device. You’ll choose what to send to your server next."
     case .allowed:
-      "Your selected accounts and transactions will sync to your Sure server. Your Sure family can see them. This iPhone already lets Sure read Wallet, so Apple won’t ask again."
+      "This iPhone already lets Sure read Wallet. Choose what to share with your server on the next screen."
     case .off:
       "Wallet access is turned off for Sure on this iPhone. Apple only asks once, so turn it on in Settings, then come back."
     }
@@ -41,59 +39,38 @@ struct SetupWalletStep: View {
   }
 }
 
-/// Straight after the Wallet step: proof that access works, by listing the
-/// accounts Sure can read, or what went wrong and another go.
 struct SetupWalletCheckStep: View {
   var store: SetupStore
-
-  private var accounts: [String] { store.walletAccounts }
+  @State private var selected: Set<UUID> = []
 
   var body: some View {
-    if accounts.isEmpty {
+    if let review = store.walletReview {
+      SetupStepScaffold(
+        title: "Share Wallet accounts?",
+        detail: "Wallet sync preview. Choose the accounts to send.",
+        content: { WalletSharingChoices(review: review, selected: $selected) },
+        actions: {
+          SetupPrimaryButton(title: "Share selected accounts") { store.shareWallet(selected) }
+            .disabled(selected.isEmpty)
+          SetupQuietButton(title: "Continue without sharing", action: store.skipWalletSharing)
+        }
+      )
+    } else {
       SetupStepScaffold(
         title: "Apple Wallet didn’t connect.",
         detail: failure,
         content: { EmptyView() },
         actions: {
           SetupPrimaryButton(title: "Try again", action: store.retryWallet)
-          SetupQuietButton(title: "Continue without Wallet", action: store.confirmWallet)
+          SetupQuietButton(title: "Continue without Wallet", action: store.skipWalletSharing)
         }
-      )
-    } else {
-      SetupStepScaffold(
-        title: "Apple Wallet is connected.",
-        detail: "Sure can read these accounts and will sync them to your server.",
-        content: {
-          VStack(spacing: 0) {
-            ForEach(Array(accounts.enumerated()), id: \.offset) { index, name in
-              if index > 0 {
-                Rectangle().fill(SetupPalette.ink.opacity(0.08)).frame(height: 1).padding(.leading, 60)
-              }
-              HStack(spacing: 14) {
-                Image(systemName: "checkmark")
-                  .font(.system(size: 14, weight: .bold))
-                  .foregroundStyle(FirstRunPalette.chartInk)
-                  .frame(width: 32, height: 32)
-                  .background(FirstRunPalette.bright, in: Circle())
-                  .accessibilityHidden(true)
-                Text(verbatim: name).font(SureTheme.body)
-                Spacer(minLength: 0)
-              }
-              .padding(.horizontal, 16)
-              .frame(minHeight: 60)
-            }
-          }
-          .background(SetupPalette.group, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-          .overlay { RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(SetupPalette.ink.opacity(0.1)) }
-        },
-        actions: { SetupPrimaryButton(title: "Continue", action: store.confirmWallet) }
       )
     }
   }
 
   private var failure: LocalizedStringKey {
     switch store.walletAccess {
-    case .allowed: "Sure has access, but no Wallet accounts were shared. Share at least one account to sync it."
+    case .allowed: "No accounts are ready to share. Check Wallet access or manage existing sync in Accounts."
     case .off: "Wallet access is turned off for Sure in Settings."
     case .notAsked: "Apple’s request was closed before it finished."
     }

@@ -79,7 +79,7 @@ public struct FinanceKitPublisherConfiguration: Codable, Equatable, Sendable {
     )
   }
 
-  private static func validatedServerURL(_ url: URL) throws -> URL {
+  static func validatedServerURL(_ url: URL) throws -> URL {
     guard var components = URLComponents(url: url, resolvingAgainstBaseURL: false),
           let scheme = components.scheme?.lowercased(),
           let host = components.host?.lowercased(),

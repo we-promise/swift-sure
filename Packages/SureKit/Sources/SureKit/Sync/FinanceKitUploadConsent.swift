@@ -2,6 +2,7 @@ import Foundation
 
 public struct FinanceKitUploadConsent: Codable, Equatable, Sendable {
   public static let currentVersion = 1
+  public static let maximumAccounts = 20
 
   public var version: Int
   public var grantedAt: Date
@@ -21,6 +22,7 @@ public struct FinanceKitUploadConsent: Codable, Equatable, Sendable {
     let selected = selectedSourceAccountIDs.sorted { $0.uuidString < $1.uuidString }
     guard version == Self.currentVersion,
           !selected.isEmpty,
+          selected.count <= Self.maximumAccounts,
           Set(selected).count == selected.count,
           uploadAuthorized,
           familyVisibilityAcknowledged,

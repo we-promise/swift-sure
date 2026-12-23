@@ -210,6 +210,24 @@ struct SetupStoreTests {
     #expect(!store.canGoBack)
   }
 
+  @Test("Prior Apple access still requires an explicit upload decision")
+  func priorWalletAccess() async {
+    var imported: [Bool] = []
+    let store = makeStore(isSignedIn: { true }, walletAccess: { .allowed },
+      runImport: { _, wallet in imported.append(wallet) })
+    await store.allowWallet()
+    #expect(!store.includesWallet)
+    #expect(store.step == .walletCheck)
+    #expect(store.walletReview?.accounts.map(\.id) == [testReadAccount.id])
+    store.shareWallet([])
+    #expect(store.step == .walletCheck)
+    store.skipWalletSharing()
+    #expect(store.walletReview == nil && store.walletAccounts.isEmpty)
+    store.skipNotifications()
+    await settle(store)
+    #expect(imported == [false])
+  }
+
   @Test func signingInLeadsToWalletThenAlertsThenTheImport() async {
     var imported: [Bool] = []
     let store = makeStore(runImport: { _, wallet in imported.append(wallet) })
@@ -218,6 +236,9 @@ struct SetupStoreTests {
     #expect(store.step == .wallet)
     #expect(!store.canGoBack)
     await store.allowWallet()
+    #expect(store.step == .walletCheck)
+    #expect(!store.includesWallet)
+    store.shareWallet([testReadAccount.id])
     #expect(store.walletAccounts == ["Apple Card"])
     #expect(store.step == .notifications)
     await store.allowNotifications()
@@ -238,6 +259,7 @@ struct SetupStoreTests {
         failed: retries < 2 ? [.wallet] : [], canRetryWallet: canRetry)
     }, retryWalletSync: { retries += 1 })
     await store.allowWallet()
+    store.shareWallet([testReadAccount.id])
     store.skipNotifications()
     #expect(store.items.last?.state == .working)
     await settle(store)
@@ -282,6 +304,7 @@ struct SetupStoreTests {
         canRetryWallet: busy, walletPending: true)
     }, retryWalletSync: { retried = true })
     await store.allowWallet()
+    store.shareWallet([testReadAccount.id])
     store.skipNotifications()
     await settle(store)
     store.retryWalletSync()
@@ -303,6 +326,7 @@ struct SetupStoreTests {
       return .init(accounts: 3, failed: [.wallet], canRetryWallet: true)
     }, retryWalletSync: { retried = true })
     await store.allowWallet()
+    store.shareWallet([testReadAccount.id])
     store.skipNotifications()
     await settle(store)
     store.retryWalletSync()
@@ -320,6 +344,7 @@ struct SetupStoreTests {
       counts: { .init(failed: [.wallet], canRetryWallet: true) },
       retryWalletSync: { retries += 1 })
     await store.allowWallet()
+    store.shareWallet([testReadAccount.id])
     store.skipNotifications()
     await settle(store)
     store.retryWalletSync()
@@ -354,7 +379,7 @@ struct SetupStoreTests {
     store.retryWallet()
     #expect(store.step == .wallet)
     await store.allowWallet()
-    store.confirmWallet()
+    store.skipWalletSharing()
     #expect(store.step == .notifications)
     #expect(!store.includesWallet)
   }
@@ -369,6 +394,7 @@ struct SetupStoreTests {
     #expect(store.walletAccess == .off)
     access = .allowed
     await store.allowWallet()
+    store.shareWallet([testReadAccount.id])
     #expect(store.step == .notifications)
     #expect(store.includesWallet)
   }
@@ -453,6 +479,12 @@ struct SetupStoreTests {
       recordServerCheck: recordServerCheck,
       troubleshootingDetails: { "details" },
       walletCanBeAsked: walletCanBeAsked, walletAccess: walletAccess, walletAccounts: { ["Apple Card"] }, connectWallet: connectWallet,
+      reviewWallet: {
+        .init(serverURL: URL(string: "https://sure.example")!, connectionID: "fixture", accounts: [
+          .init(id: testReadAccount.id, name: "Apple Card", institutionName: "Wallet", kind: .liability, balance: testReadAccount.balance)
+        ])
+      },
+      approveWallet: { _, ids in ids == [testReadAccount.id] },
       allowNotifications: { true }, signInToDemo: signInToDemo, runImport: runImport, counts: counts,
       retryWalletSync: retryWalletSync
     ))

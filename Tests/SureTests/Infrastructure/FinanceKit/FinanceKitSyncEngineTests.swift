@@ -173,6 +173,23 @@ struct FinanceKitSyncEngineTests {
     #expect(state.checkpoint == nil)
     #expect(state.pendingCapture?.nextBatchIndex == 0)
 
+    // A retained capture must pass the same review check as a new collection.
+    let grant = try #require(state.sharingApproval)
+    state.consentWithdrawalPending = true
+    try await store.save(state)
+    #expect(try await harness.engine.synchronize() == .notConfigured)
+    state.consentWithdrawalPending = nil
+    state.sharingApproval = nil
+    try await store.save(state)
+    #expect(try await harness.engine.synchronize() == .notConfigured)
+    state.sharingApproval = try .init(serverURL: URL(string: "https://other.example")!,
+      accountIDs: grant.consent.selectedSourceAccountIDs, grantedAt: grant.consent.grantedAt)
+    try await store.save(state)
+    #expect(try await harness.engine.synchronize() == .notConfigured)
+    #expect(await uploader.uploadedBatches().count == 1)
+    #expect(await collector.callCount() == 1)
+    state.sharingApproval = grant
+    try await store.save(state)
     #expect(try await harness.engine.synchronize() == .uploaded(1))
     state = try await store.load()
     #expect(state.checkpoint == checkpoint)
@@ -356,7 +373,10 @@ struct FinanceKitSyncEngineTests {
     maxBytesPerBatch: Int = 1_000_000
   ) -> FinanceKitPublisherState {
     var state = FinanceKitPublisherState.empty
-    state.configuration = try! configuration(maxBytesPerBatch: maxBytesPerBatch)
+    let configured = try! configuration(maxBytesPerBatch: maxBytesPerBatch)
+    state.configuration = configured
+    state.sharingApproval = try! FinanceKitSharingApproval(serverURL: configured.serverURL,
+      accountIDs: configured.consent.selectedSourceAccountIDs, grantedAt: configured.consent.grantedAt)
     return state
   }
 

@@ -131,6 +131,7 @@ struct FixtureOnboarding: View {
           await setup.submitServer(current.connection.serverURL)
           setup.signedIn()
           await setup.allowWallet()
+          if let account = setup.walletReview?.accounts.first { setup.shareWallet([account.id]) }
           setup.skipNotifications()
         }
       }
@@ -192,7 +193,12 @@ private final class FixtureSetupSession {
   func activate() async { await access.restore() }
 
   func makeSetup(_ path: SetupStore.Path, finance: FinanceDataStore) -> SetupStore {
-    let accounts = ["Apple Card", "Apple Cash", "Savings"]
+    let accounts = ["Apple Card", "Apple Cash", "Savings"].enumerated().map { index, name in
+      LocalFinancialAccount(id: UUID(uuidString: "00000000-0000-4000-8000-00000000000\(index)")!,
+        name: name, institutionName: "Apple Wallet", kind: index == 0 ? .liability : .asset,
+        balance: Money(minorUnits: 2500, currency: CurrencyCode("USD")!))
+    }
+    var selected: [String] = path == .wallet ? accounts.map(\.name) : []
     return SetupStore(path: path, environment: .init(
       hasAccess: { self.access.hasAccess }, isSignedIn: { self.connection.status == .connected },
       checkServer: { address in
@@ -200,12 +206,21 @@ private final class FixtureSetupSession {
         return ServerCheck(providers: valid ? self.provider.list : nil,
           report: .init(failure: valid ? nil : .invalidAddress, attempts: 1, duration: .zero))
       },
-      walletCanBeAsked: { true }, walletAccounts: { accounts }, connectWallet: { true },
+      walletCanBeAsked: { true }, walletAccess: { .allowed }, walletAccounts: { selected }, connectWallet: { true },
+      reviewWallet: {
+        WalletSharingReview(serverURL: URL(string: "https://sure.example.com")!,
+          connectionID: "fixture", accounts: accounts)
+      },
+      approveWallet: { review, selection in
+        guard let chosen = review.selection(selection, from: accounts) else { return false }
+        selected = chosen.map(\.name)
+        return true
+      },
       allowNotifications: { true }, signInToDemo: { true },
       runImport: { _, _ in await finance.refresh() },
       counts: {
         .init(accounts: finance.accounts.count, transactions: FixtureActivity.transactions.count,
-          budgets: finance.budgets.count, wallet: accounts.count,
+          budgets: finance.budgets.count, wallet: selected.count,
           failed: self.failWallet ? [.wallet] : [], notes: [.wallet: "The server didn’t respond."],
           canRetryWallet: self.failWallet)
       },

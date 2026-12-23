@@ -39,6 +39,9 @@ The line below gives the renewal price and billing period for the selected plan.
   shares financial records automatically.
 - Local Apple Wallet features and on-device Assistant calls remain free always.
   Purchase presentation must not block those paths.
+  A subscription or a previous Apple grant never opts anyone into Wallet uploads.
+  Stop is available in Accounts even after access expires. Restoring a purchase
+  cannot restart sharing after Stop.
 - Offer a one-week free introductory trial on both plans so users can test their
   backend. An eligible user starts the trial through Apple's subscription flow
   before non-demo backend access begins. Display renewal price and trial eligibility;
