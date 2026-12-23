@@ -4,6 +4,7 @@ import SureKit
 /// A USD family with a second account in EUR. The server deliberately returns USD.
 struct FixtureTransactionEditor: View {
   let editing: Bool
+  var splitParent = true
   @State private var confirmed: FinanceTransaction?
   @State private var checkedActivity = false
 
@@ -12,7 +13,7 @@ struct FixtureTransactionEditor: View {
     var row = FixtureActivity.transactions[1]
     row.amount = Money(minorUnits: 1_235, currency: CurrencyCode("USD")!)
     row.detail = TransactionDetail(source: .sure, categoryID: Self.accounts[0].id,
-      storedMagnitude: Decimal(string: "12.3456"), isSplitParent: true)
+      storedMagnitude: splitParent ? Decimal(string: "12.3456") : nil, isSplitParent: splitParent)
     return .existing(row)
   }
 

@@ -20,7 +20,7 @@ struct TradeEditorView: View {
   @State private var ticker = ""
   @State private var quantityText: String
   @State private var priceText: String
-  @State private var date: Date
+  @State private var date: EditorDate
   @State private var notes: String
   @State private var isWorking = false
   @State private var errorMessage: String?
@@ -38,9 +38,7 @@ struct TradeEditorView: View {
     _side = State(initialValue: opened.side)
     _quantityText = State(initialValue: opened.quantity)
     _priceText = State(initialValue: opened.price)
-    _date = State(initialValue: existing.flatMap { trade in
-      Calendar.current.date(from: DateComponents(year: trade.date.year, month: trade.date.month, day: trade.date.day))
-    } ?? .now)
+    _date = State(initialValue: EditorDate(existing?.date))
     _notes = State(initialValue: existing?.notes ?? "")
   }
 
@@ -56,7 +54,7 @@ struct TradeEditorView: View {
   }
 
   private var canSave: Bool {
-    guard !isWorking else { return false }
+    guard !isWorking, date.day != nil else { return false }
     if existing != nil { return !termsChanged || (quantity != nil && price != nil) }
     return account != nil && quantity != nil && price != nil && (securityID != nil || !trimmedTicker.isEmpty)
   }
@@ -163,8 +161,7 @@ struct TradeEditorView: View {
       }
       RowRule(inset: .text)
       FormRow("Date") {
-        DatePicker("Date", selection: $date, displayedComponents: .date)
-          .labelsHidden()
+        EditorDatePicker(date: $date)
       }
       if existing != nil {
         RowRule(inset: .text)
@@ -193,7 +190,7 @@ struct TradeEditorView: View {
   }
 
   private func save() {
-    guard let day = try? LocalDate(date, in: .current) else { return }
+    guard let day = date.day else { return }
     errorMessage = nil
     isWorking = true
     Task {

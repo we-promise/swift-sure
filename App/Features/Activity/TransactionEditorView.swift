@@ -25,7 +25,7 @@ struct TransactionEditorView: View {
   @State private var name: String
   @State private var amountText: String
   @State private var isIncome: Bool
-  @State private var date: Date
+  @State private var date: EditorDate
   @State private var categoryID: UUID?
   @State private var notes: String
   @State private var merchantID: UUID?
@@ -50,11 +50,7 @@ struct TransactionEditorView: View {
     _name = State(initialValue: existing?.merchant ?? "")
     _amountText = State(initialValue: existing.map { "\($0.editingAmount)" } ?? "")
     _isIncome = State(initialValue: existing?.kind == .income)
-    _date = State(initialValue: existing.flatMap { transaction in
-      Calendar.current.date(from: DateComponents(
-        year: transaction.date.year, month: transaction.date.month, day: transaction.date.day
-      ))
-    } ?? .now)
+    _date = State(initialValue: EditorDate(existing?.date))
     _categoryID = State(initialValue: existing?.detail.categoryID)
     _notes = State(initialValue: existing?.detail.notes ?? "")
     _merchantID = State(initialValue: existing?.detail.merchantID)
@@ -73,7 +69,7 @@ struct TransactionEditorView: View {
   }
 
   private var canSave: Bool {
-    !trimmedName.isEmpty && enteredAmount != nil && currency != nil && !isWorking
+    !trimmedName.isEmpty && enteredAmount != nil && currency != nil && date.day != nil && !isWorking
   }
 
   /// Every category, plus the one already set if the list could not be loaded.
@@ -278,9 +274,8 @@ struct TransactionEditorView: View {
       }
       RowRule(inset: .text)
       FormRow("Date") {
-        DatePicker("Date", selection: $date, displayedComponents: .date)
+        EditorDatePicker(date: $date)
           .disabled(existing?.detail.isSplitParent == true)
-          .labelsHidden()
       }
       RowRule(inset: .text)
       FormRow("Category") {
@@ -374,7 +369,7 @@ struct TransactionEditorView: View {
 
   private func save() {
     guard canSave, let decimal = enteredAmount, let currency,
-          let day = try? LocalDate(date, in: .current) else { return }
+          let day = date.day else { return }
     let direction: TransactionClassification = isIncome ? .income : .expense
     let note = notes.trimmingCharacters(in: .whitespacesAndNewlines)
     if let existing {

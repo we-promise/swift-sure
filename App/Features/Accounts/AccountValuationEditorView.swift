@@ -8,7 +8,7 @@ struct AccountValuationEditorView: View {
 
   @Environment(\.dismiss) private var dismiss
   @State private var amountText: String
-  @State private var date: Date
+  @State private var date: EditorDate
   @State private var notes: String
   @State private var isWorking = false
   @State private var errorMessage: String?
@@ -18,16 +18,12 @@ struct AccountValuationEditorView: View {
     self.existing = existing
     // A value Sure sent only as formatted text is typed again, never guessed.
     _amountText = State(initialValue: existing?.amount.map { "\($0)" } ?? "")
-    _date = State(initialValue: existing.flatMap { valuation in
-      Calendar.current.date(from: DateComponents(
-        year: valuation.date.year, month: valuation.date.month, day: valuation.date.day
-      ))
-    } ?? .now)
+    _date = State(initialValue: EditorDate(existing?.date))
     _notes = State(initialValue: existing?.notes ?? "")
   }
 
   private var canSave: Bool {
-    AccountValueAmountParser.parse(amountText) != nil && !isWorking
+    AccountValueAmountParser.parse(amountText) != nil && date.day != nil && !isWorking
   }
 
   var body: some View {
@@ -91,8 +87,7 @@ struct AccountValuationEditorView: View {
       }
       RowRule(inset: .text)
       FormRow("Date") {
-        DatePicker("Date", selection: $date, in: ...Date.now, displayedComponents: .date)
-          .labelsHidden()
+        EditorDatePicker(date: $date, latest: .now)
       }
       RowRule(inset: .text)
       TextField("Notes", text: $notes, axis: .vertical)
@@ -106,10 +101,9 @@ struct AccountValuationEditorView: View {
   }
 
   private func save() {
-    guard let amount = AccountValueAmountParser.parse(amountText) else { return }
+    guard let day = date.day, let amount = AccountValueAmountParser.parse(amountText) else { return }
     let currency = store.account.currency
-    guard Money(decimalValue: amount, currency: currency) != nil,
-          let day = try? LocalDate(date, in: .current) else {
+    guard Money(decimalValue: amount, currency: currency) != nil else {
       errorMessage = String(localized: "That amount has more decimal places than \(currency.rawValue) uses.")
       return
     }

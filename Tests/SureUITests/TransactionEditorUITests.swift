@@ -27,6 +27,32 @@ final class TransactionEditorUITests: XCTestCase {
   }
 
   @MainActor
+  func testBuddhistCalendarNoteEditSendsNoDate() throws {
+    continueAfterFailure = false
+    let app = XCUIApplication()
+    app.launchEnvironment["SURE_SCENARIO"] = "transaction-calendar"
+    app.launchArguments = ["-AppleLocale", "en_US@calendar=buddhist",
+      "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityM"]
+    app.launch()
+    let note = app.descendants(matching: .any).matching(identifier: "transaction-notes-field").firstMatch
+    XCTAssertTrue(note.waitForExistence(timeout: 10))
+    if !note.isHittable { app.swipeUp() }
+    let day = app.descendants(matching: .any)
+      .matching(NSPredicate(format: "value CONTAINS '2567' OR label CONTAINS '2567'")).firstMatch
+    XCTAssertTrue(day.exists)
+    try app.performAccessibilityAudit(for: .sufficientElementDescription)
+    let shot = XCTAttachment(screenshot: app.screenshot())
+    shot.name = "Existing transaction in the Buddhist calendar"
+    shot.lifetime = .keepAlways
+    add(shot)
+    note.tap()
+    note.typeText("Reviewed")
+    app.buttons["Save"].tap()
+    // The fixture accepts a PATCH containing the note alone.
+    XCTAssertTrue(app.staticTexts["Reviewed"].waitForExistence(timeout: 6))
+  }
+
+  @MainActor
   private func submit(_ title: String) -> XCUIApplication {
     continueAfterFailure = false
     let app = XCUIApplication()
