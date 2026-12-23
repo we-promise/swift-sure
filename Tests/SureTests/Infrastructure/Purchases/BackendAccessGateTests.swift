@@ -116,7 +116,9 @@ struct BackendAccessGateTests {
     do {
       _ = try await task.value
       Issue.record("A revoked in-flight response must never be delivered")
-    } catch { }
+    } catch BackendAccessError.responseDiscarded {
+      // Access was present when the request was sent.
+    }
   }
 
   @Test func expirationAndRevocationInvalidatePermits() throws {

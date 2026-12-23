@@ -19,7 +19,7 @@ public struct SubscriptionHTTPDataTransport: HTTPDataTransport {
     return try await withTaskCancellationHandler {
       let result = try await task.value
       try Task.checkCancellation()
-      try gate.validate(permit, for: result.1.url)
+      try gate.validateResponse(permit, for: result.1.url)
       return result
     } onCancel: { cancellation.cancel() }
   }

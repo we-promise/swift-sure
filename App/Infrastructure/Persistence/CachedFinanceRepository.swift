@@ -137,7 +137,7 @@ final class CachedFinanceRepository: RemoteAssistantClient, FinanceDataClient, T
     let permit = try gate.permit(for: identity()?.0)
     let scope = currentScope
     let value = try await call(writes)
-    try gate.validate(permit, for: identity()?.0)
+    try gate.validateResponse(permit, for: identity()?.0)
     // The answer belongs to the server that was connected when it was asked.
     guard scope == currentScope else { throw CancellationError() }
     return value
