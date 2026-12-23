@@ -36,11 +36,13 @@ struct ApplicationConnectionLifecycleTests {
       beginCredentialChange: { },
       endCredentialChange: { },
       lifecycle: lifecycle,
-      accessGate: entitledTestGate()
+      accessGate: entitledTestGate(),
+      makeConnectionID: { lifecycleID(42) }
     )
     let expectedContext = try SureRequestContext(
       baseURL: serverURL,
-      authorization: .apiKey("valid-key")
+      authorization: .apiKey("valid-key"),
+      connectionID: lifecycleID(42).uuidString
     )
     let client = LifecycleFinanceDataClient(
       session: session,

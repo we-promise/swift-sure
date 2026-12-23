@@ -3,8 +3,9 @@ import Foundation
 struct SureRequestContext: Equatable, Sendable {
   let baseURL: URL
   let authorization: SureRequestAuthorization?
+  let connectionID: String?
 
-  init(baseURL: URL, authorization: SureRequestAuthorization?) throws {
+  init(baseURL: URL, authorization: SureRequestAuthorization?, connectionID: String? = nil) throws {
     guard var components = URLComponents(url: baseURL, resolvingAgainstBaseURL: false),
           let scheme = components.scheme?.lowercased(),
           let host = components.host,
@@ -58,6 +59,7 @@ struct SureRequestContext: Equatable, Sendable {
 
     self.baseURL = normalizedBaseURL
     self.authorization = authorization
+    self.connectionID = connectionID
   }
 
   private static func allowsDevelopmentHTTP(scheme: String, host: String) -> Bool {

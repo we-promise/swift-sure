@@ -107,6 +107,11 @@ struct SureAPITransport {
     if let requiredServerURL = apiRequest.requiredServerURL, requiredServerURL != context.baseURL {
       throw CancellationError()
     }
+    // Also executed on the bounded authorization-recovery retry.
+    if let destination = apiRequest.uploadDestination {
+      guard destination.serverURL == context.baseURL, !destination.connectionID.isEmpty,
+            destination.connectionID == context.connectionID else { throw CancellationError() }
+    }
 
     var request = URLRequest(url: try url(for: apiRequest, baseURL: context.baseURL))
     request.httpMethod = apiRequest.method.rawValue
@@ -127,6 +132,10 @@ struct SureAPITransport {
 
     authorize(&request, with: context.authorization)
 
+    if apiRequest.uploadDestination != nil {
+      try Task.checkCancellation()
+      guard await isRequestContextCurrent(context) else { throw CancellationError() }
+    }
     let (data, httpResponse) = try await response(for: request)
     let isExpectedResponse = apiRequest.expectedStatusCodes.contains(httpResponse.statusCode)
     // Checked before a 401 is taken as Sure rejecting the credentials: a
