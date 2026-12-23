@@ -313,9 +313,10 @@ struct LedgerWritesAPIClientTests {
   }
 
   @MainActor
-  @Test("A committed create with a lost response can be retried, then intentionally repeated")
-  func retryLostResponse() async throws {
-    let server = CreateServer(response: transactionJSON)
+  @Test("A committed create with a lost response can be retried, then intentionally repeated",
+    arguments: [URLError.Code.networkConnectionLost, .cancelled])
+  func retryLostResponse(_ interruption: URLError.Code) async throws {
+    let server = CreateServer(response: transactionJSON, interruption: interruption)
     var changes: [TransactionChange] = []
     var ids = (901...905).makeIterator()
     let store = TransactionEditingStore(client: SureAPIClient(transport: transport(server)),
@@ -327,6 +328,7 @@ struct LedgerWritesAPIClientTests {
       Issue.record("The first reply should be lost")
     } catch let error as TransactionEditingFailure {
       #expect(error.createOutcomeUnknown)
+      #expect(!error.isCancellation)
       #expect(error.message.contains("may have saved"))
     }
     #expect(await server.attempts == 1)
@@ -347,6 +349,48 @@ struct LedgerWritesAPIClientTests {
     store.reset()
     await #expect(throws: TransactionEditingFailure.self) { _ = try await store.create(submitted) }
     #expect(await server.attempts == 3)
+  }
+
+  @MainActor
+  @Test("Access ending after a commit retains the reference, while a blocked or cancelled task sends nothing")
+  func interruptedAccess() async throws {
+    let gate = BackendAccessGate()
+    let server = CreateServer(response: transactionJSON, afterCommit: { gate.update(expiration: nil) })
+    let client = SureAPIClient(transport: transport(SubscriptionHTTPDataTransport(base: server, gate: gate)))
+    var changes: [TransactionChange] = []
+    let store = TransactionEditingStore(client: client, accounts: { [] }, didChange: { changes.append($0) })
+    let request = store.submission(try draft(categoryID: nil, notes: ""), accountID: accountID)
+
+    do {
+      _ = try await store.create(request)
+      Issue.record("A request without access must be blocked")
+    } catch let failure as TransactionEditingFailure {
+      #expect(!failure.createOutcomeUnknown)
+    }
+    gate.update(expiration: .distantFuture)
+    let cancelled = Task { @MainActor in try await store.create(request) }
+    cancelled.cancel()
+    do {
+      _ = try await cancelled.value
+      Issue.record("A cancelled task must not start a purchase")
+    } catch let failure as TransactionEditingFailure {
+      #expect(failure.isCancellation && !failure.createOutcomeUnknown)
+    }
+    #expect(await server.attempts == 0)
+
+    do {
+      _ = try await store.create(request)
+      Issue.record("An expired permit must discard the reply")
+    } catch let failure as TransactionEditingFailure {
+      #expect(failure.createOutcomeUnknown)
+    }
+    #expect(await server.count == 1)
+    #expect(changes.isEmpty)
+    gate.update(expiration: .distantFuture)
+    let confirmed = try await store.create(request)
+    #expect(changes == [.saved(confirmed)])
+    #expect(await server.count == 1)
+    #expect(await server.attempts == 2)
   }
 
   @MainActor
@@ -405,7 +449,14 @@ private actor CreateServer: HTTPDataTransport {
   private(set) var attempts = 0
   var count: Int { rows.count }
 
-  init(response: String) { self.response = response }
+  private let interruption: URLError.Code?
+  private let afterCommit: @Sendable () -> Void
+
+  init(response: String, interruption: URLError.Code? = nil, afterCommit: @escaping @Sendable () -> Void = {}) {
+    self.response = response
+    self.interruption = interruption
+    self.afterCommit = afterCommit
+  }
 
   func data(for request: URLRequest) async throws -> (Data, URLResponse) {
     attempts += 1
@@ -413,7 +464,10 @@ private actor CreateServer: HTTPDataTransport {
     let existing = rows[key]
     let value = existing ?? response.replacingOccurrences(of: "000000000301", with: "00000000030\(rows.count + 1)")
     rows[key] = value
-    if attempts == 1 { throw URLError(.networkConnectionLost) }
+    if attempts == 1 {
+      afterCommit()
+      if let interruption { throw URLError(interruption) }
+    }
     let result = HTTPURLResponse(url: request.url!, statusCode: existing == nil ? 201 : 200,
       httpVersion: nil, headerFields: nil)!
     return (Data(value.utf8), result)
