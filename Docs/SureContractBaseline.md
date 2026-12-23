@@ -72,9 +72,16 @@ All of this is in the pinned OpenAPI document.
   If the reply uses another currency, show the saved amount and both codes
   before closing. The write has succeeded, so there is no second Save.
 - A transaction is written with a positive `amount` and a `nature` of
-  `income` or `expense`; the server sets the sign. An edit sends `notes: ""`
-  and `category_id: null` to clear them, because a field left out keeps its
-  old value. Moving a transaction to a category sends `category_id` alone.
+  `income` or `expense`. The server sets the sign. A PATCH sends only changed
+  fields. Changing direction alone sends `nature` without an amount. A new
+  amount includes its direction so income stays income.
+- Clearing a note sends `notes: ""`. Moving a transaction sends `category_id`
+  alone. The pinned controller drops a null category, so a saved category
+  cannot be cleared in this editor. Only the response updates the screen.
+- An annotation can leave financial fields out entirely. For split parents
+  the editor locks date, amount and direction. A transfer locks amount and
+  direction. The collection does not identify split children. Sure rejects
+  edits to them with 422 and the client leaves the previous record intact.
 - Create answers 201, or 200 when the server already has it. Delete answers
   200 with a message; 204 is accepted too.
 - Categories for the picker come from `GET /api/v1/categories`, every page.
@@ -136,8 +143,12 @@ and the connection state tests cover this contract at the pinned revision.
 The pinned transaction response template emits `amount_cents` and
 `signed_amount_cents` as integer minor-unit fields. They are not yet listed in
 the generated OpenAPI `Transaction` schema. The typed client relies on these
-fields for lossless signed money mapping and covers them with fixtures tied to
-this revision. Do not assume that behavior for older Sure revisions.
+fields for signed display units. The pinned serializer also sends
+`amount_decimal`, the exact fixed-point amount in the entry’s sign convention.
+Editing uses its magnitude, preserving up to four decimal places even when
+the displayed amount was rounded. Older downloads can omit it. An unchanged
+amount is always omitted from PATCH. Inline fixtures in
+`LedgerWritesAPIClientTests` exercise this distinction across a cache reload.
 
 The pinned chat show operation paginates messages in ascending order. Its Pagy
 9 integration reports a legacy `per_page` value that does not match the
@@ -192,7 +203,7 @@ normal baseline review.
 
 ## Transaction product behavior
 
-The first production transaction surface remains read-only:
+Transaction history uses rolling windows. Wallet transactions remain read-only.
 
 - Account selection shows transactions belonging to that account from the
   rolling last 31 days.

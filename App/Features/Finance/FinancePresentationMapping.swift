@@ -49,7 +49,10 @@ enum FinancePresentationMapping {
         },
         tags: record.tags,
         merchantID: record.merchantID,
-        tagIDs: record.tagIDs
+        tagIDs: record.tagIDs,
+        storedMagnitude: record.storedMagnitude,
+        isSplitParent: record.isSplitParent,
+        isTransfer: record.isTransfer
       )
     )
   }

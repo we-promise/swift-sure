@@ -54,14 +54,14 @@ struct TransactionsAPIClient {
     let response = try await transport.send(APIRequest<TransactionCollectionDTO.TransactionDTO>(
       method: .post,
       pathComponents: ["api", "v1", "transactions"],
-      body: TransactionWriteDTO(transaction: .init(draft: draft, accountID: accountID, isEdit: false)),
+      body: TransactionWriteDTO(transaction: .init(draft: draft, accountID: accountID)),
       expectedStatusCodes: [200, 201]
     ))
     return try Self.map(response)
   }
 
-  func update(id: UUID, _ draft: TransactionDraft) async throws -> TransactionRecord {
-    try await patch(id: id, .init(draft: draft, accountID: nil, isEdit: true))
+  func update(id: UUID, _ changes: TransactionUpdate) async throws -> TransactionRecord {
+    try await patch(id: id, .init(changes: changes))
   }
 
   /// Moves a transaction to another category and leaves the rest of it alone.
@@ -178,7 +178,20 @@ struct TransactionsAPIClient {
       notes: dto.notes,
       tags: dto.tags.map(\.name),
       merchantID: dto.merchant?.id,
-      tagIDs: dto.tags.map(\.id)
+      tagIDs: dto.tags.map(\.id),
+      storedMagnitude: try dto.amountDecimal.map(Self.storedMagnitude),
+      isSplitParent: dto.splitParent == true,
+      isTransfer: dto.transfer != nil
     )
+  }
+
+  /// Sure's amount_decimal is the unrounded fixed-point entry amount. Its sign
+  /// convention is the opposite of signed_amount_cents. Only the magnitude is edited.
+  private static func storedMagnitude(_ text: String) throws -> Decimal {
+    guard text.range(of: #"^-?[0-9]{1,15}(?:\.[0-9]{1,4})?\z"#, options: .regularExpression) != nil,
+          let value = Decimal(string: text, locale: Locale(identifier: "en_US_POSIX")) else {
+      throw SureAPIError.decoding
+    }
+    return abs(value)
   }
 }

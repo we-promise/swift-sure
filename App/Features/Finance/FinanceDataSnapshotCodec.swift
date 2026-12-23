@@ -203,6 +203,9 @@ private struct TransactionPayload: Codable {
     /// Absent in snapshots written before merchants and tags could be set.
     var merchantID: UUID?
     var tagIDs: [UUID]?
+    var storedMagnitude: Decimal?
+    var isSplitParent: Bool?
+    var isTransfer: Bool?
   }
 
   init(_ transaction: FinanceTransaction) {
@@ -229,7 +232,10 @@ private struct TransactionPayload: Codable {
       tags: source.tags.isEmpty ? nil : source.tags,
       isPending: source.isPending ? true : nil,
       merchantID: source.merchantID,
-      tagIDs: source.tagIDs.isEmpty ? nil : source.tagIDs
+      tagIDs: source.tagIDs.isEmpty ? nil : source.tagIDs,
+      storedMagnitude: source.storedMagnitude,
+      isSplitParent: source.isSplitParent ? true : nil,
+      isTransfer: source.isTransfer ? true : nil
     )
   }
 
@@ -261,7 +267,10 @@ private struct TransactionPayload: Codable {
           tags: payload.tags ?? [],
           isPending: payload.isPending ?? false,
           merchantID: payload.merchantID,
-          tagIDs: payload.tagIDs ?? []
+          tagIDs: payload.tagIDs ?? [],
+          storedMagnitude: payload.storedMagnitude,
+          isSplitParent: payload.isSplitParent ?? false,
+          isTransfer: payload.isTransfer ?? false
         )
       } ?? TransactionDetail()
     )

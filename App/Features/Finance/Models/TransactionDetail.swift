@@ -26,4 +26,7 @@ struct TransactionDetail: Equatable, Sendable {
   /// Sure's identifiers for `tags`, in the same order. Empty when the source
   /// gives names only.
   var tagIDs: [UUID] = []
+  var storedMagnitude: Decimal?
+  var isSplitParent = false
+  var isTransfer = false
 }

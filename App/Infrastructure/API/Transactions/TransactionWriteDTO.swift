@@ -15,9 +15,6 @@ struct TransactionWriteDTO: Encodable {
     var nature: String?
     var notes: String?
     var categoryID: UUID?
-    /// An edit sends an empty category as `null` to clear it. Left out, the
-    /// old category would stay.
-    var clearsCategory = false
     /// Left out, the old merchant stays. The pinned contract has no way to
     /// clear one.
     var merchantID: UUID?
@@ -41,11 +38,7 @@ struct TransactionWriteDTO: Encodable {
       try container.encodeIfPresent(name, forKey: .name)
       try container.encodeIfPresent(nature, forKey: .nature)
       try container.encodeIfPresent(notes, forKey: .notes)
-      if let categoryID {
-        try container.encode(categoryID.uuidString.lowercased(), forKey: .categoryID)
-      } else if clearsCategory {
-        try container.encodeNil(forKey: .categoryID)
-      }
+      try container.encodeIfPresent(categoryID?.uuidString.lowercased(), forKey: .categoryID)
       try container.encodeIfPresent(merchantID?.uuidString.lowercased(), forKey: .merchantID)
       try container.encodeIfPresent(tagIDs?.map { $0.uuidString.lowercased() }, forKey: .tagIDs)
     }
@@ -53,19 +46,28 @@ struct TransactionWriteDTO: Encodable {
 }
 
 extension TransactionWriteDTO.Fields {
-  /// - Parameter isEdit: an edit also clears a blank note and category.
-  init(draft: TransactionDraft, accountID: UUID?, isEdit: Bool) {
+  init(draft: TransactionDraft, accountID: UUID) {
     self.accountID = accountID
     date = draft.date
     amount = draft.amount.decimalValue
     // Without an explicit currency Sure uses the family's currency on create.
-    currency = isEdit ? nil : draft.amount.currency.rawValue
+    currency = draft.amount.currency.rawValue
     name = draft.name
     nature = draft.classification.rawValue
-    notes = draft.notes.isEmpty && !isEdit ? nil : draft.notes
+    notes = draft.notes.isEmpty ? nil : draft.notes
     categoryID = draft.categoryID
-    clearsCategory = isEdit
     merchantID = draft.merchantID
     tagIDs = draft.tagIDs
+  }
+
+  init(changes: TransactionUpdate) {
+    date = changes.date
+    amount = changes.amount?.decimalValue
+    name = changes.name
+    nature = changes.classification?.rawValue
+    notes = changes.notes
+    categoryID = changes.categoryID
+    merchantID = changes.merchantID
+    tagIDs = changes.tagIDs
   }
 }

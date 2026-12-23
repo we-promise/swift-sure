@@ -79,8 +79,8 @@ final class CachedFinanceRepository: RemoteAssistantClient, FinanceDataClient, T
   func createTransaction(_ draft: TransactionDraft, accountID: UUID) async throws -> FinanceTransaction {
     try await live { try await $0.createTransaction(draft, accountID: accountID) }
   }
-  func updateTransaction(id: UUID, _ draft: TransactionDraft) async throws -> FinanceTransaction {
-    try await live { try await $0.updateTransaction(id: id, draft) }
+  func updateTransaction(id: UUID, _ changes: TransactionUpdate) async throws -> FinanceTransaction {
+    try await live { try await $0.updateTransaction(id: id, changes) }
   }
   func setTransactionCategory(id: UUID, categoryID: UUID) async throws -> FinanceTransaction {
     try await live { try await $0.setTransactionCategory(id: id, categoryID: categoryID) }
